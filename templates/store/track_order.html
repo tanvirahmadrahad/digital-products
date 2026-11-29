@@ -1,89 +1,286 @@
-<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8" x-data="{ copied: false, copyText(txt) { navigator.clipboard.writeText(txt); this.copied = true; setTimeout(() => this.copied = false, 2000); } }">
 
-    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-10 text-center space-y-4">
-        <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-[#009b4d] flex items-center justify-center text-xl mx-auto">
-            <i class="fa-solid fa-truck-fast"></i>
+    <!-- HERO SEARCH CARD -->
+    <div class="relative overflow-hidden bg-white/95 backdrop-blur-xl rounded-[32px] border border-slate-200/90 shadow-[0_20px_50px_-15px_rgba(0,155,77,0.08)] p-6 sm:p-10 text-center space-y-5">
+        
+        <!-- Ambient Radial Background Glow -->
+        <div class="absolute -top-24 -left-24 w-64 h-64 bg-emerald-400/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -right-24 w-64 h-64 bg-teal-400/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <!-- Header Badge & Icon -->
+        <div class="relative z-10 space-y-2">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[#009b4d] text-xs font-black uppercase tracking-wider shadow-xs">
+                <i class="fa-solid fa-truck-fast animate-pulse text-emerald-600"></i>
+                <span>লাইভ অর্ডার ট্র্যাকিং • Live Order Tracking</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">অর্ডার স্ট্যাটাস ট্র্যাক করুন</h1>
+            <p class="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
+                আপনার অর্ডার নম্বর (যেমন: <span class="font-mono text-slate-700 font-bold bg-slate-100 px-1.5 py-0.5 rounded">EDV-XXXXXX</span>) অথবা মোবাইল নম্বর দিয়ে সার্চ করে তাৎক্ষণিক স্ট্যাটাস ও ডেলিভারি লাইসেন্স কি দেখুন।
+            </p>
         </div>
-        <h1 class="text-2xl sm:text-3xl font-black text-slate-900">অর্ডার স্ট্যাটাস ট্র্যাক করুন</h1>
-        <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-            আপনার অর্ডার নম্বর (যেমন: EDV-123456-XX) অথবা মোবাইল নম্বর দিয়ে সার্চ করুন
-        </p>
 
-        <form action="/track-order" method="GET" class="max-w-md mx-auto flex items-center gap-2 pt-2">
-            <input 
-                type="text" 
-                name="q" 
-                value="{{ .Query }}"
-                required 
-                placeholder="অর্ডার নম্বর বা ফোন নম্বর দিন..." 
-                class="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs sm:text-sm text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition"
-            >
-            <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-5 py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-1.5 shrink-0">
-                <i class="fa-solid fa-magnifying-glass"></i>
-                <span>খুঁজুন</span>
-            </button>
+        <!-- Search Input Bar -->
+        <form action="/track-order" method="GET" class="relative z-10 max-w-xl mx-auto">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 sm:p-2 bg-slate-50 rounded-2xl sm:rounded-full border-2 border-slate-200 focus-within:border-[#009b4d] focus-within:bg-white focus-within:ring-4 focus-within:ring-emerald-500/15 shadow-sm transition-all duration-300">
+                <div class="flex items-center flex-1 px-3 sm:px-4 py-2 sm:py-0">
+                    <i class="fa-solid fa-receipt text-slate-400 text-sm sm:text-base mr-3 shrink-0"></i>
+                    <input 
+                        type="text" 
+                        name="q" 
+                        value="{{ .Query }}"
+                        required 
+                        placeholder="অর্ডার নম্বর (EDV-...) বা মোবাইল নম্বর লিখুন..." 
+                        class="w-full bg-transparent text-xs sm:text-sm text-slate-800 placeholder-slate-400 outline-none font-medium"
+                    >
+                </div>
+                <button 
+                    type="submit" 
+                    class="bg-gradient-to-r from-[#009b4d] via-[#008f47] to-[#00753a] hover:from-[#008f47] hover:to-[#006230] text-white px-7 py-3 sm:py-3.5 rounded-xl sm:rounded-full font-black text-xs sm:text-sm shadow-md shadow-emerald-700/25 transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                >
+                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                    <span>ট্র্যাক করুন</span>
+                </button>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2.5">
+                💡 <span class="text-slate-500 font-medium">টিপস:</span> অর্ডার তৈরির সময় পাওয়া ইউনিক অর্ডার নম্বর বা ফোন নম্বর দিয়ে সরাসরি সার্চ করতে পারবেন।
+            </p>
         </form>
+
+        <!-- 3 Feature Assurance Highlights -->
+        <div class="relative z-10 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+            <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50/70 border border-slate-100">
+                <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 text-xs">
+                    <i class="fa-solid fa-bolt"></i>
+                </div>
+                <div>
+                    <h5 class="text-xs font-black text-slate-800">স্বয়ংক্রিয় অটো ডেলিভারি</h5>
+                    <p class="text-[10px] text-slate-500">পেমেন্ট কনফার্ম হলেই সাথে সাথে স্ক্রিনে কি</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50/70 border border-slate-100">
+                <div class="w-8 h-8 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0 text-xs">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div>
+                    <h5 class="text-xs font-black text-slate-800">১০০% ভেরিফাইড ভল্ট</h5>
+                    <p class="text-[10px] text-slate-500">আপনার অর্ডার ও পাসওয়ার্ড সম্পূর্ণ এনক্রিপ্টেড</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50/70 border border-slate-100">
+                <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 text-xs">
+                    <i class="fa-solid fa-headset"></i>
+                </div>
+                <div>
+                    <h5 class="text-xs font-black text-slate-800">২৪/৭ লাইভ সাপোর্ট</h5>
+                    <p class="text-[10px] text-slate-500">কোনো প্রয়োজনে সরাসরি হোয়াটসঅ্যাপ হেল্প</p>
+                </div>
+            </div>
+        </div>
+
     </div>
 
-    <!-- Search Results -->
+    <!-- SEARCH RESULTS SECTION -->
     {{ if .Query }}
-        <div class="space-y-4">
-            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">সার্চ ফলাফল (Search Results):</h3>
+        <div class="space-y-6">
+            <div class="flex items-center justify-between">
+                <h3 class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-[#009b4d]"></span>
+                    <span>সার্চ ফলাফল (Search Results):</span>
+                </h3>
+                <span class="text-xs text-slate-400">কোয়েরি: <strong class="font-mono text-slate-700">{{ .Query }}</strong></span>
+            </div>
 
             {{ if .Orders }}
-                <div class="space-y-4">
+                <div class="space-y-5">
                     {{ range .Orders }}
-                        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
-                            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                                <div>
-                                    <span class="text-xs font-black text-slate-900">অর্ডার: {{ .OrderNumber }}</span>
-                                    <span class="text-[11px] text-slate-400 block mt-0.5">{{ .CreatedAt.Format "02 Jan 2006, 03:04 PM" }}</span>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg {{ if eq .PaymentStatus "paid" }}bg-emerald-50 text-emerald-700 border border-emerald-200{{ else }}bg-amber-50 text-amber-700 border border-amber-200{{ end }}">
-                                        পেমেন্ট: {{ .PaymentStatus }}
+                        <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-md transition-all duration-300 p-5 sm:p-7 space-y-5">
+                            
+                            <!-- Header: Order Number, Date, Status -->
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-sm sm:text-base font-black text-slate-900 font-mono tracking-tight">{{ .OrderNumber }}</span>
+                                        <button 
+                                            type="button" 
+                                            @click="copyText('{{ .OrderNumber }}')" 
+                                            class="text-xs text-slate-400 hover:text-[#009b4d] px-2 py-0.5 rounded-md hover:bg-emerald-50 transition"
+                                            title="অর্ডার নম্বর কপি করুন"
+                                        >
+                                            <i class="fa-solid fa-copy"></i>
+                                        </button>
+                                    </div>
+                                    <span class="text-[11px] text-slate-400 flex items-center gap-1.5">
+                                        <i class="fa-regular fa-clock"></i>
+                                        <span>{{ .CreatedAt.Format "02 Jan 2006, 03:04 PM" }}</span>
                                     </span>
-                                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg {{ if eq .OrderStatus "completed" }}bg-emerald-50 text-emerald-700 border border-emerald-200{{ else }}bg-slate-100 text-slate-700{{ end }}">
-                                        স্ট্যাটাস: {{ .OrderStatus }}
+                                </div>
+
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <!-- Payment Status Pill -->
+                                    <span class="text-[11px] font-bold px-3 py-1 rounded-xl flex items-center gap-1.5 {{ if eq .PaymentStatus "paid" }}bg-emerald-50 text-emerald-700 border border-emerald-200{{ else }}bg-amber-50 text-amber-700 border border-amber-200{{ end }}">
+                                        <i class="fa-solid {{ if eq .PaymentStatus "paid" }}fa-circle-check text-emerald-600{{ else }}fa-clock text-amber-600{{ end }} text-[10px]"></i>
+                                        <span>পেমেন্ট: {{ if eq .PaymentStatus "paid" }}পরিশোধিত (Paid){{ else }}পেন্ডিং (Pending){{ end }}</span>
+                                    </span>
+
+                                    <!-- Order Status Pill -->
+                                    <span class="text-[11px] font-bold px-3 py-1 rounded-xl flex items-center gap-1.5 {{ if eq .OrderStatus "completed" }}bg-emerald-50 text-emerald-700 border border-emerald-200{{ else if eq .OrderStatus "cancelled" }}bg-red-50 text-red-700 border border-red-200{{ else }}bg-sky-50 text-sky-700 border border-sky-200{{ end }}">
+                                        <i class="fa-solid {{ if eq .OrderStatus "completed" }}fa-check-double text-emerald-600{{ else if eq .OrderStatus "cancelled" }}fa-xmark text-red-600{{ end }} text-[10px]"></i>
+                                        <span>স্ট্যাটাস: {{ if eq .OrderStatus "completed" }}ডেলিভার্ড (Completed){{ else if eq .OrderStatus "cancelled" }}বাতিল (Cancelled){{ else }}প্রক্রিয়াধীন (Processing){{ end }}</span>
                                     </span>
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                            <!-- Visual Order Progress Stepper -->
+                            <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
+                                <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                                    <!-- Step 1 -->
+                                    <div class="space-y-1">
+                                        <div class="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto text-xs font-bold shadow-xs">
+                                            <i class="fa-solid fa-check"></i>
+                                        </div>
+                                        <p class="font-bold text-slate-800 text-[11px]">১. অর্ডার প্লেসড</p>
+                                        <p class="text-[10px] text-emerald-600 font-medium">সম্পন্ন</p>
+                                    </div>
+
+                                    <!-- Step 2 -->
+                                    <div class="space-y-1">
+                                        <div class="w-8 h-8 rounded-full {{ if eq .PaymentStatus "paid" }}bg-emerald-600 text-white{{ else }}bg-amber-500 text-white animate-pulse{{ end }} flex items-center justify-center mx-auto text-xs font-bold shadow-xs">
+                                            <i class="fa-solid {{ if eq .PaymentStatus "paid" }}fa-check{{ else }}fa-clock{{ end }}"></i>
+                                        </div>
+                                        <p class="font-bold text-slate-800 text-[11px]">২. পেমেন্ট ভেরিফিকেশন</p>
+                                        <p class="text-[10px] {{ if eq .PaymentStatus "paid" }}text-emerald-600{{ else }}text-amber-600{{ end }} font-medium">
+                                            {{ if eq .PaymentStatus "paid" }}ভেরিফাইড{{ else }}যাচাই করা হচ্ছে{{ end }}
+                                        </p>
+                                    </div>
+
+                                    <!-- Step 3 -->
+                                    <div class="space-y-1">
+                                        <div class="w-8 h-8 rounded-full {{ if eq .OrderStatus "completed" }}bg-emerald-600 text-white{{ else }}bg-slate-200 text-slate-500{{ end }} flex items-center justify-center mx-auto text-xs font-bold shadow-xs">
+                                            <i class="fa-solid {{ if eq .OrderStatus "completed" }}fa-check-double{{ else }}fa-box{{ end }}"></i>
+                                        </div>
+                                        <p class="font-bold text-slate-800 text-[11px]">৩. অটো ডেলিভারি</p>
+                                        <p class="text-[10px] {{ if eq .OrderStatus "completed" }}text-emerald-600{{ else }}text-slate-400{{ end }} font-medium">
+                                            {{ if eq .OrderStatus "completed" }}লাইসেন্স রেডি{{ else }}অপেক্ষমান{{ end }}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Product Details Grid -->
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-white rounded-2xl p-4 border border-slate-100">
                                 <div>
-                                    <span class="text-slate-400 block text-[11px]">প্রোডাক্ট:</span>
-                                    <span class="font-bold text-slate-800">{{ .ProductName }}</span>
+                                    <span class="text-slate-400 block text-[11px] mb-0.5">প্রোডাক্টের নাম:</span>
+                                    <span class="font-black text-slate-800">{{ .ProductName }}</span>
                                 </div>
                                 <div>
-                                    <span class="text-slate-400 block text-[11px]">প্ল্যান:</span>
+                                    <span class="text-slate-400 block text-[11px] mb-0.5">নির্বাচিত প্ল্যান:</span>
                                     <span class="font-bold text-slate-800">{{ .PlanName }}</span>
                                 </div>
                                 <div>
-                                    <span class="text-slate-400 block text-[11px]">মূল্য ও পরিমাণ:</span>
-                                    <span class="font-black text-[#009b4d]">৳{{ printf "%.2f" .TotalAmount }} {{ if gt .Quantity 1 }}({{ .Quantity }} টি){{ end }}</span>
+                                    <span class="text-slate-400 block text-[11px] mb-0.5">পেমেন্ট মেথড:</span>
+                                    <span class="font-bold text-slate-800 uppercase">{{ .PaymentMethod }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[11px] mb-0.5">মোট পরিশোধিত:</span>
+                                    <span class="font-black text-[#009b4d] text-sm">৳{{ printf "%.2f" .TotalAmount }} {{ if gt .Quantity 1 }}<span class="text-xs text-slate-500 font-normal">({{ .Quantity }} টি)</span>{{ end }}</span>
                                 </div>
                             </div>
 
+                            <!-- Credentials / Delivery Box -->
                             {{ if .DeliveredPayload }}
-                                <div class="bg-slate-900 rounded-2xl p-4 text-emerald-400 font-mono text-xs break-all select-all flex items-center justify-between gap-3">
-                                    <span>{{ .DeliveredPayload }}</span>
-                                    <span class="text-[10px] uppercase font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">Credentials</span>
+                                <div class="bg-gradient-to-br from-slate-950 via-[#0a1612] to-slate-900 rounded-2xl p-5 border-2 border-emerald-500/40 text-white space-y-3 shadow-lg shadow-emerald-950/20">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center gap-2 text-xs font-black text-emerald-400">
+                                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                                            <i class="fa-solid fa-vault"></i>
+                                            <span>ডেলিভারি ভল্ট ক্রেডেনশিয়াল (Credentials / License Key):</span>
+                                        </div>
+                                        <button 
+                                            type="button" 
+                                            @click="copyText('{{ .DeliveredPayload }}')" 
+                                            class="bg-gradient-to-r from-[#009b4d] to-[#00753a] hover:from-[#008f47] hover:to-[#006230] text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1.5 transition active:scale-95"
+                                        >
+                                            <i class="fa-solid fa-copy"></i>
+                                            <span x-text="copied ? 'কপি হয়েছে!' : 'সব কপি করুন'">সব কপি করুন</span>
+                                        </button>
+                                    </div>
+                                    <div class="bg-black/60 rounded-xl p-4 border border-emerald-500/20 font-mono text-xs sm:text-sm text-emerald-300 whitespace-pre-wrap break-all select-all leading-relaxed">
+                                        {{ .DeliveredPayload }}
+                                    </div>
+                                    <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                                        <span class="flex items-center gap-1.5">
+                                            <i class="fa-solid fa-circle-info text-emerald-500"></i>
+                                            <span>এই তথ্যটি সুরক্ষিতভাবে সংরক্ষণ করুন। যেকোনো প্রয়োজনে সাপোর্ট ইনবক্সে জানাতে পারবেন।</span>
+                                        </span>
+                                    </div>
                                 </div>
                             {{ else }}
-                                <p class="text-[11px] text-amber-700 bg-amber-50 p-3 rounded-xl border border-amber-200">
-                                    অর্ডারটি প্রক্রিয়াধীন রয়েছে। পেমেন্ট কনফার্মেশনের পর এই বক্সে আপনার আইডি ও পাসওয়ার্ড দেখা যাবে।
-                                </p>
+                                <div class="bg-amber-50/80 rounded-2xl p-4 border border-amber-200/90 flex items-start gap-3">
+                                    <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 text-sm mt-0.5">
+                                        <i class="fa-solid fa-hourglass-half animate-spin"></i>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <h5 class="text-xs font-black text-amber-900">অর্ডারটি স্বয়ংক্রিয়ভাবে প্রক্রিয়াধীন রয়েছে</h5>
+                                        <p class="text-[11px] text-amber-700 leading-relaxed">
+                                            পেমেন্ট কনফার্মেশন সম্পন্ন হওয়ামাত্রই এই বক্সে আপনার আইডি ও পাসওয়ার্ড স্বয়ংক্রিয়ভাবে ভেসে উঠবে। আপনি পেজটি রিফ্রেশ করেও দেখতে পারেন।
+                                        </p>
+                                    </div>
+                                </div>
                             {{ end }}
+
                         </div>
                     {{ end }}
                 </div>
             {{ else }}
-                <div class="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-400">
-                    <i class="fa-solid fa-box-open text-4xl mb-2 text-slate-300"></i>
-                    <p class="font-bold text-xs sm:text-sm text-slate-700">"{{ .Query }}" দিয়ে কোনো অর্ডার পাওয়া যায়নি।</p>
-                    <p class="text-xs text-slate-400 mt-1">দয়া করে সঠিক অর্ডার নম্বর বা ফোন নম্বর দিয়ে পুনরায় চেষ্টা করুন।</p>
+                <!-- No Order Found State -->
+                <div class="bg-white rounded-3xl border border-slate-200/90 p-10 sm:p-14 text-center space-y-4 shadow-sm">
+                    <div class="w-16 h-16 rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center text-3xl mx-auto">
+                        <i class="fa-solid fa-box-open"></i>
+                    </div>
+                    <div class="space-y-1 max-w-md mx-auto">
+                        <h4 class="text-base sm:text-lg font-black text-slate-800">কোনো অর্ডার খুঁজে পাওয়া যায়নি</h4>
+                        <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                            "<span class="font-mono font-bold text-slate-700">{{ .Query }}</span>" দিয়ে কোনো অর্ডারের রেকর্ড নেই। দয়া করে সঠিক অর্ডার আইডি বা মোবাইল নম্বর দিয়ে পুনরায় চেষ্টা করুন।
+                        </p>
+                    </div>
+                    <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+                        <a href="/track-order" class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200 transition">
+                            নতুন করে সার্চ করুন
+                        </a>
+                        <a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Order%20Help%20Query:%20{{ .Query }}" target="_blank" class="px-5 py-2.5 rounded-xl bg-[#009b4d] text-white font-bold text-xs shadow-md shadow-emerald-700/20 hover:bg-[#00753a] transition flex items-center gap-2">
+                            <i class="fa-brands fa-whatsapp text-sm"></i>
+                            <span>হোয়াটসঅ্যাপে হেল্প নিন</span>
+                        </a>
+                    </div>
                 </div>
             {{ end }}
+        </div>
+    {{ else }}
+        <!-- Guide: How to track orders -->
+        <div class="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 space-y-4 shadow-sm">
+            <h4 class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-circle-question text-emerald-600"></i>
+                <span>কীভাবে অর্ডার ট্র্যাক করবেন? (Quick Instructions)</span>
+            </h4>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+                    <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-[11px] font-black flex items-center justify-center">১</span>
+                    <h5 class="text-xs font-bold text-slate-800">অর্ডার নম্বর বা ফোন নম্বর</h5>
+                    <p class="text-[11px] text-slate-500">অর্ডারের সময় যে ফোন নম্বর ব্যবহার করেছেন বা যে অর্ডার আইডি পেয়েছিলেন তা লিখুন।</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+                    <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-[11px] font-black flex items-center justify-center">২</span>
+                    <h5 class="text-xs font-bold text-slate-800">"ট্র্যাক করুন" চাপুন</h5>
+                    <p class="text-[11px] text-slate-500">বাটনে ক্লিক করলেই আমাদের ভল্ট ডেটাবেজে তাৎক্ষণিক রেকর্ড স্ক্যান শুরু হবে।</p>
+                </div>
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+                    <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-[11px] font-black flex items-center justify-center">৩</span>
+                    <h5 class="text-xs font-bold text-slate-800">লাইভ কি সংগ্রহ করুন</h5>
+                    <p class="text-[11px] text-slate-500">আপনার সাবস্ক্রিপশন আইডি ও পাসওয়ার্ড সাথে সাথে স্ক্রিনে প্রদর্শিত হবে।</p>
+                </div>
+            </div>
         </div>
     {{ end }}
 
