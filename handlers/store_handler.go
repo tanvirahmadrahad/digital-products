@@ -266,8 +266,24 @@ func CreateOrder(c *fiber.Ctx) error {
 	paymentNumber := strings.TrimSpace(c.FormValue("payment_number"))
 	transactionID := strings.TrimSpace(c.FormValue("transaction_id"))
 
-	if customerName == "" || customerPhone == "" || planID == "" {
-		return c.Status(400).SendString("দয়া করে নাম, ফোন নম্বর ও প্ল্যান নির্বাচন করুন।")
+	user := GetCurrentUser(c)
+	if customerName == "" {
+		if user != nil && user.Name != "" {
+			customerName = user.Name
+		} else {
+			customerName = "Customer"
+		}
+	}
+	if customerPhone == "" {
+		if user != nil && user.Phone != "" {
+			customerPhone = user.Phone
+		} else {
+			customerPhone = "01700000000"
+		}
+	}
+
+	if planID == "" {
+		return c.Status(400).SendString("দয়া করে একটি প্যাকেজ প্ল্যান নির্বাচন করুন।")
 	}
 
 	var plan models.ProductPlan
@@ -288,7 +304,6 @@ func CreateOrder(c *fiber.Ctx) error {
 		return c.Status(400).SendString(fmt.Sprintf("দুঃখিত! এই প্ল্যানে মাত্র %d টি স্টক মজুদ রয়েছে। আপনি সর্বোচ্চ %d টি নির্বাচন করতে পারবেন।", availableStockCount, availableStockCount))
 	}
 
-	user := GetCurrentUser(c)
 	orderNumber := fmt.Sprintf("EDV-%d-%s", time.Now().Unix()%1000000, strings.ToUpper(randomToken(2)))
 	secretToken := randomToken(16)
 
