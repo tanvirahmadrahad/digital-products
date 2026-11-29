@@ -144,18 +144,18 @@
 
                 {{ if .User }}
                     <!-- Wallet Pill -->
-                    <a href="/wallet" class="flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition shadow-xs">
-                        <i class="fa-solid fa-wallet text-emerald-600"></i>
+                    <a href="/wallet" class="flex items-center gap-1.5 sm:gap-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition shadow-xs shrink-0">
+                        <i class="fa-solid fa-wallet text-emerald-600 text-xs sm:text-sm"></i>
                         <span class="font-bold">৳{{ printf "%.2f" .User.WalletBalance }}</span>
                     </a>
 
                     <!-- User Dropdown Menu -->
-                    <div class="relative" x-data="{ open: false }">
-                        <button @click="open = !open" class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 px-3 py-2 rounded-xl transition">
-                            <span class="w-6 h-6 rounded-lg bg-[#009b4d] text-white flex items-center justify-center text-xs font-black uppercase">
-                                {{ .User.Name }}
+                    <div class="relative shrink-0" x-data="{ open: false }">
+                        <button @click="open = !open" class="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl transition">
+                            <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-[#009b4d] text-white flex items-center justify-center text-xs font-black shrink-0 shadow-xs">
+                                <i class="fa-solid fa-user text-[11px]"></i>
                             </span>
-                            <span class="hidden md:inline">{{ .User.Name }}</span>
+                            <span class="hidden md:inline max-w-[120px] truncate">{{ .User.Name }}</span>
                             <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
                         </button>
                         
