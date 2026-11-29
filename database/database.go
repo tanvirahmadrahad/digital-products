@@ -1,12 +1,14 @@
 package database
 
 import (
+	"io"
 	"log"
+	"os"
 	"time"
 
 	"elevate-digital-vault/models"
+	"github.com/glebarez/sqlite"
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -15,7 +17,22 @@ var DB *gorm.DB
 
 func InitDB() *gorm.DB {
 	var err error
-	DB, err = gorm.Open(sqlite.Open("elevate_vault.db"), &gorm.Config{
+	dbPath := "elevate_vault.db"
+	if os.Getenv("VERCEL") == "1" {
+		dbPath = "/tmp/elevate_vault.db"
+		if _, statErr := os.Stat(dbPath); os.IsNotExist(statErr) {
+			// Copy existing pre-seeded elevate_vault.db to /tmp
+			if srcFile, openErr := os.Open("elevate_vault.db"); openErr == nil {
+				if dstFile, createErr := os.Create(dbPath); createErr == nil {
+					_, _ = io.Copy(dstFile, srcFile)
+					_ = dstFile.Close()
+				}
+				_ = srcFile.Close()
+			}
+		}
+	}
+
+	DB, err = gorm.Open(sqlite.Open(dbPath), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {

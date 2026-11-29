@@ -1,0 +1,7 @@
+laravel_app/
+elevate-vault
+node_modules/
+vendor/
+*.log
+*.tmp
+.git/
