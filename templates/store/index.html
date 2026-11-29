@@ -7,11 +7,7 @@
         <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
         <div class="relative z-10 max-w-3xl space-y-5">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
-                <i class="fa-solid fa-shield-halved text-emerald-400"></i> ১০০% পার্সোনাল রেডি অ্যাকাউন্ট • ইনস্ট্যান্ট ডেলিভারি
-            </div>
-            
-            <h1 class="text-3xl sm:text-5xl font-black tracking-tight leading-tight sm:leading-tight">
+            <h1 class="text-2xl sm:text-5xl font-black tracking-tight leading-tight sm:leading-tight">
                 ইনস্ট্যান্ট ডেলিভারি ও সেরা মূল্যে <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300">ডিজিটাল সাবস্ক্রিপশন</span>
             </h1>
             
@@ -19,14 +15,14 @@
                 Premium VPN (Nord, Surfshark), OTT Entertainment (Netflix, Spotify) এবং Social Media Growth সার্ভিস কিনুন নিরাপদ ভল্ট থেকে। ১০০% পার্সোনাল রেডি অ্যাকাউন্ট—পেমেন্ট সম্পন্ন হওয়ার সাথে সাথেই স্ক্রিনে ডেলিভারি!
             </p>
 
-            <!-- CTA Buttons -->
-            <div class="flex flex-wrap items-center gap-3 pt-2">
-                <a href="#products-hub" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-7 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/30 transition-all hover:scale-105 flex items-center gap-2">
-                    <i class="fa-solid fa-layer-group"></i>
+            <!-- CTA Buttons (Side-by-side on Mobile) -->
+            <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3 pt-2">
+                <a href="#products-hub" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-3 sm:px-7 py-3 sm:py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/30 transition-all hover:scale-105 flex items-center justify-center gap-1.5 sm:gap-2 text-center">
+                    <i class="fa-solid fa-layer-group text-xs"></i>
                     <span>সার্ভিস বেছে নিন</span>
                 </a>
-                <a href="/track-order" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-6 py-3.5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center gap-2">
-                    <i class="fa-solid fa-truck-fast text-emerald-400"></i>
+                <a href="/track-order" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 sm:px-6 py-3 sm:py-3.5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 sm:gap-2 text-center">
+                    <i class="fa-solid fa-truck-fast text-emerald-400 text-xs"></i>
                     <span>অর্ডার ট্র্যাক করুন</span>
                 </a>
             </div>
@@ -263,240 +259,75 @@
 
     </section>
 
-    <!-- HOW TO ORDER AUTO-SLIDER SECTION (Dedicated Interactive Slide-type Section) -->
-    <section class="max-w-4xl mx-auto pt-4"
-        x-data="{
-            currentSlide: 0,
-            totalSlides: 3,
-            autoPlayInterval: null,
-            startAutoPlay() {
-                if (this.autoPlayInterval) clearInterval(this.autoPlayInterval);
-                this.autoPlayInterval = setInterval(() => {
-                    this.next();
-                }, 4000);
-            },
-            stopAutoPlay() {
-                if (this.autoPlayInterval) clearInterval(this.autoPlayInterval);
-            },
-            next() {
-                this.currentSlide = (this.currentSlide + 1) % this.totalSlides;
-            },
-            prev() {
-                this.currentSlide = (this.currentSlide - 1 + this.totalSlides) % this.totalSlides;
-            },
-            goTo(index) {
-                this.currentSlide = index;
-                this.startAutoPlay();
-            }
-        }"
-        x-init="startAutoPlay()"
-        @mouseenter="stopAutoPlay()"
-        @mouseleave="startAutoPlay()"
-    >
+    <!-- HOW TO ORDER SECTION (Full Width matching Product Grid) -->
+    <section class="w-full pt-4">
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-sm space-y-6">
             
-            <!-- Section Header with Arrows & Auto-Slide Indicator -->
-            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+            <!-- Section Header -->
+            <div class="border-b border-slate-100 pb-4">
                 <div class="flex items-center gap-3">
                     <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm shadow-xs">
                         <i class="fa-solid fa-cart-shopping"></i>
                     </span>
                     <div>
-                        <h2 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
-                            <span>কিভাবে অর্ডার করবেন?</span>
-                            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                                ⚡ সহজ ৩টি ধাপ
-                            </span>
+                        <h2 class="text-base sm:text-lg font-black text-slate-900">
+                            কিভাবে অর্ডার করবেন?
                         </h2>
-                        <p class="text-[11px] text-slate-500 mt-0.5">অর্ডার করার সহজ ও স্বয়ংক্রিয় প্রসেস (অটো স্লাইড)</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">অর্ডার করার সহজ ও স্বয়ংক্রিয় প্রসেস</p>
                     </div>
-                </div>
-
-                <!-- Slide Navigation Arrows -->
-                <div class="flex items-center gap-2">
-                    <button 
-                        type="button" 
-                        @click="prev()" 
-                        class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 flex items-center justify-center transition-all text-xs"
-                        title="পূর্ববর্তী ধাপ"
-                    >
-                        <i class="fa-solid fa-chevron-left"></i>
-                    </button>
-                    <button 
-                        type="button" 
-                        @click="next()" 
-                        class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 flex items-center justify-center transition-all text-xs"
-                        title="পরবর্তী ধাপ"
-                    >
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
                 </div>
             </div>
 
-            <!-- Interactive Step Indicator Tabs (Clickable to switch slides) -->
-            <div class="grid grid-cols-3 gap-2 sm:gap-3">
-                <!-- Tab 1 -->
-                <button 
-                    type="button" 
-                    @click="goTo(0)" 
-                    class="p-2.5 sm:p-3 rounded-2xl text-left border-2 transition-all relative overflow-hidden"
-                    :class="currentSlide === 0 ? 'bg-emerald-50/80 border-[#009b4d] shadow-xs' : 'bg-slate-50/60 border-slate-200/80 hover:bg-slate-100'"
-                >
-                    <div class="flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-lg font-black text-[11px] flex items-center justify-center shrink-0 transition-colors"
-                            :class="currentSlide === 0 ? 'bg-[#009b4d] text-white shadow-xs' : 'bg-slate-200 text-slate-700'"
-                        >1</span>
-                        <span class="font-bold text-xs line-clamp-1" :class="currentSlide === 0 ? 'text-emerald-900 font-black' : 'text-slate-700'">অ্যাকাউন্ট তৈরি</span>
+            <!-- 3 Clean Step Cards (Wide Grid across full container) -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                <!-- Step 1 -->
+                <div class="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/90 hover:border-emerald-300 transition-all flex items-start gap-4">
+                    <span class="w-8 h-8 rounded-xl bg-[#009b4d] text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                        1
+                    </span>
+                    <div class="space-y-1">
+                        <h3 class="font-black text-slate-900 text-sm sm:text-base">অ্যাকাউন্ট তৈরি করুন</h3>
+                        <p class="text-xs text-slate-500 font-medium">মাত্র ২০ সেকেন্ডে ফ্রি রেজিস্ট্রেশন করুন</p>
+                        <p class="text-[11px] text-slate-400 leading-relaxed pt-1">
+                            নাম, মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে একটি পার্সোনাল ভল্ট অ্যাকাউন্ট খুলুন।
+                        </p>
                     </div>
-                    <div x-show="currentSlide === 0" class="absolute bottom-0 left-0 right-0 h-1 bg-[#009b4d]"></div>
-                </button>
-
-                <!-- Tab 2 -->
-                <button 
-                    type="button" 
-                    @click="goTo(1)" 
-                    class="p-2.5 sm:p-3 rounded-2xl text-left border-2 transition-all relative overflow-hidden"
-                    :class="currentSlide === 1 ? 'bg-emerald-50/80 border-[#009b4d] shadow-xs' : 'bg-slate-50/60 border-slate-200/80 hover:bg-slate-100'"
-                >
-                    <div class="flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-lg font-black text-[11px] flex items-center justify-center shrink-0 transition-colors"
-                            :class="currentSlide === 1 ? 'bg-[#009b4d] text-white shadow-xs' : 'bg-slate-200 text-slate-700'"
-                        >2</span>
-                        <span class="font-bold text-xs line-clamp-1" :class="currentSlide === 1 ? 'text-emerald-900 font-black' : 'text-slate-700'">ব্যালেন্স যোগ</span>
-                    </div>
-                    <div x-show="currentSlide === 1" class="absolute bottom-0 left-0 right-0 h-1 bg-[#009b4d]"></div>
-                </button>
-
-                <!-- Tab 3 -->
-                <button 
-                    type="button" 
-                    @click="goTo(2)" 
-                    class="p-2.5 sm:p-3 rounded-2xl text-left border-2 transition-all relative overflow-hidden"
-                    :class="currentSlide === 2 ? 'bg-emerald-50/80 border-[#009b4d] shadow-xs' : 'bg-slate-50/60 border-slate-200/80 hover:bg-slate-100'"
-                >
-                    <div class="flex items-center gap-2">
-                        <span class="w-6 h-6 rounded-lg font-black text-[11px] flex items-center justify-center shrink-0 transition-colors"
-                            :class="currentSlide === 2 ? 'bg-[#009b4d] text-white shadow-xs' : 'bg-slate-200 text-slate-700'"
-                        >3</span>
-                        <span class="font-bold text-xs line-clamp-1" :class="currentSlide === 2 ? 'text-emerald-900 font-black' : 'text-slate-700'">অটো ডেলিভারি</span>
-                    </div>
-                    <div x-show="currentSlide === 2" class="absolute bottom-0 left-0 right-0 h-1 bg-[#009b4d]"></div>
-                </button>
-            </div>
-
-            <!-- SLIDER VIEWPORT (Smooth Animated Slides) -->
-            <div class="relative min-h-[160px] sm:min-h-[140px] overflow-hidden rounded-2xl bg-gradient-to-br from-slate-50 via-emerald-50/20 to-slate-50 border border-slate-200/90 p-5 sm:p-6 flex items-center">
-                
-                <!-- Slide 1: Account Create -->
-                <div 
-                    x-show="currentSlide === 0" 
-                    x-cloak
-                    x-transition:enter="transition ease-out duration-300"
-                    x-transition:enter-start="opacity-0 translate-x-8"
-                    x-transition:enter-end="opacity-100 translate-x-0"
-                    x-transition:leave="transition ease-in duration-200"
-                    x-transition:leave-start="opacity-100 translate-x-0"
-                    x-transition:leave-end="opacity-0 -translate-x-8"
-                    class="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                    <div class="flex items-start gap-4">
-                        <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-xl shrink-0 shadow-md shadow-emerald-700/20">
-                            <i class="fa-solid fa-user-plus"></i>
-                        </div>
-                        <div class="space-y-1">
-                            <div class="flex items-center gap-2">
-                                <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md">ধাপ ০১ • ফ্রি রেজিস্ট্রেশন</span>
-                            </div>
-                            <h3 class="text-base sm:text-lg font-black text-slate-900">অ্যাকাউন্ট তৈরি করুন</h3>
-                            <p class="text-xs text-slate-600 max-w-xl leading-relaxed">
-                                মাত্র ২০ সেকেন্ডে নাম, মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে একটি পার্সোনাল ভল্ট অ্যাকাউন্ট খুলুন।
-                            </p>
-                        </div>
-                    </div>
-                    <a href="/register" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl font-bold text-xs shadow-sm transition flex items-center justify-center gap-1.5 shrink-0">
-                        <span>ফ্রি অ্যাকাউন্ট খুলুন</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </a>
                 </div>
 
-                <!-- Slide 2: Balance Add -->
-                <div 
-                    x-show="currentSlide === 1" 
-                    x-cloak
-                    x-transition:enter="transition ease-out duration-300"
-                    x-transition:enter-start="opacity-0 translate-x-8"
-                    x-transition:enter-end="opacity-100 translate-x-0"
-                    x-transition:leave="transition ease-in duration-200"
-                    x-transition:leave-start="opacity-100 translate-x-0"
-                    x-transition:leave-end="opacity-0 -translate-x-8"
-                    class="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                    <div class="flex items-start gap-4">
-                        <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-xl shrink-0 shadow-md shadow-emerald-700/20">
-                            <i class="fa-solid fa-wallet"></i>
-                        </div>
-                        <div class="space-y-1">
-                            <div class="flex items-center gap-2">
-                                <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md">ধাপ ০২ • bKash • Nagad • Rocket</span>
-                            </div>
-                            <h3 class="text-base sm:text-lg font-black text-slate-900">ব্যালেন্স অ্যাড করুন</h3>
-                            <p class="text-xs text-slate-600 max-w-xl leading-relaxed">
-                                বিকাশ, নগদ বা রকেটের মাধ্যমে সরাসরি আপনার সাইট ওয়ালেটে টাকা যোগ করে রাখুন।
-                            </p>
-                        </div>
+                <!-- Step 2 -->
+                <div class="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/90 hover:border-emerald-300 transition-all flex items-start gap-4">
+                    <span class="w-8 h-8 rounded-xl bg-[#009b4d] text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                        2
+                    </span>
+                    <div class="space-y-1">
+                        <h3 class="font-black text-slate-900 text-sm sm:text-base">ব্যালেন্স অ্যাড করুন</h3>
+                        <p class="text-xs text-slate-500 font-medium">বিকাশ বা নগদে সাইট ওয়ালেটে যোগ করুন</p>
+                        <p class="text-[11px] text-slate-400 leading-relaxed pt-1">
+                            bKash, Nagad বা Rocket দিয়ে সরাসরি সাইট ওয়ালেটে ব্যালেন্স রিচার্জ করুন।
+                        </p>
                     </div>
-                    <a href="/wallet" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl font-bold text-xs shadow-sm transition flex items-center justify-center gap-1.5 shrink-0">
-                        <span>ওয়ালেট ডিপোজিট</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </a>
                 </div>
 
-                <!-- Slide 3: Order & Instant Delivery -->
-                <div 
-                    x-show="currentSlide === 2" 
-                    x-cloak
-                    x-transition:enter="transition ease-out duration-300"
-                    x-transition:enter-start="opacity-0 translate-x-8"
-                    x-transition:enter-end="opacity-100 translate-x-0"
-                    x-transition:leave="transition ease-in duration-200"
-                    x-transition:leave-start="opacity-100 translate-x-0"
-                    x-transition:leave-end="opacity-0 -translate-x-8"
-                    class="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                    <div class="flex items-start gap-4">
-                        <div class="w-12 h-12 rounded-2xl bg-[#009b4d] text-white flex items-center justify-center text-xl shrink-0 shadow-md shadow-emerald-700/20">
-                            <i class="fa-solid fa-bolt"></i>
-                        </div>
-                        <div class="space-y-1">
-                            <div class="flex items-center gap-2">
-                                <span class="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-md">ধাপ ০৩ • ১ সেকেন্ডে ডেলিভারি</span>
-                            </div>
-                            <h3 class="text-base sm:text-lg font-black text-slate-900">অর্ডার করুন ও অটো ডেলিভারি পান</h3>
-                            <p class="text-xs text-slate-600 max-w-xl leading-relaxed">
-                                প্যাকেজ অর্ডার করলেই সাথে সাথে স্ক্রিনে এবং ড্যাশবোর্ডে আইডি-পাসওয়ার্ড পেয়ে যাবেন।
-                            </p>
-                        </div>
+                <!-- Step 3 (Highlighted) -->
+                <div class="p-5 rounded-2xl bg-emerald-50/60 border-2 border-emerald-500/80 hover:border-emerald-600 transition-all flex items-start gap-4 shadow-xs">
+                    <span class="w-8 h-8 rounded-xl bg-[#009b4d] text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                        3
+                    </span>
+                    <div class="space-y-1">
+                        <h3 class="font-black text-emerald-950 text-sm sm:text-base">অর্ডার ও অটো ডেলিভারি</h3>
+                        <p class="text-xs text-emerald-700 font-bold">১ সেকেন্ডে স্ক্রিনে আইডি-পাস পেয়ে যাবেন</p>
+                        <p class="text-[11px] text-emerald-800/80 leading-relaxed pt-1">
+                            প্যাকেজ নির্বাচন করে অর্ডার করলেই ইনস্ট্যান্ট স্ক্রিনে আইডি-পাসওয়ার্ড প্রদর্শিত হবে।
+                        </p>
                     </div>
-                    <a href="#products-hub" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-5 py-2.5 rounded-xl font-bold text-xs shadow-sm transition flex items-center justify-center gap-1.5 shrink-0">
-                        <span>প্যাকেজ বেছে নিন</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </a>
                 </div>
-
-            </div>
-
-            <!-- Slide Dots Indicator -->
-            <div class="flex items-center justify-center gap-2 pt-1">
-                <button type="button" @click="goTo(0)" class="h-2 rounded-full transition-all" :class="currentSlide === 0 ? 'w-7 bg-[#009b4d]' : 'w-2 bg-slate-300'"></button>
-                <button type="button" @click="goTo(1)" class="h-2 rounded-full transition-all" :class="currentSlide === 1 ? 'w-7 bg-[#009b4d]' : 'w-2 bg-slate-300'"></button>
-                <button type="button" @click="goTo(2)" class="h-2 rounded-full transition-all" :class="currentSlide === 2 ? 'w-7 bg-[#009b4d]' : 'w-2 bg-slate-300'"></button>
             </div>
 
         </div>
     </section>
 
-    <!-- TRUSTED SECURITY SECTION (Separate Dedicated Card) -->
-    <section class="max-w-4xl mx-auto pt-2">
+    <!-- TRUSTED SECURITY SECTION (Full Width matching Product Grid) -->
+    <section class="w-full pt-2">
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-sm space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-slate-100 pb-3">
                 <div>
