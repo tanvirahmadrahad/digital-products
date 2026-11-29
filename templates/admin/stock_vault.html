@@ -1,0 +1,340 @@
+<div class="space-y-6">
+
+    <!-- Page Header & Metrics -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+                <i class="fa-solid fa-box-archive text-emerald-600"></i>
+                <span>ডিজিটাল স্টক ও ইনভেন্টরি ভল্ট (Stock Vault)</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                মেয়াদ অনুযায়ী (Weekly, 14 Days, Monthly, Yearly) ভিপিএন ও ডিজিটাল প্রোডাক্টের স্টক পরিচালনা করুন
+            </p>
+        </div>
+
+        <a href="#add-stock-card" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-5 py-2.5 rounded-2xl text-xs font-bold shadow-md shadow-emerald-700/20 transition flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i>
+            <span>নতুন স্টক অ্যাড করুন</span>
+        </a>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+    {{ if .Error }}
+        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-exclamation text-red-600"></i>
+            <span>{{ .Error }}</span>
+        </div>
+    {{ end }}
+
+    <!-- 3 Quick Metrics Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-[#009b4d] flex items-center justify-center text-xl">
+                <i class="fa-solid fa-layer-group"></i>
+            </div>
+            <div>
+                <span class="text-xs font-bold text-slate-400 block">মোট ইনভেন্টরি স্টক</span>
+                <span class="text-2xl font-black text-slate-900">{{ .TotalStocksCount }} টি</span>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-bolt"></i>
+            </div>
+            <div>
+                <span class="text-xs font-bold text-slate-400 block">উপলব্ধ (Unsold) স্টক</span>
+                <span class="text-2xl font-black text-emerald-700">{{ .AvailableStocksCount }} টি</span>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center text-xl">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <div>
+                <span class="text-xs font-bold text-slate-400 block">বিক্রিত (Sold Out) স্টক</span>
+                <span class="text-2xl font-black text-slate-700">{{ .SoldStocksCount }} টি</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- DURATION FILTER TABS (Weekly, 14 Days, Monthly, Yearly) -->
+    <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700 flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i>
+                <span>মেয়াদ ফিল্টার করুন (Filter Products by Duration):</span>
+            </span>
+            <span class="text-[11px] text-slate-400 font-bold">ট্যাব নির্বাচন করুন</span>
+        </div>
+
+        <div class="flex flex-wrap gap-2.5">
+            <a 
+                href="/admin/stock-vault?duration=all" 
+                class="px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 {{ if eq .DurationFilter "all" }}bg-[#009b4d] text-white shadow-md shadow-emerald-700/20{{ else }}bg-slate-100 hover:bg-slate-200 text-slate-700{{ end }}"
+            >
+                <i class="fa-solid fa-grip"></i>
+                <span>সকল মেয়াদ (All Stocks)</span>
+            </a>
+
+            <a 
+                href="/admin/stock-vault?duration=weekly" 
+                class="px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 {{ if eq .DurationFilter "weekly" }}bg-[#009b4d] text-white shadow-md shadow-emerald-700/20{{ else }}bg-slate-100 hover:bg-slate-200 text-slate-700{{ end }}"
+            >
+                <i class="fa-solid fa-fire text-amber-500"></i>
+                <span>৭ দিন / Weekly (7 Days)</span>
+            </a>
+
+            <a 
+                href="/admin/stock-vault?duration=14days" 
+                class="px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 {{ if eq .DurationFilter "14days" }}bg-[#009b4d] text-white shadow-md shadow-emerald-700/20{{ else }}bg-slate-100 hover:bg-slate-200 text-slate-700{{ end }}"
+            >
+                <i class="fa-solid fa-shield text-emerald-600"></i>
+                <span>১৪ দিন (14 Days)</span>
+            </a>
+
+            <a 
+                href="/admin/stock-vault?duration=monthly" 
+                class="px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 {{ if eq .DurationFilter "monthly" }}bg-[#009b4d] text-white shadow-md shadow-emerald-700/20{{ else }}bg-slate-100 hover:bg-slate-200 text-slate-700{{ end }}"
+            >
+                <i class="fa-solid fa-crown text-amber-500"></i>
+                <span>৩০ দিন / Monthly (30 Days)</span>
+            </a>
+
+            <a 
+                href="/admin/stock-vault?duration=yearly" 
+                class="px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 {{ if eq .DurationFilter "yearly" }}bg-[#009b4d] text-white shadow-md shadow-emerald-700/20{{ else }}bg-slate-100 hover:bg-slate-200 text-slate-700{{ end }}"
+            >
+                <i class="fa-solid fa-calendar-check text-blue-500"></i>
+                <span>বাৎসরিক (Yearly)</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- MAIN TWO COLUMN WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: Products Matching Duration (List of Plans) -->
+        <div class="lg:col-span-4 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+                <span>প্রোডাক্ট ও প্ল্যান তালিকা ({{ len .Plans }} টি)</span>
+                <span class="text-[10px] text-slate-400">ক্লিক করে আইডি:পাস দেখুন</span>
+            </h3>
+
+            {{ if .Plans }}
+                <div class="space-y-2">
+                    {{ range .Plans }}
+                        <a 
+                            href="/admin/stock-vault?duration={{ $.DurationFilter }}&plan_id={{ .ID }}" 
+                            class="block p-4 rounded-2xl border-2 transition-all {{ if and $.SelectedPlan (eq $.SelectedPlan.ID .ID) }}bg-emerald-50/80 border-[#009b4d] shadow-sm ring-2 ring-emerald-500/20{{ else }}bg-white border-slate-200 hover:border-emerald-300{{ end }}"
+                        >
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">{{ .Product.Name }}</span>
+                                    <h4 class="text-xs font-black text-slate-900 mt-0.5">{{ .Name }}</h4>
+                                    <span class="text-[11px] text-slate-500 block mt-0.5">মেয়াদ: {{ .Duration }}</span>
+                                </div>
+                                <span class="text-xs font-black text-slate-900">৳{{ printf "%.0f" .SalePrice }}</span>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-2 mt-2 border-t border-slate-100 text-[10px]">
+                                <span class="font-bold {{ if gt .AvailableStockCount 0 }}text-emerald-700{{ else }}text-red-600{{ end }} flex items-center gap-1">
+                                    <span class="w-1.5 h-1.5 rounded-full {{ if gt .AvailableStockCount 0 }}bg-emerald-500 animate-pulse{{ else }}bg-red-500{{ end }}"></span>
+                                    স্টক: {{ .AvailableStockCount }} টি এভেইলেবল
+                                </span>
+                                <span class="text-slate-400 font-medium">মোট: {{ .TotalStockCount }} টি</span>
+                            </div>
+                        </a>
+                    {{ end }}
+                </div>
+            {{ else }}
+                <div class="bg-white rounded-2xl p-6 text-center border border-slate-200 text-slate-400 text-xs">
+                    এই মেয়াদের কোনো প্রোডাক্ট প্ল্যান নেই।
+                </div>
+            {{ end }}
+        </div>
+
+        <!-- Right Column: SPECIFIC PRODUCT ID:PASS INSPECTOR & NEW ADD FORM -->
+        <div class="lg:col-span-8 space-y-6">
+
+            {{ if .SelectedPlan }}
+                <!-- Selected Plan Header Card -->
+                <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+                            {{ .SelectedPlan.Product.Name }}
+                        </span>
+                        <h2 class="text-xl font-black text-slate-900 mt-2">{{ .SelectedPlan.Name }}</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">মেয়াদ: <strong>{{ .SelectedPlan.Duration }}</strong> • খুচরা মূল্য: ৳{{ printf "%.0f" .SelectedPlan.SalePrice }}</p>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <span class="bg-emerald-100 text-emerald-800 text-xs font-black px-3.5 py-1.5 rounded-xl">
+                            {{ .SelectedPlan.AvailableStockCount }} টি এভেইলেবল
+                        </span>
+                        <a href="#add-stock-card" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-sm transition">
+                            + নতুন স্টক
+                        </a>
+                    </div>
+                </div>
+
+                <!-- ID:PASS CREDENTIALS TABLE -->
+                <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm space-y-4">
+                    <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-key text-emerald-600"></i>
+                                <span>আইডি ও পাসওয়ার্ড তালিকা (Stock Credentials)</span>
+                            </h3>
+                            <p class="text-[11px] text-slate-400">এই প্ল্যানের অধীনে সকল অ্যাকাউন্ট, যোগ করার সময় এবং বিক্রয় বিবরণ</p>
+                        </div>
+                        <span class="text-xs font-bold text-slate-500">মোট: {{ len .Stocks }} টি</span>
+                    </div>
+
+                    {{ if .Stocks }}
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-100">
+                                    <tr>
+                                        <th class="p-3.5 pl-6">ID</th>
+                                        <th class="p-3.5">ID:Pass / Credentials</th>
+                                        <th class="p-3.5">কখন যোগ হয়েছে</th>
+                                        <th class="p-3.5">স্ট্যাটাস</th>
+                                        <th class="p-3.5">অর্ডার বিবরণ</th>
+                                        <th class="p-3.5 pr-6 text-right">অ্যাকশন</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 font-medium">
+                                    {{ range .Stocks }}
+                                        <tr class="hover:bg-slate-50/70 transition" x-data="{ copied: false }">
+                                            <td class="p-3.5 pl-6 font-mono text-slate-400">#{{ .ID }}</td>
+                                            <td class="p-3.5">
+                                                <div class="flex items-center gap-2 font-mono text-slate-800 bg-slate-100/80 px-2.5 py-1.5 rounded-xl border border-slate-200 select-all max-w-xs sm:max-w-md truncate">
+                                                    <span id="stock-{{ .ID }}" class="truncate">{{ .ItemContent }}</span>
+                                                    <button 
+                                                        type="button" 
+                                                        @click="navigator.clipboard.writeText(document.getElementById('stock-{{ .ID }}').innerText); copied = true; setTimeout(() => copied = false, 2000)" 
+                                                        class="text-slate-400 hover:text-emerald-700 ml-auto shrink-0 p-1"
+                                                        title="Copy ID:Pass"
+                                                    >
+                                                        <i class="fa-solid" :class="copied ? 'fa-check text-emerald-600' : 'fa-copy'"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                            <td class="p-3.5 text-slate-500 text-[11px] whitespace-nowrap">
+                                                {{ .CreatedAt.Format "02 Jan 2006, 03:04 PM" }}
+                                            </td>
+                                            <td class="p-3.5 whitespace-nowrap">
+                                                {{ if .IsSold }}
+                                                    <span class="inline-flex items-center gap-1 bg-red-50 text-red-700 border border-red-200 px-2 py-0.5 rounded-md text-[10px] font-bold">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                                                        বিক্রিত (Sold)
+                                                    </span>
+                                                {{ else }}
+                                                    <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md text-[10px] font-bold">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                                        উপলব্ধ (Available)
+                                                    </span>
+                                                {{ end }}
+                                            </td>
+                                            <td class="p-3.5 text-[11px] text-slate-500 whitespace-nowrap">
+                                                {{ if .IsSold }}
+                                                    <span class="font-mono font-bold text-slate-800">{{ .OrderNumber }}</span>
+                                                    {{ if .SoldAt }}
+                                                        <span class="block text-[10px] text-slate-400">{{ .SoldAt.Format "02 Jan 03:04 PM" }}</span>
+                                                    {{ end }}
+                                                {{ else }}
+                                                    <span class="text-slate-300">—</span>
+                                                {{ end }}
+                                            </td>
+                                            <td class="p-3.5 pr-6 text-right whitespace-nowrap">
+                                                {{ if not .IsSold }}
+                                                    <form action="/admin/stock/delete/{{ .ID }}" method="POST" onsubmit="return confirm('আপনি কি এই স্টকটি ডিলিট করতে চান?');" class="inline">
+                                                        <button type="submit" class="text-red-500 hover:text-red-700 p-1.5 rounded-lg hover:bg-red-50 transition" title="মুছে ফেলুন">
+                                                            <i class="fa-solid fa-trash-can"></i>
+                                                        </button>
+                                                    </form>
+                                                {{ else }}
+                                                    <span class="text-[10px] text-slate-300 font-bold">লকড</span>
+                                                {{ end }}
+                                            </td>
+                                        </tr>
+                                    {{ end }}
+                                </tbody>
+                            </table>
+                        </div>
+                    {{ else }}
+                        <div class="p-10 text-center text-slate-400 text-xs">
+                            <i class="fa-solid fa-box-open text-3xl mb-2 text-slate-300"></i>
+                            <p class="font-bold text-slate-700">এই প্ল্যানে এখনো কোনো স্টক যোগ করা হয়নি।</p>
+                            <p class="text-slate-400 text-[11px] mt-0.5">নিচের ফর্ম ব্যবহার করে এখনই আইডি ও পাসওয়ার্ড যোগ করুন।</p>
+                        </div>
+                    {{ end }}
+                </div>
+
+            {{ end }}
+
+            <!-- NEW STOCK ADD FORM (Bulk or Single) -->
+            <div id="add-stock-card" class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-plus text-emerald-600"></i>
+                            <span>নতুন স্টক অ্যাড করুন (Single / Bulk Import)</span>
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-0.5">একসাথে একাধিক আইডি:পাস বা সিঙ্গেল অ্যাকাউন্ট ভল্টে আপলোড করুন</p>
+                    </div>
+                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                        ১ লাইনে ১টি স্টক
+                    </span>
+                </div>
+
+                <form action="/admin/stock/add" method="POST" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">কোন প্রোডাক্ট ও মেয়াদের জন্য স্টক যোগ করবেন?</label>
+                        <select name="product_plan_id" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 font-bold outline-none focus:border-emerald-500 focus:bg-white transition">
+                            {{ range .AllPlans }}
+                                <option value="{{ .ID }}" {{ if and $.SelectedPlan (eq $.SelectedPlan.ID .ID) }}selected{{ end }}>
+                                    {{ .Product.Name }} — {{ .Name }} (মেয়াদ: {{ .Duration }}) [৳{{ printf "%.0f" .SalePrice }}]
+                                </option>
+                            {{ end }}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">
+                            আইডি ও পাসওয়ার্ড পেস্ট করুন (ID:Pass):
+                        </label>
+                        <textarea 
+                            name="items_content" 
+                            required 
+                            rows="5" 
+                            placeholder="উদাহরণস্বরূপ (প্রতি লাইনে ১টি অ্যাকাউন্ট):&#10;user1@vault.com:Pass1234!&#10;user2@vault.com:Pass5678!&#10;license_key_77889900" 
+                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 font-mono text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition leading-relaxed"
+                        ></textarea>
+                        <p class="text-[11px] text-slate-400 mt-1">
+                            টিপস: আপনি একসাথে ১০, ৫০ বা ১০০টি অ্যাকাউন্ট পেস্ট করতে পারেন। প্রতি লাইনে ১টি করে অ্যাকাউন্ট অটোমেটিক ভল্ট হিসেবে সেভ হবে।
+                        </p>
+                    </div>
+
+                    <button 
+                        type="submit" 
+                        class="bg-[#009b4d] hover:bg-[#00753a] text-white px-7 py-3 rounded-2xl font-black text-xs sm:text-sm shadow-md shadow-emerald-700/20 transition-all flex items-center gap-2"
+                    >
+                        <i class="fa-solid fa-upload"></i>
+                        <span>স্টক ভল্টে যোগ করুন (Add to Vault)</span>
+                    </button>
+                </form>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>

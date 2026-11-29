@@ -1,0 +1,197 @@
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10" x-data="{ 
+    activeTab: 'all', 
+    openItem: 1,
+    searchQuery: '' 
+}">
+
+    <!-- Breadcrumb & Header -->
+    <div class="space-y-3 text-center max-w-2xl mx-auto">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#009b4d] text-xs font-black uppercase tracking-wider">
+            <i class="fa-solid fa-circle-question text-emerald-600"></i>
+            <span>Knowledge Base & FAQs</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">সচরাচর জিজ্ঞাসিত প্রশ্নমালা (FAQ)</h1>
+        <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+            Elevate Digital Vault প্ল্যাটফর্ম, পার্সোনাল রেডি অ্যাকাউন্ট, অটো ডেলিভারি ও ওয়ারেন্টি সংক্রান্ত সব প্রশ্নের দ্রুত সমাধান।
+        </p>
+
+        <!-- Search Input -->
+        <div class="pt-4 max-w-md mx-auto relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input 
+                type="text" 
+                x-model="searchQuery" 
+                placeholder="প্রশ্ন খুঁজুন (যেমন: ডেলিভারি, বিকাশ, রিপ্লেসমেন্ট)..." 
+                class="w-full bg-white text-slate-800 placeholder-slate-400 pl-11 pr-4 py-3 rounded-2xl border border-slate-200 shadow-xs focus:border-[#009b4d] focus:ring-4 focus:ring-emerald-500/10 text-xs sm:text-sm outline-none transition-all"
+            >
+        </div>
+    </div>
+
+    <!-- Category Filter Tabs -->
+    <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+        <button 
+            type="button" 
+            @click="activeTab = 'all'" 
+            :class="activeTab === 'all' ? 'bg-[#009b4d] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'"
+            class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
+        >
+            সকল প্রশ্ন (All)
+        </button>
+        <button 
+            type="button" 
+            @click="activeTab = 'delivery'" 
+            :class="activeTab === 'delivery' ? 'bg-[#009b4d] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'"
+            class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
+        >
+            অর্ডার ও অটো-ডেলিভারি
+        </button>
+        <button 
+            type="button" 
+            @click="activeTab = 'account'" 
+            :class="activeTab === 'account' ? 'bg-[#009b4d] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'"
+            class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
+        >
+            ১০০% পার্সোনাল অ্যাকাউন্ট
+        </button>
+        <button 
+            type="button" 
+            @click="activeTab = 'payment'" 
+            :class="activeTab === 'payment' ? 'bg-[#009b4d] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'"
+            class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
+        >
+            পেমেন্ট ও ওয়ালেট
+        </button>
+        <button 
+            type="button" 
+            @click="activeTab = 'warranty'" 
+            :class="activeTab === 'warranty' ? 'bg-[#009b4d] text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'"
+            class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
+        >
+            ওয়ারেন্টি ও রিপ্লেসমেন্ট
+        </button>
+    </div>
+
+    <!-- Accordion List -->
+    <div class="space-y-3.5 max-w-3xl mx-auto">
+        
+        <!-- Item 1: Delivery -->
+        <div x-show="(activeTab === 'all' || activeTab === 'delivery') && (searchQuery === '' || 'অটো ডেলিভারি কত সময়'.includes(searchQuery.toLowerCase()))" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
+            <button @click="openItem = openItem === 1 ? null : 1" class="w-full flex items-center justify-between p-5 text-left font-bold text-xs sm:text-sm text-slate-900">
+                <span class="flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-black shrink-0">01</span>
+                    <span>অর্ডার সম্পন্ন হওয়ার কত সময়ের মধ্যে প্রোডাক্ট পাওয়া যায়?</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" :class="openItem === 1 ? 'rotate-180 text-emerald-600' : ''"></i>
+            </button>
+            <div x-show="openItem === 1" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-slate-100 pt-3 leading-relaxed">
+                Elevate Vault সম্পূর্ণ স্বয়ংক্রিয় ডেটাবেজ প্রযুক্তিতে পরিচালিত। বিকাশ, নগদ বা ওয়ালেট থেকে পেমেন্ট ভেরিফাই হওয়ার মাত্র <strong>১ সেকেন্ডের মধ্যে</strong> সরাসরি স্ক্রিনে আপনার আইডি ও পাসওয়ার্ড প্রদর্শিত হবে। এছাড়াও আপনার অ্যাকাউন্ট ড্যাশবোর্ডে অর্ডার হিস্টোরি সবসময় সংরক্ষিত থাকবে।
+            </div>
+        </div>
+
+        <!-- Item 2: Account Policy -->
+        <div x-show="(activeTab === 'all' || activeTab === 'account') && (searchQuery === '' || 'পার্সোনাল অ্যাকাউন্ট শেয়ার'.includes(searchQuery.toLowerCase()))" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
+            <button @click="openItem = openItem === 2 ? null : 2" class="w-full flex items-center justify-between p-5 text-left font-bold text-xs sm:text-sm text-slate-900">
+                <span class="flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-black shrink-0">02</span>
+                    <span>আপনাদের সব অ্যাকাউন্ট কি সত্যিই ১০০% পার্সোনাল অ্যাকাউন্ট?</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" :class="openItem === 2 ? 'rotate-180 text-emerald-600' : ''"></i>
+            </button>
+            <div x-show="openItem === 2" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-slate-100 pt-3 leading-relaxed">
+                হ্যাঁ, এটি আমাদের প্রধান প্রতিশ্রুতি। Elevate Vault কোনো শেয়ার্ড অ্যাকাউন্ট, ডিভাইসের সীমাবদ্ধতা (যেমন ১ ডিভাইস শেয়ারিং) বিক্রি করে না। আমাদের প্রতিটি অ্যাকাউন্ট ১০০% ফ্রেশ, ডেডিকেটেড এবং পার্সোনাল রেডি অ্যাকাউন্ট। আপনি সরাসরি ক্রেডেনশিয়াল ব্যবহার করে সম্পূর্ণ প্রাইভেটভাবে উপভোগ করবেন।
+            </div>
+        </div>
+
+        <!-- Item 3: Payment -->
+        <div x-show="(activeTab === 'all' || activeTab === 'payment') && (searchQuery === '' || 'বিকাশ নগদ পেমেন্ট TrxID'.includes(searchQuery.toLowerCase()))" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
+            <button @click="openItem = openItem === 3 ? null : 3" class="w-full flex items-center justify-between p-5 text-left font-bold text-xs sm:text-sm text-slate-900">
+                <span class="flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-black shrink-0">03</span>
+                    <span>বিকাশ, নগদ বা রকেটে পেমেন্ট করার পর কী করতে হয়?</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" :class="openItem === 3 ? 'rotate-180 text-emerald-600' : ''"></i>
+            </button>
+            <div x-show="openItem === 3" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-slate-100 pt-3 leading-relaxed">
+                পণ্য কেনার সময় চেকআউটে প্রদর্শিত মোবাইল নম্বরে নির্ধারিত টাকা সেন্ড মানি করুন। এরপর ফিরতি এসএমএস থেকে পাওয়া TrxID ফর্মে লিখে 'Confirm Payment' বাটনে ক্লিক করলেই আপনার অর্ডার তাৎক্ষণিক প্রসেস হবে।
+            </div>
+        </div>
+
+        <!-- Item 4: Warranty -->
+        <div x-show="(activeTab === 'all' || activeTab === 'warranty') && (searchQuery === '' || 'ওয়ারেন্টি রিপ্লেসমেন্ট সমস্যা'.includes(searchQuery.toLowerCase()))" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
+            <button @click="openItem = openItem === 4 ? null : 4" class="w-full flex items-center justify-between p-5 text-left font-bold text-xs sm:text-sm text-slate-900">
+                <span class="flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-black shrink-0">04</span>
+                    <span>মেয়াদের মধ্যে অ্যাকাউন্টে কোনো সমস্যা হলে কি রিপ্লেসমেন্ট পাব?</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" :class="openItem === 4 ? 'rotate-180 text-emerald-600' : ''"></i>
+            </button>
+            <div x-show="openItem === 4" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-slate-100 pt-3 leading-relaxed">
+                আমাদের প্রতিটি প্ল্যানে সম্পূর্ণ মেয়াদের জন্য (৩ দিন, ৭ দিন, ১৪ দিন বা ৩০ দিন) ফুল রিপ্লেসমেন্ট ওয়ারেন্টি কার্যকর থাকে। কোনো অপ্রত্যাশিত ত্রুটি দেখা দিলে আমাদের অফিসিয়াল হোয়াটসঅ্যাপ সাপোর্টে আপনার অর্ডার নম্বর দিন—টিম দ্রুত যাচাই করে সচল অ্যাকাউন্ট রিপ্লেস করে দেবে।
+            </div>
+        </div>
+
+        <!-- Item 5: Wallet -->
+        <div x-show="(activeTab === 'all' || activeTab === 'payment') && (searchQuery === '' || 'ওয়ালেট ব্যালেন্স ক্যাশব্যাক'.includes(searchQuery.toLowerCase()))" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
+            <button @click="openItem = openItem === 5 ? null : 5" class="w-full flex items-center justify-between p-5 text-left font-bold text-xs sm:text-sm text-slate-900">
+                <span class="flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-black shrink-0">05</span>
+                    <span>সাইট ওয়ালেটে টাকা রিচার্জ রাখার সুবিধা কী?</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" :class="openItem === 5 ? 'rotate-180 text-emerald-600' : ''"></i>
+            </button>
+            <div x-show="openItem === 5" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-slate-100 pt-3 leading-relaxed">
+                ওয়ালেটে ব্যালেন্স রিচার্জ রাখলে কেনাকাটার সময় প্রতিবার বিকাশ বা নগদ অ্যাপ খুলে সেন্ড মানি করার ঝামেলা থাকে না। এক ক্লিকে 'Vault Pay' সিলেক্ট করলেই ব্যালেন্স কেটে সেকেন্ডের মধ্যে স্টক ডেলিভারি পাওয়া যায়।
+            </div>
+        </div>
+
+        <!-- Item 6: Tracking -->
+        <div x-show="(activeTab === 'all' || activeTab === 'delivery') && (searchQuery === '' || 'ট্র্যাক অর্ডার লাইসেন্স হিস্টোরি'.includes(searchQuery.toLowerCase()))" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
+            <button @click="openItem = openItem === 6 ? null : 6" class="w-full flex items-center justify-between p-5 text-left font-bold text-xs sm:text-sm text-slate-900">
+                <span class="flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-black shrink-0">06</span>
+                    <span>পূর্বে কেনা অ্যাকাউন্ট বা লাইসেন্স পরবর্তীতে কিভাবে খুঁজে পাব?</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" :class="openItem === 6 ? 'rotate-180 text-emerald-600' : ''"></i>
+            </button>
+            <div x-show="openItem === 6" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-slate-100 pt-3 leading-relaxed">
+                খুব সহজ! আমাদের নেভিগেশন বারের 'অর্ডার ট্র্যাক' পেজে গিয়ে আপনার অর্ডার কোড (যেমন ORD-123456) অথবা অ্যাকাউন্টে লগইন করে 'অর্ডার হিস্টোরি' সেকশনে গেলে পূর্বে পাওয়া সকল ক্রেডেনশিয়াল সবসময় দেখা যাবে।
+            </div>
+        </div>
+
+        <!-- Item 7: Referral -->
+        <div x-show="(activeTab === 'all' || activeTab === 'account') && (searchQuery === '' || 'রেফারেল কমিশন আয় বোনাস'.includes(searchQuery.toLowerCase()))" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
+            <button @click="openItem = openItem === 7 ? null : 7" class="w-full flex items-center justify-between p-5 text-left font-bold text-xs sm:text-sm text-slate-900">
+                <span class="flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-black shrink-0">07</span>
+                    <span>৫% রেফারেল বোনাস কিভাবে আয় করা যায়?</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform" :class="openItem === 7 ? 'rotate-180 text-emerald-600' : ''"></i>
+            </button>
+            <div x-show="openItem === 7" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-slate-100 pt-3 leading-relaxed">
+                আপনার ড্যাশবোর্ড থেকে ব্যক্তিগত রেফারেল লিংক কপি করে ফেসবুক, টেলিগ্রাম বা বন্ধুদের সাথে শেয়ার করুন। তারা একাউন্ট খুলে যেকোনো কেনাকাটা করলেই অর্ডারের ৫% কমিশন স্বয়ংক্রিয়ভাবে আপনার ওয়ালেটে ক্রেডিট হয়ে যাবে।
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Need More Help Banner -->
+    <div class="bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 text-white rounded-3xl p-8 sm:p-10 text-center max-w-3xl mx-auto space-y-4 shadow-xl">
+        <div class="w-12 h-12 rounded-2xl bg-white/10 text-emerald-300 flex items-center justify-center text-xl mx-auto border border-white/20">
+            <i class="fa-solid fa-headset"></i>
+        </div>
+        <h3 class="text-xl sm:text-2xl font-black">আপনার প্রশ্নের উত্তর খুঁজে পাননি?</h3>
+        <p class="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto leading-relaxed">
+            কোনো সমস্যা নেই! আমাদের ডেডিকেটেড সাপোর্ট টিম ২৪/৭ হোয়াটসঅ্যাপে লাইভ রয়েছে। যেকোনো জিজ্ঞাসা বা সমস্যায় সরাসরি আমাদের সাথে কথা বলুন।
+        </p>
+        <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+            <a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Help" target="_blank" class="bg-[#25D366] hover:bg-[#1ebe5d] text-white px-6 py-3 rounded-2xl font-black text-xs sm:text-sm shadow-md transition-all flex items-center gap-2">
+                <i class="fa-brands fa-whatsapp text-lg"></i>
+                <span>হোয়াটসঅ্যাপে মেসেজ দিন</span>
+            </a>
+            <a href="/" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-6 py-3 rounded-2xl font-bold text-xs sm:text-sm transition-all">
+                প্রোডাক্ট ব্রাউজ করুন
+            </a>
+        </div>
+    </div>
+
+</div>

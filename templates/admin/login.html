@@ -1,0 +1,33 @@
+<div class="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-8 max-w-sm w-full shadow-2xl border border-slate-800 space-y-6">
+        <div class="text-center space-y-2">
+            <div class="w-12 h-12 rounded-2xl bg-[#009b4d] text-white flex items-center justify-center text-xl mx-auto font-black shadow-md">
+                <i class="fa-solid fa-vault text-amber-300"></i>
+            </div>
+            <h1 class="text-xl font-black text-slate-900">এডমিন প্যানেল প্রবেশ</h1>
+            <p class="text-xs text-slate-400">Elevate Digital Vault Management</p>
+        </div>
+
+        {{ if .Error }}
+            <div class="bg-red-50 text-red-700 p-3 rounded-xl text-xs font-bold border border-red-200">
+                {{ .Error }}
+            </div>
+        {{ end }}
+
+        <form action="/admin/login" method="POST" class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">এডমিন ইমেইল:</label>
+                <input type="email" name="email" required value="admin@elevatedigitalvault.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">পাসওয়ার্ড:</label>
+                <input type="password" name="password" required value="password123" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500">
+            </div>
+
+            <button type="submit" class="w-full bg-[#009b4d] hover:bg-[#00753a] text-white py-3 rounded-xl font-bold text-xs sm:text-sm shadow-md transition">
+                লগইন করুন
+            </button>
+        </form>
+    </div>
+</div>

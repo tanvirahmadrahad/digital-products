@@ -1,0 +1,54 @@
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+
+    <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm space-y-3">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#009b4d] text-xs font-bold">
+            <i class="fa-solid fa-code"></i> REST API v1.0
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-black text-slate-900">Elevate Vault Developer REST API</h1>
+        <p class="text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
+            আপনার নিজস্ব টেলিগ্রাম বট, ডিসকর্ড বট বা ই-কমার্স সাইটে অটো-অর্ডারিং ও ডিজিটাল স্টক ডেলিভারি কানেক্ট করুন।
+        </p>
+
+        <div class="bg-slate-900 rounded-2xl p-4 text-xs font-mono text-slate-300 space-y-1">
+            <p><span class="text-slate-500">Base URL:</span> <span class="text-emerald-400 font-bold">http://127.0.0.1:8088/api/v1</span></p>
+            <p><span class="text-slate-500">Authentication:</span> <span class="text-amber-400 font-bold">Header: X-API-KEY: YOUR_API_KEY</span></p>
+        </div>
+    </div>
+
+    <!-- Endpoint 1: Products -->
+    <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+        <div class="flex items-center gap-3">
+            <span class="bg-emerald-100 text-emerald-800 font-black px-3 py-1 rounded-lg text-xs font-mono">GET</span>
+            <span class="font-mono text-xs sm:text-sm font-bold text-slate-800">/api/v1/products</span>
+            <span class="text-xs text-slate-400 ml-auto hidden sm:inline">সকল প্রোডাক্ট ও স্টক সংখ্যা</span>
+        </div>
+        <p class="text-xs text-slate-600">সকল সক্রিয় প্রোডাক্ট, তাদের সাব-প্ল্যান আইডি, রিসেলার মূল্য এবং বর্তমান উপলব্ধ স্টক সংখ্যা রিটার্ন করে।</p>
+        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -H "X-API-KEY: YOUR_API_KEY" http://127.0.0.1:8088/api/v1/products</pre>
+    </div>
+
+    <!-- Endpoint 2: Balance -->
+    <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+        <div class="flex items-center gap-3">
+            <span class="bg-emerald-100 text-emerald-800 font-black px-3 py-1 rounded-lg text-xs font-mono">GET</span>
+            <span class="font-mono text-xs sm:text-sm font-bold text-slate-800">/api/v1/balance</span>
+            <span class="text-xs text-slate-400 ml-auto hidden sm:inline">রিসেলার ওয়ালেট ব্যালেন্স</span>
+        </div>
+        <p class="text-xs text-slate-600">আপনার বর্তমান অবশিষ্ট ওয়ালেট ব্যালেন্স (BDT) দেখায়।</p>
+        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -H "X-API-KEY: YOUR_API_KEY" http://127.0.0.1:8088/api/v1/balance</pre>
+    </div>
+
+    <!-- Endpoint 3: Create Order -->
+    <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+        <div class="flex items-center gap-3">
+            <span class="bg-blue-100 text-blue-800 font-black px-3 py-1 rounded-lg text-xs font-mono">POST</span>
+            <span class="font-mono text-xs sm:text-sm font-bold text-slate-800">/api/v1/orders</span>
+            <span class="text-xs text-slate-400 ml-auto hidden sm:inline">ইনস্ট্যান্ট স্টক ক্রয়</span>
+        </div>
+        <p class="text-xs text-slate-600">ওয়ালেট ব্যালেন্স থেকে স্বয়ংক্রিয়ভাবে টাকা কেটে ১ সেকেন্ডের মধ্যে লাইসেন্স বা আইডি:পাস ডেলিভারি করে।</p>
+        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -X POST http://127.0.0.1:8088/api/v1/orders \
+  -H "X-API-KEY: YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"plan_id": 2, "customer_name": "Rahad", "customer_phone": "01700000000"}'</pre>
+    </div>
+
+</div>

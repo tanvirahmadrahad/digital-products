@@ -1,0 +1,118 @@
+<div class="space-y-6">
+
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+                <i class="fa-solid fa-tags text-emerald-600"></i>
+                <span>রিসেলার ও পাইকারি রেট ম্যানেজমেন্ট</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">রিসেলারদের পাইকারি মূল্য নির্ধারণ ও API পার্টনারদের নিয়ন্ত্রণ (Admin Only)</p>
+        </div>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+
+    <!-- Reseller Wholesale Pricing Manager -->
+    <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm space-y-4">
+        <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-black text-slate-900">পাইকারি মূল্য নির্ধারণ তালিকা</h3>
+                <p class="text-xs text-slate-400">প্রতিটি প্ল্যানের জন্য রিসেলার রেট আপডেট করুন</p>
+            </div>
+            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                স্বয়ংক্রিয় API রেট সিঙ্ক
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200">
+                    <tr>
+                        <th class="p-4">প্রোডাক্ট</th>
+                        <th class="p-4">মেয়াদ</th>
+                        <th class="p-4">খুচরা রেগুলার মূল্য</th>
+                        <th class="p-4">বর্তমান সেল মূল্য</th>
+                        <th class="p-4">রিসেলার পাইকারি রেট</th>
+                        <th class="p-4 text-right">আপডেট</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    {{ range .Products }}
+                        {{ range .Plans }}
+                            <tr class="hover:bg-slate-50/70 transition">
+                                <td class="p-4 font-bold text-slate-800">{{ $.Name }}</td>
+                                <td class="p-4 font-black text-emerald-800">{{ .Name }}</td>
+                                <td class="p-4 text-slate-400 line-through">৳{{ printf "%.0f" .RegularPrice }}</td>
+                                <td class="p-4 font-bold text-slate-700">৳{{ printf "%.0f" .SalePrice }}</td>
+                                <td class="p-4">
+                                    <form id="price-form-{{ .ID }}" action="/admin/reseller/price/{{ .ID }}" method="POST" class="flex items-center gap-2">
+                                        <div class="relative flex items-center">
+                                            <span class="absolute left-2.5 text-slate-400 font-bold">৳</span>
+                                            <input type="number" step="5" name="reseller_price" value="{{ printf "%.0f" .ResellerPrice }}" class="w-28 pl-6 pr-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-black text-[#009b4d] outline-none focus:border-emerald-500 focus:bg-white">
+                                        </div>
+                                    </form>
+                                </td>
+                                <td class="p-4 text-right">
+                                    <button form="price-form-{{ .ID }}" type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                                        সেভ
+                                    </button>
+                                </td>
+                            </tr>
+                        {{ end }}
+                    {{ end }}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Active Reseller Partners List -->
+    <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm space-y-4">
+        <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+            <div>
+                <h3 class="text-base font-black text-slate-900">সক্রিয় রিসেলার পার্টনারসমূহ ({{ len .Resellers }} জন)</h3>
+                <p class="text-xs text-slate-400">যাদের একাউন্টে পাইকারি ডিসকাউন্ট এবং REST API সচল রয়েছে</p>
+            </div>
+        </div>
+
+        {{ if .Resellers }}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200">
+                        <tr>
+                            <th class="p-4">রিসেলার নাম</th>
+                            <th class="p-4">ইমেইল ও ফোন</th>
+                            <th class="p-4">ওয়ালেট ব্যালেন্স</th>
+                            <th class="p-4">API Key</th>
+                            <th class="p-4 text-right">অ্যাকশন</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 font-medium">
+                        {{ range .Resellers }}
+                            <tr class="hover:bg-slate-50/70 transition">
+                                <td class="p-4 font-bold text-slate-800">{{ .Name }}</td>
+                                <td class="p-4 text-slate-600">{{ .Email }} • {{ .Phone }}</td>
+                                <td class="p-4 font-black text-[#009b4d] text-sm">৳{{ printf "%.2f" .WalletBalance }}</td>
+                                <td class="p-4 font-mono text-[10px] text-slate-500 select-all max-w-xs truncate">{{ .ApiKey }}</td>
+                                <td class="p-4 text-right">
+                                    <a href="/admin/users" class="text-xs font-bold text-emerald-700 hover:underline">
+                                        ব্যালেন্স রিচার্জ
+                                    </a>
+                                </td>
+                            </tr>
+                        {{ end }}
+                    </tbody>
+                </table>
+            </div>
+        {{ else }}
+            <div class="p-8 text-center text-slate-400 text-xs">
+                কোনো রিসেলার অ্যাকাউন্ট নেই। 'Users & Wallets' থেকে যেকোনো ইউজারের রোল পরিবর্তন করে 'Reseller' করতে পারেন।
+            </div>
+        {{ end }}
+    </div>
+
+</div>

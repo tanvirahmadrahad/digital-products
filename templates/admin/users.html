@@ -1,0 +1,70 @@
+<div class="space-y-6">
+
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+                <i class="fa-solid fa-users text-emerald-600"></i>
+                <span>ইউজার ও ওয়ালেট ব্যালেন্স (Users & Wallets)</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">কাস্টমার ও রিসেলারদের ব্যালেন্স রিচার্জ ও ভূমিকা নিয়ন্ত্রণ</p>
+        </div>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+
+    <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200">
+                    <tr>
+                        <th class="p-4">ইউজার</th>
+                        <th class="p-4">ভূমিকা (Role)</th>
+                        <th class="p-4">বর্তমান ওয়ালেট ব্যালেন্স</th>
+                        <th class="p-4">API Key</th>
+                        <th class="p-4">ব্যালেন্স ও রোল আপডেট</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium">
+                    {{ range .Users }}
+                        <tr class="hover:bg-slate-50/70 transition">
+                            <td class="p-4">
+                                <span class="font-bold text-slate-800 block text-sm">{{ .Name }}</span>
+                                <span class="text-slate-500 text-[11px]">{{ .Email }} • {{ .Phone }}</span>
+                            </td>
+                            <td class="p-4">
+                                <span class="text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase tracking-wider {{ if eq .Role "admin" }}bg-red-50 text-red-700 border border-red-200{{ else if eq .Role "reseller" }}bg-purple-50 text-purple-700 border border-purple-200{{ else }}bg-slate-100 text-slate-700{{ end }}">
+                                    {{ .Role }}
+                                </span>
+                            </td>
+                            <td class="p-4">
+                                <span class="text-base font-black text-[#009b4d]">৳{{ printf "%.2f" .WalletBalance }}</span>
+                            </td>
+                            <td class="p-4 font-mono text-[10px] text-slate-500 select-all max-w-xs truncate">
+                                {{ if .ApiKey }}{{ .ApiKey }}{{ else }}—{{ end }}
+                            </td>
+                            <td class="p-4">
+                                <form action="/admin/users/update/{{ .ID }}" method="POST" class="flex items-center gap-2">
+                                    <input type="number" step="10" name="amount" value="{{ printf "%.0f" .WalletBalance }}" class="w-24 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold outline-none" title="ব্যালেন্স এডিট করুন">
+                                    <select name="role" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold outline-none">
+                                        <option value="customer" {{ if eq .Role "customer" }}selected{{ end }}>Customer</option>
+                                        <option value="reseller" {{ if eq .Role "reseller" }}selected{{ end }}>Reseller</option>
+                                        <option value="admin" {{ if eq .Role "admin" }}selected{{ end }}>Admin</option>
+                                    </select>
+                                    <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1 rounded-lg text-xs font-bold transition">
+                                        সেভ
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {{ end }}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>

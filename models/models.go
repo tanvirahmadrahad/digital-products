@@ -1,0 +1,138 @@
+package models
+
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
+
+type User struct {
+	ID            uint      `gorm:"primaryKey" json:"id"`
+	Name          string    `gorm:"size:100;not null" json:"name"`
+	Email         string    `gorm:"size:150;uniqueIndex;not null" json:"email"`
+	Phone         string    `gorm:"size:30" json:"phone"`
+	Password      string    `gorm:"size:255;not null" json:"-"`
+	Role          string    `gorm:"size:30;default:'customer'" json:"role"` // admin, reseller, customer
+	WalletBalance float64   `gorm:"type:decimal(12,2);default:0.00" json:"wallet_balance"`
+	ApiKey        string    `gorm:"size:100;uniqueIndex" json:"api_key"`
+	ReferralCode  string    `gorm:"size:50" json:"referral_code"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type Category struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	Name      string    `gorm:"size:100;not null" json:"name"`
+	Slug      string    `gorm:"size:120;uniqueIndex;not null" json:"slug"`
+	Icon      string    `gorm:"size:100" json:"icon"`
+	SortOrder int       `gorm:"default:0" json:"sort_order"`
+	IsActive  bool      `gorm:"default:true" json:"is_active"`
+	Products  []Product `gorm:"foreignKey:CategoryID" json:"products,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type Product struct {
+	ID               uint          `gorm:"primaryKey" json:"id"`
+	CategoryID       uint          `gorm:"index;not null" json:"category_id"`
+	Category         Category      `gorm:"foreignKey:CategoryID" json:"category"`
+	Name             string        `gorm:"size:150;not null" json:"name"`
+	Slug             string        `gorm:"size:160;uniqueIndex;not null" json:"slug"`
+	Thumbnail        string        `gorm:"size:255" json:"thumbnail"`
+	Badge            string        `gorm:"size:50" json:"badge"` // e.g. "HOT", "POPULAR", "INSTANT"
+	DeliveryType     string        `gorm:"size:30;default:'auto'" json:"delivery_type"` // auto, manual
+	DeliveryTimeText string        `gorm:"size:100;default:'Instant (1s)'" json:"delivery_time_text"`
+	ShortDescription string        `gorm:"size:500" json:"short_description"`
+	FullDescription  string        `gorm:"type:text" json:"full_description"`
+	SortOrder        int           `gorm:"default:0" json:"sort_order"`
+	IsActive         bool          `gorm:"default:true" json:"is_active"`
+	Plans            []ProductPlan `gorm:"foreignKey:ProductID" json:"plans,omitempty"`
+	CreatedAt        time.Time     `json:"created_at"`
+	UpdatedAt        time.Time     `json:"updated_at"`
+}
+
+type ProductPlan struct {
+	ID               uint      `gorm:"primaryKey" json:"id"`
+	ProductID        uint      `gorm:"index;not null" json:"product_id"`
+	Product          Product   `gorm:"foreignKey:ProductID" json:"product"`
+	Name             string    `gorm:"size:120;not null" json:"name"` // e.g. "7 Days (1 Device)"
+	Duration         string    `gorm:"size:80;not null" json:"duration"` // e.g. "7 Days", "14 Days", "30 Days / 1 Month"
+	DurationCategory string    `gorm:"size:30;index;default:'monthly'" json:"duration_category"` // "weekly", "14days", "monthly", "yearly", "3days", "other"
+	RegularPrice     float64   `gorm:"type:decimal(10,2);default:0.00" json:"regular_price"`
+	SalePrice        float64   `gorm:"type:decimal(10,2);not null" json:"sale_price"`
+	ResellerPrice    float64   `gorm:"type:decimal(10,2);default:0.00" json:"reseller_price"`
+	SortOrder        int       `gorm:"default:0" json:"sort_order"`
+	IsActive         bool      `gorm:"default:true" json:"is_active"`
+	Stocks           []Stock   `gorm:"foreignKey:ProductPlanID" json:"stocks,omitempty"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+
+	// Virtual fields for template
+	AvailableStockCount int64 `gorm:"-" json:"available_stock_count"`
+	TotalStockCount     int64 `gorm:"-" json:"total_stock_count"`
+}
+
+type Stock struct {
+	ID            uint           `gorm:"primaryKey" json:"id"`
+	ProductPlanID uint           `gorm:"index;not null" json:"product_plan_id"`
+	ProductPlan   ProductPlan    `gorm:"foreignKey:ProductPlanID" json:"product_plan"`
+	ItemContent   string         `gorm:"type:text;not null" json:"item_content"` // email:pass or license key
+	IsSold        bool           `gorm:"default:false;index" json:"is_sold"`
+	SoldAt        *time.Time     `json:"sold_at"`
+	OrderID       *uint          `gorm:"index" json:"order_id"`
+	OrderNumber   string         `gorm:"size:50" json:"order_number"`
+	CreatedAt     time.Time      `json:"created_at"`
+	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+type Order struct {
+	ID               uint      `gorm:"primaryKey" json:"id"`
+	OrderNumber      string    `gorm:"size:50;uniqueIndex;not null" json:"order_number"`
+	UserID           *uint     `gorm:"index" json:"user_id"`
+	User             *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	CustomerName     string    `gorm:"size:100;not null" json:"customer_name"`
+	CustomerPhone    string    `gorm:"size:30;not null" json:"customer_phone"`
+	CustomerEmail    string    `gorm:"size:120" json:"customer_email"`
+	ProductPlanID    uint      `gorm:"index" json:"product_plan_id"`
+	ProductPlan      ProductPlan `gorm:"foreignKey:ProductPlanID" json:"product_plan"`
+	ProductName      string    `gorm:"size:150" json:"product_name"`
+	PlanName         string    `gorm:"size:120" json:"plan_name"`
+	Quantity         int       `gorm:"default:1" json:"quantity"`
+	TotalAmount      float64   `gorm:"type:decimal(10,2);not null" json:"total_amount"`
+	PaymentMethod    string    `gorm:"size:30;not null" json:"payment_method"` // bkash, nagad, rocket, wallet
+	PaymentNumber    string    `gorm:"size:30" json:"payment_number"`
+	TransactionID    string    `gorm:"size:100" json:"transaction_id"`
+	PaymentStatus    string    `gorm:"size:30;default:'pending'" json:"payment_status"` // pending, paid, failed
+	OrderStatus      string    `gorm:"size:30;default:'processing'" json:"order_status"` // completed, processing, cancelled
+	DeliveredPayload string    `gorm:"type:text" json:"delivered_payload"` // ID:Pass or instructions shown to user
+	SecretToken      string    `gorm:"size:80;uniqueIndex" json:"secret_token"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+type WalletTransaction struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	UserID    uint      `gorm:"index;not null" json:"user_id"`
+	User      User      `gorm:"foreignKey:UserID" json:"user"`
+	Type      string    `gorm:"size:30;not null" json:"type"` // deposit, purchase, referral_bonus
+	Amount    float64   `gorm:"type:decimal(10,2);not null" json:"amount"`
+	Status    string    `gorm:"size:30;default:'approved'" json:"status"` // pending, approved, rejected
+	TrxID     string    `gorm:"size:100" json:"trx_id"`
+	Note      string    `gorm:"size:255" json:"note"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type SiteSetting struct {
+	ID    uint   `gorm:"primaryKey" json:"id"`
+	Key   string `gorm:"size:80;uniqueIndex;not null" json:"key"`
+	Value string `gorm:"type:text" json:"value"`
+}
+
+type LiveNotification struct {
+	ID           uint      `gorm:"primaryKey" json:"id"`
+	CustomerName string    `gorm:"size:100" json:"customer_name"`
+	ProductName  string    `gorm:"size:150" json:"product_name"`
+	TimeAgoText  string    `gorm:"size:50" json:"time_ago_text"`
+	IsActive     bool      `gorm:"default:true" json:"is_active"`
+	CreatedAt    time.Time `json:"created_at"`
+}

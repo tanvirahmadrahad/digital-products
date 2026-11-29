@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 380" width="600" height="380">
+  <defs>
+    <linearGradient id="bg_hma-vpn" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#08214d" />
+      <stop offset="100%" stop-color="#020b1c" />
+    </linearGradient>
+    <radialGradient id="glow_hma-vpn" cx="50%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#00d2ff" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#00d2ff" stop-opacity="0" />
+    </radialGradient>
+    <filter id="sh_hma-vpn" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000" flood-opacity="0.6" />
+    </filter>
+  </defs>
+
+  <rect width="600" height="380" fill="url(#bg_hma-vpn)" />
+  <circle cx="300" cy="150" r="170" fill="url(#glow_hma-vpn)" />
+
+  <!-- Subtle Ambient Tech Grid -->
+  <g opacity="0.05" stroke="#fff" stroke-width="1">
+    <line x1="120" y1="0" x2="120" y2="380" />
+    <line x1="240" y1="0" x2="240" y2="380" />
+    <line x1="360" y1="0" x2="360" y2="380" />
+    <line x1="480" y1="0" x2="480" y2="380" />
+    <line x1="0" y1="95" x2="600" y2="95" />
+    <line x1="0" y1="190" x2="600" y2="190" />
+    <line x1="0" y1="285" x2="600" y2="285" />
+  </g>
+
+  <!-- Emblem Icon Card -->
+  <g transform="translate(300, 145)" filter="url(#sh_hma-vpn)">
+    <rect x="-65" y="-65" width="130" height="130" rx="36" fill="#009fe3" />
+    <rect x="-57" y="-57" width="114" height="114" rx="30" fill="#003366" />
+    
+            <!-- Fedora Hat -->
+            <path d="M-42 -10 C-42 -22, -25 -32, 0 -32 C25 -32, 42 -22, 42 -10 L48 -6 C50 -4, 46 -2, 40 -2 L-40 -2 C-46 -2, -50 -4, -48 -6 Z" fill="#ffaa00" />
+            <rect x="-25" y="-12" width="50" height="6" fill="#d98200" />
+            <!-- Sunglasses -->
+            <rect x="-30" y="5" width="26" height="16" rx="6" fill="#00d2ff" />
+            <rect x="4" y="5" width="26" height="16" rx="6" fill="#00d2ff" />
+            <line x1="-4" y1="12" x2="4" y2="12" stroke="#ffaa00" stroke-width="4" />
+            <!-- Donkey Ears -->
+            <path d="M-28 -18 L-38 -45 L-20 -30 Z" fill="#009fe3" />
+            <path d="M28 -18 L38 -45 L20 -30 Z" fill="#009fe3" />
+            <!-- Smirk -->
+            <path d="M-14 30 Q0 38 14 30" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" />
+        
+  </g>
+
+  <!-- Typography -->
+  <text x="300" y="285" text-anchor="middle" font-family="'Inter', -apple-system, sans-serif" font-size="34" font-weight="900" fill="#ffffff" letter-spacing="1.2">HMA VPN</text>
+  <text x="300" y="320" text-anchor="middle" font-family="'Inter', -apple-system, sans-serif" font-size="13" font-weight="700" fill="#00d2ff" letter-spacing="2.5">HIDEMYASS! • GLOBAL ENCRYPTION</text>
+</svg>

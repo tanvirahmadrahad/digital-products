@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="bn" class="h-full bg-slate-100 text-slate-800">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ .Title }}</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+            background-color: #f1f5f9;
+        }
+        [x-cloak] { display: none !important; }
+    </style>
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+</head>
+<body class="flex min-h-screen antialiased selection:bg-[#009b4d] selection:text-white" x-data="{ sidebarOpen: false }">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div x-show="sidebarOpen" @click="sidebarOpen = false" x-cloak class="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside 
+        :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+        class="fixed top-0 bottom-0 left-0 z-50 w-64 bg-slate-900 text-white flex flex-col justify-between transition-transform duration-200 border-r border-slate-800"
+    >
+        <div class="p-6 space-y-6">
+            <!-- Brand -->
+            <a href="/admin/stock-vault" class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-[#009b4d] flex items-center justify-center text-white text-lg font-black shadow-md shadow-emerald-900/50">
+                    <i class="fa-solid fa-vault text-amber-300"></i>
+                </div>
+                <div>
+                    <span class="text-base font-black tracking-tight text-white">Elevate <span class="text-[#009b4d]">Vault</span></span>
+                    <span class="block text-[9px] font-black text-emerald-400 tracking-widest uppercase">Admin Panel</span>
+                </div>
+            </a>
+
+            <!-- Nav Links -->
+            <nav class="space-y-1 text-xs font-bold">
+                <a href="/admin/stock-vault" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
+                    <i class="fa-solid fa-box-archive text-sm w-4"></i>
+                    <span>Digital Stock Vault</span>
+                </a>
+                <a href="/admin/orders" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                    <i class="fa-solid fa-cart-shopping text-sm w-4"></i>
+                    <span>Orders (অর্ডারসমূহ)</span>
+                </a>
+                <a href="/admin/users" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                    <i class="fa-solid fa-users text-sm w-4"></i>
+                    <span>Users & Wallets</span>
+                </a>
+                <a href="/admin/reseller" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                    <i class="fa-solid fa-tags text-sm w-4"></i>
+                    <span>Reseller & Wholesale</span>
+                </a>
+                <a href="/admin/settings" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+                    <i class="fa-solid fa-gear text-sm w-4"></i>
+                    <span>Site Settings</span>
+                </a>
+            </nav>
+        </div>
+
+        <!-- Footer link -->
+        <div class="p-6 border-t border-slate-800 space-y-2 text-xs">
+            <a href="/" target="_blank" class="flex items-center gap-2 text-slate-400 hover:text-emerald-400 transition font-bold">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                <span>ওয়েবসাইট ভিজিট করুন</span>
+            </a>
+            <a href="/logout" class="flex items-center gap-2 text-red-400 hover:text-red-300 transition font-bold pt-2">
+                <i class="fa-solid fa-power-off"></i>
+                <span>এডমিন লগআউট</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+        <!-- Top Navbar -->
+        <header class="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-4 sm:px-8 shrink-0">
+            <button @click="sidebarOpen = !sidebarOpen" class="text-slate-600 lg:hidden p-2">
+                <i class="fa-solid fa-bars text-lg"></i>
+            </button>
+
+            <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="text-xs font-bold text-slate-700">Golang Server Live • Instant Fulfillment</span>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <span class="text-xs font-bold text-slate-600">{{ .Admin.Name }}</span>
+                <span class="w-8 h-8 rounded-full bg-emerald-100 text-[#009b4d] flex items-center justify-center font-bold text-xs uppercase">
+                    A
+                </span>
+            </div>
+        </header>
+
+        <!-- Body -->
+        <main class="flex-1 p-4 sm:p-8">
+            {{embed}}
+        </main>
+    </div>
+
+</body>
+</html>

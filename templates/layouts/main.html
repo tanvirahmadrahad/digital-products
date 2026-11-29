@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="bn" class="h-full bg-slate-50 text-slate-800">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ .Title }}</title>
+    <meta name="description" content="Elevate Digital Vault — Instant automated digital delivery for Premium VPNs, Entertainment, and Social Services in Bangladesh.">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        emerald: {
+                            brand: '#009b4d',
+                            brandHover: '#00753a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+            background-color: #f8fafc;
+        }
+        [x-cloak] { display: none !important; }
+        .bg-emerald-brand {
+            background-color: #009b4d;
+        }
+        .bg-emerald-brand:hover {
+            background-color: #00753a;
+        }
+        .text-emerald-brand {
+            color: #009b4d;
+        }
+        .border-emerald-brand {
+            border-color: #009b4d;
+        }
+    </style>
+
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+</head>
+<body class="flex flex-col min-h-screen antialiased selection:bg-[#009b4d] selection:text-white" x-data="vaultApp()">
+
+    <!-- Main Navigation Bar (Clean Light Theme, No top announcement bar as requested!) -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.05)]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+            
+            <!-- Logo: Elevate Digital Vault -->
+            <a href="/" class="flex items-center gap-3 shrink-0 group">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#00753a] to-[#009b4d] flex items-center justify-center text-white font-black text-xl shadow-md shadow-emerald-600/20 group-hover:scale-105 transition-transform duration-300">
+                    <i class="fa-solid fa-vault text-amber-300"></i>
+                </div>
+                <div>
+                    <span class="text-xl font-black tracking-tight text-slate-900 group-hover:text-[#009b4d] transition-colors">
+                        Elevate <span class="text-[#009b4d]">Vault</span>
+                    </span>
+                    <span class="block text-[10px] font-extrabold text-emerald-600 tracking-wider uppercase -mt-1">
+                        Digital Subscriptions
+                    </span>
+                </div>
+            </a>
+
+            <!-- Professional Live Autocomplete Search Bar (Inline in navbar) -->
+            <div class="flex-1 max-w-md relative hidden sm:block" x-data="searchComponent()">
+                <div class="relative flex items-center">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-slate-400 text-sm pointer-events-none"></i>
+                    <input 
+                        type="text" 
+                        x-model="query" 
+                        @input.debounce.250ms="search()" 
+                        @focus="open = true"
+                        @keydown.escape="open = false"
+                        placeholder="প্রোডাক্ট খুঁজুন (যেমন: VPN, Netflix, Social)..." 
+                        class="w-full bg-slate-100 hover:bg-slate-200/70 focus:bg-white text-slate-800 placeholder-slate-400 pl-10 pr-20 py-2.5 rounded-2xl border border-slate-200 focus:border-[#009b4d] focus:ring-2 focus:ring-emerald-500/20 text-xs sm:text-sm font-medium outline-none transition-all shadow-inner"
+                    />
+                    
+                    <div class="absolute right-2.5 flex items-center gap-1">
+                        <button x-show="query.length > 0" @click="query = ''; results = []; open = false" class="text-slate-400 hover:text-slate-600 p-1 text-xs">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                        <kbd class="bg-white text-slate-400 text-[10px] font-bold px-1.5 py-0.5 rounded border border-slate-200 shadow-xs">Ctrl+K</kbd>
+                    </div>
+                </div>
+
+                <!-- Dropdown Search Results -->
+                <div 
+                    x-show="open && (results.length > 0 || loading || (query.length >= 2 && results.length === 0))" 
+                    @click.outside="open = false" 
+                    x-cloak 
+                    class="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2"
+                >
+                    <div x-show="loading" class="p-4 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-spinner fa-spin text-emerald-600"></i>
+                        <span>সার্চ করা হচ্ছে...</span>
+                    </div>
+
+                    <div x-show="!loading && results.length === 0 && query.length >= 2" class="p-6 text-center text-xs text-slate-400">
+                        <i class="fa-solid fa-box-open text-2xl mb-1.5 text-slate-300 block"></i>
+                        <span>"<strong x-text="query" class="text-slate-700"></strong>" নামে কোনো প্রোডাক্ট পাওয়া যায়নি</span>
+                    </div>
+
+                    <div x-show="!loading && results.length > 0" class="max-h-72 overflow-y-auto space-y-1">
+                        <span class="text-[10px] uppercase font-bold text-slate-400 px-3 py-1 block">ফলাফল (<span x-text="results.length"></span>)</span>
+                        <template x-for="item in results" :key="item.id">
+                            <a :href="item.url" class="flex items-center justify-between p-2.5 rounded-xl hover:bg-emerald-50/70 transition group border border-transparent hover:border-emerald-200">
+                                <div class="flex items-center gap-3">
+                                    <img :src="item.thumbnail" class="w-10 h-10 rounded-xl object-cover bg-slate-100 border border-slate-200 shrink-0">
+                                    <div>
+                                        <p class="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-emerald-700 transition-colors" x-text="item.name"></p>
+                                        <span class="text-[10px] text-emerald-600 font-semibold" x-text="item.category"></span>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-xs font-black text-slate-900 group-hover:text-emerald-700" x-text="'৳' + item.min_price"></span>
+                                    <span class="text-[9px] text-slate-400 block">শুরু মাত্র</span>
+                                </div>
+                            </a>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Links & User Controls -->
+            <nav class="flex items-center gap-2 sm:gap-3">
+                <a href="/#services-hub" class="hidden lg:flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-700 hover:text-[#009b4d] transition px-3 py-2 rounded-xl hover:bg-emerald-50/60">
+                    <i class="fa-solid fa-cube text-emerald-600"></i> সব সার্ভিস
+                </a>
+                <a href="/track-order" class="hidden sm:flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-700 hover:text-[#009b4d] transition px-3 py-2 rounded-xl hover:bg-emerald-50/60">
+                    <i class="fa-solid fa-truck-fast text-emerald-600"></i> ট্র্যাক
+                </a>
+
+                {{ if .User }}
+                    <!-- Wallet Pill -->
+                    <a href="/wallet" class="flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition shadow-xs">
+                        <i class="fa-solid fa-wallet text-emerald-600"></i>
+                        <span class="font-bold">৳{{ printf "%.2f" .User.WalletBalance }}</span>
+                    </a>
+
+                    <!-- User Dropdown Menu -->
+                    <div class="relative" x-data="{ open: false }">
+                        <button @click="open = !open" class="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/80 px-3 py-2 rounded-xl transition">
+                            <span class="w-6 h-6 rounded-lg bg-[#009b4d] text-white flex items-center justify-center text-xs font-black uppercase">
+                                {{ .User.Name }}
+                            </span>
+                            <span class="hidden md:inline">{{ .User.Name }}</span>
+                            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+                        </button>
+                        
+                        <div x-show="open" @click.outside="open = false" x-cloak class="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50">
+                            {{ if eq .User.Role "admin" }}
+                                <a href="/admin/stock-vault" class="block px-4 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-50">
+                                    <i class="fa-solid fa-shield-halved mr-1.5"></i> এডমিন প্যানেল
+                                </a>
+                            {{ end }}
+                            <a href="/dashboard" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                                <i class="fa-solid fa-layer-group mr-1.5 text-slate-400"></i> আমার অর্ডারসমূহ
+                            </a>
+                            <a href="/wallet" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                                <i class="fa-solid fa-wallet mr-1.5 text-slate-400"></i> ওয়ালেট ব্যালেন্স
+                            </a>
+                            <a href="/referral" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                                <i class="fa-solid fa-gift mr-1.5 text-slate-400"></i> রেফারেল বোনাস
+                            </a>
+                            <div class="border-t border-slate-100 my-1"></div>
+                            <a href="/logout" class="block px-4 py-2 text-xs font-medium text-red-600 hover:bg-red-50">
+                                <i class="fa-solid fa-arrow-right-from-bracket mr-1.5"></i> লগআউট
+                            </a>
+                        </div>
+                    </div>
+                {{ else }}
+                    <a href="/login" class="text-xs sm:text-sm font-bold text-slate-700 hover:text-[#009b4d] px-3 py-2 transition">লগইন</a>
+                    <a href="/register" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-4 sm:px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-md shadow-emerald-700/20 transition-all hover:scale-105">
+                        রেজিস্ট্রেশন
+                    </a>
+                {{ end }}
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 pb-16">
+        {{embed}}
+    </main>
+
+    <!-- Floating WhatsApp Help Button (Bottom-Right) -->
+    <a 
+        href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Support" 
+        target="_blank" 
+        class="fixed bottom-6 right-6 z-50 bg-[#25D366] hover:bg-[#1ebe5d] text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg shadow-emerald-900/20 hover:scale-110 transition-transform duration-200"
+        title="WhatsApp Support"
+    >
+        <i class="fa-brands fa-whatsapp text-2xl"></i>
+    </a>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200/80 pt-16 pb-12 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-8 pb-12 border-b border-slate-100">
+                <!-- Col 1 -->
+                <div class="col-span-2 md:col-span-1 space-y-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-[#009b4d] text-white flex items-center justify-center font-bold">
+                            <i class="fa-solid fa-vault"></i>
+                        </div>
+                        <span class="text-base font-black text-slate-900">Elevate Vault</span>
+                    </div>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        {{ .SiteTagline }}
+                    </p>
+                    <p class="text-xs text-slate-500"><i class="fa-solid fa-phone text-emerald-600 mr-1.5"></i> {{ .SupportPhone }}</p>
+                    <p class="text-xs text-slate-500"><i class="fa-solid fa-envelope text-emerald-600 mr-1.5"></i> {{ .SupportEmail }}</p>
+                </div>
+
+                <!-- Col 2: Services -->
+                <div>
+                    <h4 class="font-bold text-slate-900 mb-3 uppercase tracking-wider text-[11px]">মূল ক্যাটাগরি</h4>
+                    <ul class="space-y-2 text-xs">
+                        <li><a href="/#services-hub" class="hover:text-emerald-600 transition">Premium VPN Vault</a></li>
+                        <li><a href="/#services-hub" class="hover:text-emerald-600 transition">Entertainment (Netflix, Spotify)</a></li>
+                        <li><a href="/#services-hub" class="hover:text-emerald-600 transition">Social Service (Followers, Stars)</a></li>
+                        <li><a href="/#services-hub" class="hover:text-emerald-600 transition">সব প্রোডাক্ট তালিকা</a></li>
+                    </ul>
+                </div>
+
+                <!-- Col 3: Quick Links & Policies -->
+                <div>
+                    <h4 class="font-bold text-slate-900 mb-3 uppercase tracking-wider text-[11px]">নীতিমালা ও তথ্য</h4>
+                    <ul class="space-y-2 text-xs">
+                        <li><a href="/faq" class="hover:text-emerald-600 transition">সচরাচর প্রশ্ন (FAQ)</a></li>
+                        <li><a href="/about-us" class="hover:text-emerald-600 transition">আমাদের সম্পর্কে (About Us)</a></li>
+                        <li><a href="/refund-policy" class="hover:text-emerald-600 transition">রিফান্ড ও রিপ্লেসমেন্ট নীতি</a></li>
+                        <li><a href="/privacy-policy" class="hover:text-emerald-600 transition">গোপনীয়তা নীতি (Privacy)</a></li>
+                        <li><a href="/terms-of-service" class="hover:text-emerald-600 transition">ব্যবহারের শর্তাবলী (Terms)</a></li>
+                        <li><a href="/track-order" class="hover:text-emerald-600 transition">অর্ডার ট্র্যাকিং</a></li>
+                    </ul>
+                </div>
+
+                <!-- Col 4: Payments -->
+                <div>
+                    <h4 class="font-bold text-slate-900 mb-3 uppercase tracking-wider text-[11px]">নিরাপদ পেমেন্ট</h4>
+                    <p class="text-xs text-slate-500 mb-3">বিকাশ, নগদ, রকেট এবং সাইট ওয়ালেট ব্যালেন্সের মাধ্যমে তাৎক্ষণিক ডেলিভারি।</p>
+                    <div class="flex flex-wrap gap-2 text-xs font-bold">
+                        <span class="bg-pink-50 border border-pink-200 text-pink-700 px-2.5 py-1 rounded-lg">bKash</span>
+                        <span class="bg-amber-50 border border-amber-200 text-amber-700 px-2.5 py-1 rounded-lg">Nagad</span>
+                        <span class="bg-purple-50 border border-purple-200 text-purple-700 px-2.5 py-1 rounded-lg">Rocket</span>
+                        <span class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-2.5 py-1 rounded-lg">Vault Pay</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-3">
+                <p>© 2026 Elevate Digital Vault. All Rights Reserved.</p>
+                <p class="text-slate-500 font-bold">🔒 ১০০% পার্সোনাল রেডি অ্যাকাউন্ট • ইনস্ট্যান্ট ডেলিভারি • ২৪/৭ সাপোর্ট</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        function searchComponent() {
+            return {
+                query: '',
+                open: false,
+                loading: false,
+                results: [],
+                search() {
+                    if (this.query.trim().length < 2) {
+                        this.results = [];
+                        this.loading = false;
+                        return;
+                    }
+                    this.loading = true;
+                    fetch('/api/search?q=' + encodeURIComponent(this.query))
+                        .then(res => res.json())
+                        .then(data => {
+                            this.results = data;
+                            this.loading = false;
+                        })
+                        .catch(() => {
+                            this.loading = false;
+                        });
+                }
+            }
+        }
+
+        function vaultApp() {
+            return {
+                init() {
+                    window.addEventListener('keydown', (e) => {
+                        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                            e.preventDefault();
+                            const input = document.querySelector('input[placeholder*="প্রোডাক্ট খুঁজুন"]');
+                            if (input) input.focus();
+                        }
+                    });
+                }
+            }
+        }
+    </script>
+</body>
+</html>

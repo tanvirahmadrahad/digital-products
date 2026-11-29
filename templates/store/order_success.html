@@ -1,0 +1,103 @@
+<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
+
+    <!-- Order Header -->
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-10 text-center space-y-4">
+        
+        {{ if eq .Order.PaymentStatus "paid" }}
+            <div class="w-16 h-16 rounded-full bg-emerald-100 text-[#009b4d] flex items-center justify-center text-2xl mx-auto shadow-inner">
+                <i class="fa-solid fa-check"></i>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900">অর্ডার সফল ও সম্পন্ন হয়েছে!</h1>
+            <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+                ধন্যবাদ! আপনার পেমেন্ট কনফার্ম হয়েছে এবং ভল্ট থেকে লাইসেন্স ডিসপ্লে করা হয়েছে।
+            </p>
+        {{ else }}
+            <div class="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-2xl mx-auto shadow-inner">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900">অর্ডার ভেরিফিকেশনে রয়েছে</h1>
+            <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+                আপনার TrxID যাচাই করার পর ৩-১০ মিনিটের মধ্যে ভল্ট থেকে অ্যাকাউন্ট সরবরাহ করা হবে।
+            </p>
+        {{ end }}
+
+        <div class="inline-flex items-center gap-2 bg-slate-100 border border-slate-200 px-4 py-2 rounded-xl text-xs font-mono font-bold text-slate-800">
+            <span>অর্ডার ট্র্যাকিং নম্বর:</span>
+            <span class="text-[#009b4d]">{{ .Order.OrderNumber }}</span>
+        </div>
+    </div>
+
+    <!-- DELIVERED PAYLOAD VAULT CARD (If delivered) -->
+    {{ if .Order.DeliveredPayload }}
+        <div class="bg-gradient-to-br from-emerald-950 via-slate-900 to-emerald-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-emerald-800 space-y-4" x-data="{ copied: false }">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                    <i class="fa-solid fa-key"></i>
+                    <span>আপনার ডিজিটাল অ্যাকাউন্ট / লাইসেন্স কী (ID:Pass):</span>
+                </span>
+                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded border border-emerald-400/30">
+                    ইনস্ট্যান্ট ডেলিভারি
+                </span>
+            </div>
+
+            <!-- Credentials Box -->
+            <div class="bg-black/60 rounded-2xl p-4 border border-emerald-500/30 font-mono text-xs sm:text-sm text-emerald-300 break-all select-all flex items-center justify-between gap-4">
+                <span id="credentialPayload">{{ .Order.DeliveredPayload }}</span>
+                <button 
+                    type="button" 
+                    @click="navigator.clipboard.writeText(document.getElementById('credentialPayload').innerText); copied = true; setTimeout(() => copied = false, 2500)" 
+                    class="bg-[#009b4d] hover:bg-[#00753a] text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition flex items-center gap-1.5"
+                >
+                    <i class="fa-solid fa-copy"></i>
+                    <span x-text="copied ? 'কপি হয়েছে!' : 'কপি করুন'"></span>
+                </button>
+            </div>
+
+            <p class="text-slate-400 text-[11px] leading-relaxed">
+                অনুগ্রহ করে উপরোক্ত তথ্যটি সংরক্ষণ করুন। যেকোনো লগইন সংক্রান্ত সহায়তার জন্য আমাদের হোয়াটসঅ্যাপে অর্ডার নম্বরসহ মেসেজ দিন।
+            </p>
+        </div>
+    {{ end }}
+
+    <!-- Order Summary Details -->
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4 text-xs">
+        <h3 class="font-bold text-slate-900 text-sm border-b border-slate-100 pb-2">অর্ডার সামারি (Summary):</h3>
+
+        <div class="grid grid-cols-2 gap-3 text-slate-600">
+            <div>
+                <span class="text-slate-400 block text-[11px]">প্রোডাক্ট ও প্ল্যান:</span>
+                <span class="font-bold text-slate-800">{{ .Order.ProductName }} — {{ .Order.PlanName }}</span>
+            </div>
+            <div>
+                <span class="text-slate-400 block text-[11px]">পরিমাণ (Quantity):</span>
+                <span class="font-bold text-slate-800">{{ .Order.Quantity }} টি</span>
+            </div>
+            <div>
+                <span class="text-slate-400 block text-[11px]">মোট পরিশোধিত মূল্য:</span>
+                <span class="font-black text-[#009b4d] text-sm">৳{{ printf "%.2f" .Order.TotalAmount }}</span>
+            </div>
+            <div>
+                <span class="text-slate-400 block text-[11px]">পেমেন্ট মেথড:</span>
+                <span class="font-bold text-slate-800 uppercase">{{ .Order.PaymentMethod }} {{ if .Order.TransactionID }}(Trx: {{ .Order.TransactionID }}){{ end }}</span>
+            </div>
+            <div>
+                <span class="text-slate-400 block text-[11px]">ডেলিভারি স্ট্যাটাস:</span>
+                <span class="font-bold {{ if eq .Order.OrderStatus "completed" }}text-emerald-700{{ else }}text-amber-600{{ end }} capitalize">
+                    {{ .Order.OrderStatus }}
+                </span>
+            </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+            <a href="/" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
+                <i class="fa-solid fa-house"></i>
+                <span>হোমপেজে ফিরে যান</span>
+            </a>
+            <a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Help%20with%20Order%20{{ .Order.OrderNumber }}" target="_blank" class="bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold px-4 py-2 rounded-xl hover:bg-emerald-100 transition flex items-center gap-1.5">
+                <i class="fa-brands fa-whatsapp text-emerald-600"></i>
+                <span>হোয়াটসঅ্যাপ হেল্পলাইন</span>
+            </a>
+        </div>
+    </div>
+
+</div>

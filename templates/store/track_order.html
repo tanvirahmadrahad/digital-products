@@ -1,0 +1,90 @@
+<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-10 text-center space-y-4">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-[#009b4d] flex items-center justify-center text-xl mx-auto">
+            <i class="fa-solid fa-truck-fast"></i>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-black text-slate-900">অর্ডার স্ট্যাটাস ট্র্যাক করুন</h1>
+        <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+            আপনার অর্ডার নম্বর (যেমন: EDV-123456-XX) অথবা মোবাইল নম্বর দিয়ে সার্চ করুন
+        </p>
+
+        <form action="/track-order" method="GET" class="max-w-md mx-auto flex items-center gap-2 pt-2">
+            <input 
+                type="text" 
+                name="q" 
+                value="{{ .Query }}"
+                required 
+                placeholder="অর্ডার নম্বর বা ফোন নম্বর দিন..." 
+                class="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs sm:text-sm text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition"
+            >
+            <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-5 py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <span>খুঁজুন</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- Search Results -->
+    {{ if .Query }}
+        <div class="space-y-4">
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">সার্চ ফলাফল (Search Results):</h3>
+
+            {{ if .Orders }}
+                <div class="space-y-4">
+                    {{ range .Orders }}
+                        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                                <div>
+                                    <span class="text-xs font-black text-slate-900">অর্ডার: {{ .OrderNumber }}</span>
+                                    <span class="text-[11px] text-slate-400 block mt-0.5">{{ .CreatedAt.Format "02 Jan 2006, 03:04 PM" }}</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg {{ if eq .PaymentStatus "paid" }}bg-emerald-50 text-emerald-700 border border-emerald-200{{ else }}bg-amber-50 text-amber-700 border border-amber-200{{ end }}">
+                                        পেমেন্ট: {{ .PaymentStatus }}
+                                    </span>
+                                    <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg {{ if eq .OrderStatus "completed" }}bg-emerald-50 text-emerald-700 border border-emerald-200{{ else }}bg-slate-100 text-slate-700{{ end }}">
+                                        স্ট্যাটাস: {{ .OrderStatus }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                                <div>
+                                    <span class="text-slate-400 block text-[11px]">প্রোডাক্ট:</span>
+                                    <span class="font-bold text-slate-800">{{ .ProductName }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[11px]">প্ল্যান:</span>
+                                    <span class="font-bold text-slate-800">{{ .PlanName }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[11px]">মূল্য ও পরিমাণ:</span>
+                                    <span class="font-black text-[#009b4d]">৳{{ printf "%.2f" .TotalAmount }} {{ if gt .Quantity 1 }}({{ .Quantity }} টি){{ end }}</span>
+                                </div>
+                            </div>
+
+                            {{ if .DeliveredPayload }}
+                                <div class="bg-slate-900 rounded-2xl p-4 text-emerald-400 font-mono text-xs break-all select-all flex items-center justify-between gap-3">
+                                    <span>{{ .DeliveredPayload }}</span>
+                                    <span class="text-[10px] uppercase font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded">Credentials</span>
+                                </div>
+                            {{ else }}
+                                <p class="text-[11px] text-amber-700 bg-amber-50 p-3 rounded-xl border border-amber-200">
+                                    অর্ডারটি প্রক্রিয়াধীন রয়েছে। পেমেন্ট কনফার্মেশনের পর এই বক্সে আপনার আইডি ও পাসওয়ার্ড দেখা যাবে।
+                                </p>
+                            {{ end }}
+                        </div>
+                    {{ end }}
+                </div>
+            {{ else }}
+                <div class="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-400">
+                    <i class="fa-solid fa-box-open text-4xl mb-2 text-slate-300"></i>
+                    <p class="font-bold text-xs sm:text-sm text-slate-700">"{{ .Query }}" দিয়ে কোনো অর্ডার পাওয়া যায়নি।</p>
+                    <p class="text-xs text-slate-400 mt-1">দয়া করে সঠিক অর্ডার নম্বর বা ফোন নম্বর দিয়ে পুনরায় চেষ্টা করুন।</p>
+                </div>
+            {{ end }}
+        </div>
+    {{ end }}
+
+</div>

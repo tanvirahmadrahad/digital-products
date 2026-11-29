@@ -1,0 +1,89 @@
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+
+    <!-- User Header Banner -->
+    <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+        <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#00753a] to-[#009b4d] text-white flex items-center justify-center text-xl font-black">
+                {{ .User.Name }}
+            </div>
+            <div>
+                <h1 class="text-xl font-black text-slate-900">{{ .User.Name }}</h1>
+                <p class="text-xs text-slate-500">{{ .User.Email }} • <span class="capitalize font-bold text-emerald-700">{{ .User.Role }}</span></p>
+                {{ if .User.ApiKey }}
+                    <span class="inline-block mt-1 font-mono text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200">
+                        API Key: {{ .User.ApiKey }}
+                    </span>
+                {{ end }}
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl px-5 py-3 text-right">
+                <span class="text-[10px] uppercase font-bold text-slate-500 block">ওয়ালেট ব্যালেন্স</span>
+                <span class="text-xl font-black text-[#009b4d]">৳{{ printf "%.2f" .User.WalletBalance }}</span>
+            </div>
+            <a href="/wallet" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-4 py-3 rounded-2xl text-xs font-bold shadow-md transition flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i>
+                <span>টপ-আপ</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Orders Section -->
+    <div class="space-y-4">
+        <div class="flex items-center justify-between">
+            <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-box text-emerald-600"></i>
+                <span>আমার অর্ডার ও পারচেজ হিস্ট্রি</span>
+            </h2>
+            <span class="text-xs text-slate-400 font-bold">মোট অর্ডার: {{ len .Orders }}</span>
+        </div>
+
+        {{ if .Orders }}
+            <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm divide-y divide-slate-100">
+                {{ range .Orders }}
+                    <div class="p-6 space-y-3">
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                            <div>
+                                <span class="font-mono text-xs font-black text-slate-900">{{ .OrderNumber }}</span>
+                                <span class="text-[11px] text-slate-400 block">{{ .CreatedAt.Format "02 Jan 2006, 03:04 PM" }}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ if eq .PaymentStatus "paid" }}bg-emerald-100 text-emerald-800{{ else }}bg-amber-100 text-amber-800{{ end }}">
+                                    {{ .PaymentStatus }}
+                                </span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded {{ if eq .OrderStatus "completed" }}bg-emerald-100 text-emerald-800{{ else }}bg-slate-100 text-slate-700{{ end }}">
+                                    {{ .OrderStatus }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+                            <div>
+                                <span class="font-bold text-slate-800">{{ .ProductName }}</span>
+                                <span class="text-slate-500">({{ .PlanName }})</span>
+                            </div>
+                            <span class="font-black text-[#009b4d] text-sm">৳{{ printf "%.2f" .TotalAmount }}</span>
+                        </div>
+
+                        {{ if .DeliveredPayload }}
+                            <div class="bg-slate-900 rounded-xl p-3 text-emerald-400 font-mono text-xs break-all select-all flex items-center justify-between gap-2">
+                                <span>{{ .DeliveredPayload }}</span>
+                                <span class="text-[9px] uppercase font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">Credentials</span>
+                            </div>
+                        {{ end }}
+                    </div>
+                {{ end }}
+            </div>
+        {{ else }}
+            <div class="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-400">
+                <i class="fa-solid fa-cart-shopping text-4xl mb-2 text-slate-300"></i>
+                <p class="font-bold text-xs sm:text-sm text-slate-700">এখনো কোনো অর্ডার করেননি।</p>
+                <a href="/#services-hub" class="inline-block mt-3 bg-[#009b4d] text-white px-5 py-2 rounded-xl text-xs font-bold shadow-sm">
+                    সার্ভিস ব্রাউজ করুন
+                </a>
+            </div>
+        {{ end }}
+    </div>
+
+</div>

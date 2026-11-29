@@ -1,0 +1,64 @@
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-12">
+
+    <!-- Hero -->
+    <div class="bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 rounded-3xl p-8 sm:p-14 text-white shadow-xl border border-emerald-900/50 space-y-4">
+        <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
+            <i class="fa-solid fa-tags text-emerald-400"></i> Wholesale Reseller Tier
+        </span>
+        <h1 class="text-3xl sm:text-5xl font-black tracking-tight">রিসেলার ও পাইকারি পার্টনার প্রোগ্রাম</h1>
+        <p class="text-slate-300 text-xs sm:text-base max-w-2xl leading-relaxed">
+            আপনি কি ভিপিএন, ওটিটি ও ডিজিটাল সেবা বিক্রি করেন? আমাদের পাইকারি রেট এবং অটোমেটেড REST API ব্যবহার করে নিজের বিজনেস পরিচালনা করুন।
+        </p>
+
+        <div class="pt-4 flex flex-wrap gap-3">
+            <a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20I%20want%20to%20apply%20for%20Reseller%20Account" target="_blank" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-6 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+                <i class="fa-brands fa-whatsapp text-lg"></i>
+                <span>রিসেলার একাউন্টের জন্য আবেদন</span>
+            </a>
+            <a href="/api-docs" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-6 py-3.5 rounded-2xl font-bold text-xs sm:text-sm transition flex items-center gap-2">
+                <i class="fa-solid fa-code text-emerald-400"></i>
+                <span>API ডকুমেন্টেশন দেখুন</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Wholesale Pricing Table -->
+    <div class="space-y-4">
+        <div>
+            <h2 class="text-xl font-black text-slate-900">পাইকারি মূল্য তালিকা (Reseller Rates)</h2>
+            <p class="text-xs text-slate-500">সকল ভিপিএন এবং সাবস্ক্রিপশনে বিশেষ ডিসকাউন্ট</p>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200">
+                        <tr>
+                            <th class="p-4">সার্ভিসের নাম</th>
+                            <th class="p-4">মেয়াদ / প্ল্যান</th>
+                            <th class="p-4">খুচরা মূল্য</th>
+                            <th class="p-4">রিসেলার পাইকারি রেট</th>
+                            <th class="p-4">মুনাফা (Profit)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 font-medium">
+                        {{ range .Products }}
+                            {{ range .Plans }}
+                                <tr class="hover:bg-slate-50/70 transition">
+                                    <td class="p-4 font-bold text-slate-800">{{ $.Name }}</td>
+                                    <td class="p-4 text-slate-600">{{ .Name }}</td>
+                                    <td class="p-4 text-slate-500 line-through">৳{{ printf "%.0f" .SalePrice }}</td>
+                                    <td class="p-4 font-black text-[#009b4d] text-sm">৳{{ printf "%.0f" .ResellerPrice }}</td>
+                                    <td class="p-4 text-emerald-700 font-bold">
+                                        ৳{{ printf "%.0f" (sub .SalePrice .ResellerPrice) }} প্রতি সেল
+                                    </td>
+                                </tr>
+                            {{ end }}
+                        {{ end }}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>

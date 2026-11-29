@@ -1,0 +1,114 @@
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+
+    <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+        <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Vault Balance</span>
+            <h1 class="text-3xl font-black text-slate-900 mt-1">৳{{ printf "%.2f" .User.WalletBalance }}</h1>
+            <p class="text-xs text-slate-500 mt-1">যেকোনো ভিপিএন ও ডিজিটাল সার্ভিস মুহূর্তের মধ্যে কিনতে ওয়ালেট ব্যবহার করুন</p>
+        </div>
+
+        <a href="#deposit-box" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-6 py-3 rounded-2xl text-xs font-bold shadow-md transition flex items-center gap-2">
+            <i class="fa-solid fa-arrow-down"></i>
+            <span>ব্যালেন্স রিচার্জ / অ্যাড করুন</span>
+        </a>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+    {{ if .Error }}
+        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-exclamation text-red-600"></i>
+            <span>{{ .Error }}</span>
+        </div>
+    {{ end }}
+
+    <!-- Deposit Box -->
+    <div id="deposit-box" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+        <div>
+            <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-wallet text-emerald-600"></i>
+                <span>ওয়ালেট রিচার্জ ফরম</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">নিচের বিকাশ বা নগদ নম্বরে সেন্ড মানি করে TrxID দিয়ে সাবমিট করুন</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="bg-pink-50 border border-pink-200 rounded-2xl p-4 space-y-1">
+                <span class="font-bold text-pink-700 block">bKash Personal:</span>
+                <span class="font-mono font-bold text-slate-900 text-sm select-all">{{ .BkashNumber }}</span>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1">
+                <span class="font-bold text-amber-700 block">Nagad Personal:</span>
+                <span class="font-mono font-bold text-slate-900 text-sm select-all">{{ .NagadNumber }}</span>
+            </div>
+            <div class="bg-purple-50 border border-purple-200 rounded-2xl p-4 space-y-1">
+                <span class="font-bold text-purple-700 block">Rocket Personal:</span>
+                <span class="font-mono font-bold text-slate-900 text-sm select-all">{{ .RocketNumber }}</span>
+            </div>
+        </div>
+
+        <form action="/wallet/deposit" method="POST" class="space-y-4 pt-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">রিচার্জের পরিমাণ (টাকা):</label>
+                    <input type="number" name="amount" required min="50" placeholder="যেমন: 500" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">পেমেন্ট মেথড:</label>
+                    <select name="payment_method" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition font-medium">
+                        <option value="bkash">bKash (বিকাশ)</option>
+                        <option value="nagad">Nagad (নগদ)</option>
+                        <option value="rocket">Rocket (রকেট)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">যে নম্বর থেকে পাঠিয়েছেন:</label>
+                    <input type="text" name="sender_phone" required placeholder="017XXXXXXXX" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Transaction ID (TrxID):</label>
+                    <input type="text" name="transaction_id" required placeholder="যেমন: BKL998811" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition uppercase font-mono">
+                </div>
+            </div>
+
+            <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-6 py-3 rounded-xl font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>অনুরোধ সাবমিট করুন</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- Ledger History -->
+    <div class="space-y-4">
+        <h3 class="text-sm font-black text-slate-900">ট্রানজেকশন হিস্ট্রি</h3>
+
+        {{ if .Transactions }}
+            <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm divide-y divide-slate-100">
+                {{ range .Transactions }}
+                    <div class="p-4 flex items-center justify-between text-xs">
+                        <div>
+                            <span class="font-bold text-slate-800 capitalize">{{ .Type }}</span>
+                            <span class="text-slate-400 block text-[11px]">{{ .Note }}</span>
+                            <span class="text-[10px] text-slate-400">{{ .CreatedAt.Format "02 Jan 2006, 03:04 PM" }}</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="font-black text-sm {{ if eq .Type "deposit" }}text-emerald-700{{ else }}text-slate-900{{ end }}">
+                                {{ if eq .Type "deposit" }}+{{ else }}-{{ end }}৳{{ printf "%.2f" .Amount }}
+                            </span>
+                            <span class="block text-[10px] font-bold text-slate-400 capitalize">{{ .Status }}</span>
+                        </div>
+                    </div>
+                {{ end }}
+            </div>
+        {{ else }}
+            <div class="bg-white rounded-3xl border border-slate-200 p-8 text-center text-slate-400 text-xs">
+                এখনো কোনো ট্রানজেকশন হিস্ট্রি নেই।
+            </div>
+        {{ end }}
+    </div>
+
+</div>
