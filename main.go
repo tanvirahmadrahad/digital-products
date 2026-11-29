@@ -1,24 +1,40 @@
 package main
 
 import (
+	"embed"
 	"fmt"
+	"io/fs"
 	"log"
+	"net/http"
 	"os"
 
 	"elevate-digital-vault/database"
 	"elevate-digital-vault/handlers"
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/filesystem"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/template/html/v2"
 )
+
+//go:embed templates
+var templatesFS embed.FS
+
+//go:embed public
+var publicFS embed.FS
 
 func main() {
 	// 1. Initialize SQLite Database & Seeds
 	database.InitDB()
 
 	// 2. Setup Go HTML Template Engine
-	engine := html.New("./templates", ".html")
+	subFS, err := fs.Sub(templatesFS, "templates")
+	var engine *html.Engine
+	if err == nil {
+		engine = html.NewFileSystem(http.FS(subFS), ".html")
+	} else {
+		engine = html.New("./templates", ".html")
+	}
 	engine.AddFunc("sub", func(a, b float64) float64 {
 		return a - b
 	})
@@ -37,7 +53,13 @@ func main() {
 	app.Use(logger.New())
 
 	// Static Assets
-	app.Static("/static", "./public")
+	if pubSub, err := fs.Sub(publicFS, "public"); err == nil {
+		app.Use("/static", filesystem.New(filesystem.Config{
+			Root: http.FS(pubSub),
+		}))
+	} else {
+		app.Static("/static", "./public")
+	}
 
 	// --- Storefront Routes ---
 	app.Get("/", handlers.HomePage)

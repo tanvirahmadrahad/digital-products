@@ -1,7 +1,7 @@
 package database
 
 import (
-	"io"
+	_ "embed"
 	"log"
 	"os"
 	"time"
@@ -13,6 +13,9 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+//go:embed elevate_vault.db
+var embeddedDB []byte
+
 var DB *gorm.DB
 
 func InitDB() *gorm.DB {
@@ -21,13 +24,8 @@ func InitDB() *gorm.DB {
 	if os.Getenv("VERCEL") == "1" {
 		dbPath = "/tmp/elevate_vault.db"
 		if _, statErr := os.Stat(dbPath); os.IsNotExist(statErr) {
-			// Copy existing pre-seeded elevate_vault.db to /tmp
-			if srcFile, openErr := os.Open("elevate_vault.db"); openErr == nil {
-				if dstFile, createErr := os.Create(dbPath); createErr == nil {
-					_, _ = io.Copy(dstFile, srcFile)
-					_ = dstFile.Close()
-				}
-				_ = srcFile.Close()
+			if len(embeddedDB) > 0 {
+				_ = os.WriteFile(dbPath, embeddedDB, 0644)
 			}
 		}
 	}
