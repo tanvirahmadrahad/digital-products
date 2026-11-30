@@ -8,6 +8,7 @@ import (
 
 	"elevate-digital-vault/database"
 	"elevate-digital-vault/models"
+	"elevate-digital-vault/services"
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 )
@@ -39,10 +40,17 @@ func DashboardPage(c *fiber.Ctx) error {
 		}
 	}
 
+	var claims []models.WarrantyClaim
+	database.DB.Where("user_id = ?", user.ID).
+		Order("created_at desc").
+		Find(&claims)
+
 	return c.Render("store/dashboard", fiber.Map{
 		"Title":           "আমার ড্যাশবোর্ড — Elevate Vault",
 		"User":            user,
 		"Orders":          orders,
+		"Claims":          claims,
+		"ClaimsCount":     len(claims),
 		"TotalOrders":     len(orders),
 		"CompletedCount":  completedCount,
 		"ProcessingCount": processingCount,
@@ -52,6 +60,8 @@ func DashboardPage(c *fiber.Ctx) error {
 		"SupportPhone":    database.GetSetting("support_phone", "+880 1700-000000"),
 		"SupportEmail":    database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
 		"WhatsApp":        database.GetSetting("whatsapp_number", "8801700000000"),
+		"Success":         c.Query("success"),
+		"Error":           c.Query("error"),
 	}, "layouts/main")
 }
 
@@ -113,7 +123,62 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 	}
 	database.DB.Create(&tx)
 
+	services.SendTelegramAlert(fmt.Sprintf(`💳 <b>নতুন ওয়ালেট ডিপোজিট রিকোয়েস্ট!</b>
+━━━━━━━━━━━━━━━━━━━━
+👤 <b>ইউজার:</b> %s (%s)
+💰 <b>টাকার পরিমাণ:</b> ৳%.2f
+📱 <b>মেথড ও প্রেরক:</b> %s (%s)
+🆔 <b>TrxID:</b> <code>%s</code>
+দয়া করে এডমিন প্যানেল থেকে ট্রানজেকশন ভেরিফাই করে অনুমোদন করুন।`,
+		user.Name, user.Email, amount, strings.ToUpper(method), senderPhone, trxID))
+
 	return c.Redirect("/wallet?success=ডিপোজিট+অনুরোধ+জমা+হয়েছে!+কিছুক্ষণের+মধ্যে+ব্যালেন্স+যুক্ত+হবে।")
+}
+
+// SubmitWarrantyClaim allows a customer to submit a replacement / warranty claim
+func SubmitWarrantyClaim(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+	if user == nil {
+		return c.Redirect("/login")
+	}
+
+	orderNumber := strings.TrimSpace(c.FormValue("order_number"))
+	issueType := strings.TrimSpace(c.FormValue("issue_type"))
+	description := strings.TrimSpace(c.FormValue("description"))
+
+	if orderNumber == "" || description == "" {
+		return c.Redirect("/dashboard?error=অর্ডার+নম্বর+ও+সমস্যার+বিবরণ+লিখুন")
+	}
+
+	var order models.Order
+	if err := database.DB.Where("order_number = ?", orderNumber).First(&order).Error; err != nil {
+		return c.Redirect("/dashboard?error=অর্ডারটি+খুঁজে+পাওয়া+যায়নি")
+	}
+
+	if order.UserID != nil && *order.UserID != user.ID && order.CustomerEmail != user.Email {
+		return c.Redirect("/dashboard?error=এই+অর্ডারটির+এক্সেস+আপনার+নেই")
+	}
+
+	claim := models.WarrantyClaim{
+		OrderID:       order.ID,
+		UserID:        &user.ID,
+		OrderNumber:   order.OrderNumber,
+		CustomerName:  user.Name,
+		CustomerPhone: user.Phone,
+		ProductName:   order.ProductName,
+		PlanName:      order.PlanName,
+		IssueType:     issueType,
+		Description:   description,
+		Status:        "pending",
+	}
+
+	if err := database.DB.Create(&claim).Error; err != nil {
+		return c.Redirect("/dashboard?error=ক্লেইম+জমা+দিতে+ব্যর্থ+হয়েছে")
+	}
+
+	services.NotifyWarrantyClaim(claim)
+
+	return c.Redirect("/dashboard?success=আপনার+রিপ্লেসমেন্ট+রিকোয়েস্ট+জমা+হয়েছে!+খুব+দ্রুত+অ্যাডমিন+যাচাই+করে+নতুন+ক্রেডেনশিয়াল+প্রদান+করবে।")
 }
 
 func ReferralPage(c *fiber.Ctx) error {

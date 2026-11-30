@@ -1,0 +1,249 @@
+<div class="space-y-6" x-data="{ editModalOpen: false, activePlan: {} }">
+
+    <!-- Top Bar with Back Button -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <a href="/admin/products" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition shadow-2xs">
+                <i class="fa-solid fa-arrow-left"></i>
+            </a>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2">
+                    <img src="{{ .Product.Thumbnail }}" class="w-7 h-7 rounded-lg object-cover bg-slate-100" onerror="this.src='/static/images/placeholder.png'">
+                    <span>{{ .Product.Name }} — প্ল্যানসমূহ</span>
+                </h1>
+                <p class="text-xs text-slate-500 mt-0.5">ক্যাটাগরি: <strong>{{ .Product.Category.Name }}</strong> • ডেলিভারি: <strong class="capitalize">{{ .Product.DeliveryType }}</strong></p>
+            </div>
+        </div>
+        <a href="/admin/stock-vault" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5">
+            <i class="fa-solid fa-box-archive"></i>
+            <span>স্টক ভল্টে যান</span>
+        </a>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+    {{ if .Error }}
+        <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-red-600"></i>
+            <span>{{ .Error }}</span>
+        </div>
+    {{ end }}
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Left 2 Cols: Existing Plans Table -->
+        <div class="lg:col-span-2 bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-list text-emerald-600"></i>
+                    <span>বিদ্যমান প্ল্যানসমূহ ({{ len .Product.Plans }})</span>
+                </h3>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                        <tr>
+                            <th class="py-3 px-4">প্ল্যান নাম</th>
+                            <th class="py-3 px-4">মেয়াদ ধরন</th>
+                            <th class="py-3 px-4">রেগুলার / সেল</th>
+                            <th class="py-3 px-4">রিসেলার রেট</th>
+                            <th class="py-3 px-4">অবশিষ্ট স্টক</th>
+                            <th class="py-3 px-4 text-right">অ্যাকশন</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-slate-700">
+                        {{ range .Product.Plans }}
+                            <tr class="hover:bg-slate-50/70 transition">
+                                <td class="py-3.5 px-4 font-black text-slate-900">
+                                    {{ .Name }}
+                                    <span class="block text-[10px] text-slate-400 font-normal">{{ .Duration }}</span>
+                                </td>
+                                <td class="py-3.5 px-4">
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-slate-100 text-slate-600">
+                                        {{ .DurationCategory }}
+                                    </span>
+                                </td>
+                                <td class="py-3.5 px-4">
+                                    {{ if gt .RegularPrice 0.0 }}
+                                        <del class="text-[10px] text-slate-400 block">৳{{ printf "%.0f" .RegularPrice }}</del>
+                                    {{ end }}
+                                    <strong class="text-emerald-700 text-xs font-black">৳{{ printf "%.0f" .SalePrice }}</strong>
+                                </td>
+                                <td class="py-3.5 px-4 font-bold text-teal-700">
+                                    ৳{{ printf "%.0f" .ResellerPrice }}
+                                </td>
+                                <td class="py-3.5 px-4">
+                                    <a 
+                                        href="/admin/stock-vault?plan_id={{ .ID }}" 
+                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition {{ if gt .AvailableStockCount 0 }}bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100{{ else }}bg-red-50 text-red-700 border border-red-200 hover:bg-red-100{{ end }}"
+                                        title="স্টক দেখতে ক্লিক করুন"
+                                    >
+                                        <i class="fa-solid fa-box text-[10px]"></i>
+                                        <span>{{ .AvailableStockCount }} স্টক</span>
+                                    </a>
+                                </td>
+                                <td class="py-3.5 px-4 text-right">
+                                    <button 
+                                        type="button" 
+                                        @click="activePlan = { 
+                                            id: '{{ .ID }}', 
+                                            name: '{{ .Name }}', 
+                                            duration: '{{ .Duration }}', 
+                                            duration_category: '{{ .DurationCategory }}', 
+                                            regular_price: '{{ .RegularPrice }}', 
+                                            sale_price: '{{ .SalePrice }}', 
+                                            reseller_price: '{{ .ResellerPrice }}', 
+                                            sort_order: '{{ .SortOrder }}' 
+                                        }; editModalOpen = true" 
+                                        class="text-blue-600 hover:text-blue-800 bg-blue-50 border border-blue-200 p-1.5 rounded-lg text-xs"
+                                        title="প্ল্যান এডিট"
+                                    >
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        {{ else }}
+                            <tr>
+                                <td colspan="6" class="py-8 text-center text-slate-400">
+                                    কোনো প্ল্যান পাওয়া যায়নি। ডানের ফর্ম দিয়ে যোগ করুন।
+                                </td>
+                            </tr>
+                        {{ end }}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Right 1 Col: Add New Plan Form -->
+        <div class="bg-white rounded-3xl border border-slate-200/90 shadow-2xs p-5 sm:p-6 space-y-4">
+            <h3 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-circle-plus text-emerald-600"></i>
+                <span>নতুন প্ল্যান যোগ করুন</span>
+            </h3>
+
+            <form action="/admin/plans/add" method="POST" class="space-y-3 text-xs">
+                <input type="hidden" name="product_id" value="{{ .Product.ID }}">
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">প্ল্যান শিরোনাম:</label>
+                    <input type="text" name="name" required placeholder="যেমন: 7 Days (1 Device)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-bold outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">মেয়াদ টেক্সট:</label>
+                        <input type="text" name="duration" required placeholder="যেমন: 7 Days" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-900 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">মেয়াদ ফিল্টার:</label>
+                        <select name="duration_category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 font-bold outline-none">
+                            <option value="weekly">Weekly (সাপ্তাহিক)</option>
+                            <option value="14days">14 Days</option>
+                            <option value="monthly" selected>Monthly (মাসিক)</option>
+                            <option value="yearly">Yearly (বাৎসরিক)</option>
+                            <option value="3days">3 Days</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">রেগুলার ৳:</label>
+                        <input type="number" step="1" name="regular_price" placeholder="40" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-emerald-700 mb-1">বিক্রয় ৳:</label>
+                        <input type="number" step="1" name="sale_price" required placeholder="30" class="w-full bg-slate-50 border border-emerald-300 rounded-xl px-2 py-2 text-slate-900 font-black outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-teal-700 mb-1">রিসেলার ৳:</label>
+                        <input type="number" step="1" name="reseller_price" placeholder="25" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">সর্ট অর্ডার:</label>
+                    <input type="number" name="sort_order" value="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 outline-none">
+                </div>
+
+                <div class="pt-2">
+                    <button type="submit" class="w-full py-2.5 rounded-xl text-white bg-[#009b4d] hover:bg-[#00753a] font-bold shadow-xs transition">
+                        প্ল্যান যুক্ত করুন
+                    </button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+
+    <!-- EDIT PLAN MODAL -->
+    <div x-show="editModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl relative" @click.away="editModalOpen = false">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-sm font-black text-slate-900">প্ল্যান এডিট করুন</h3>
+                <button type="button" @click="editModalOpen = false" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form :action="'/admin/plans/edit/' + activePlan.id" method="POST" class="space-y-3 text-xs">
+                <input type="hidden" name="product_id" value="{{ .Product.ID }}">
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">প্ল্যান শিরোনাম:</label>
+                    <input type="text" name="name" required x-model="activePlan.name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">মেয়াদ টেক্সট:</label>
+                        <input type="text" name="duration" required x-model="activePlan.duration" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">মেয়াদ ফিল্টার:</label>
+                        <select name="duration_category" x-model="activePlan.duration_category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 font-bold outline-none">
+                            <option value="weekly">Weekly</option>
+                            <option value="14days">14 Days</option>
+                            <option value="monthly">Monthly</option>
+                            <option value="yearly">Yearly</option>
+                            <option value="3days">3 Days</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">রেগুলার ৳:</label>
+                        <input type="number" step="1" name="regular_price" x-model="activePlan.regular_price" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-emerald-700 mb-1">বিক্রয় ৳:</label>
+                        <input type="number" step="1" name="sale_price" required x-model="activePlan.sale_price" class="w-full bg-slate-50 border border-emerald-300 rounded-xl px-2 py-2 font-black outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-teal-700 mb-1">রিসেলার ৳:</label>
+                        <input type="number" step="1" name="reseller_price" x-model="activePlan.reseller_price" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">সর্ট অর্ডার:</label>
+                    <input type="number" name="sort_order" x-model="activePlan.sort_order" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" @click="editModalOpen = false" class="px-3 py-1.5 rounded-xl text-slate-600 bg-slate-100 font-bold">বাতিল</button>
+                    <button type="submit" class="px-4 py-1.5 rounded-xl text-white bg-blue-600 hover:bg-blue-700 font-bold shadow-xs">আপডেট সেভ করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</div>

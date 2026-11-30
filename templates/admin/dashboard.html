@@ -1,0 +1,236 @@
+<div class="space-y-6">
+
+    <!-- Top Header & Live Indicators -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+                <i class="fa-solid fa-chart-line text-[#009b4d]"></i>
+                <span>অ্যানালিটিক্স ও সেলস ড্যাশবোর্ড</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">রিয়েল-টাইম প্ল্যাটফর্ম সেলস, স্টক স্বাস্থ্য ও অর্ডার স্ট্যাটাস পর্যবেক্ষণ</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="/admin/stock-vault" class="bg-[#009b4d] hover:bg-[#00753a] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i>
+                <span>স্টক যুক্ত করুন</span>
+            </a>
+            <a href="/admin/products" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xs transition flex items-center gap-1.5">
+                <i class="fa-solid fa-boxes-stacked text-blue-600"></i>
+                <span>প্রোডাক্টসমূহ</span>
+            </a>
+        </div>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+
+    <!-- Low Stock Warning Alert (if any plan has <= 2 stocks) -->
+    {{ if .LowStockPlans }}
+        <div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+            <div class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center text-sm shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </span>
+                <div>
+                    <h4 class="font-bold text-amber-950">লো স্টক অ্যালার্ট! (Low Stock Warning)</h4>
+                    <p class="text-[11px] text-amber-800 mt-0.5">
+                        {{ len .LowStockPlans }} টি প্ল্যানের স্টক শেষ হয়ে যাওয়ার পথে। দ্রুত নতুন স্টক যোগ করুন।
+                    </p>
+                </div>
+            </div>
+            <a href="/admin/stock-vault" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3.5 py-1.5 rounded-xl transition text-[11px] shrink-0">
+                স্টক ভল্ট দেখুন
+            </a>
+        </div>
+    {{ end }}
+
+    <!-- 6 Primary Metric Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
+        
+        <!-- Total Revenue -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs space-y-1">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">মোট বিক্রয় (Revenue)</span>
+                <span class="w-7 h-7 rounded-lg bg-emerald-100 text-[#009b4d] flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-bangladeshi-taka-sign"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black text-slate-900">৳{{ printf "%.0f" .TotalSales }}</p>
+            <span class="text-[10px] text-emerald-600 font-bold block">✓ সফল পেমেন্ট</span>
+        </div>
+
+        <!-- Today Sales -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs space-y-1">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">আজকের সেল (Today)</span>
+                <span class="w-7 h-7 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-calendar-day"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black text-blue-600">৳{{ printf "%.0f" .TodaySales }}</p>
+            <span class="text-[10px] text-slate-400 font-medium block">গত ২৪ ঘণ্টায়</span>
+        </div>
+
+        <!-- Orders -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs space-y-1">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">মোট অর্ডার</span>
+                <span class="w-7 h-7 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-cart-shopping"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black text-slate-900">{{ .TotalOrdersCount }} টি</p>
+            <span class="text-[10px] text-slate-500 font-medium block">{{ .CompletedOrdersCount }} সম্পন্ন • {{ .PendingOrdersCount }} প্রসেসিং</span>
+        </div>
+
+        <!-- Stock Vault -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs space-y-1">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">অবশিষ্ট স্টক</span>
+                <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-box-archive"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black text-amber-600">{{ .AvailableStocksCount }} টি</p>
+            <span class="text-[10px] text-slate-500 font-medium block">মোট {{ .TotalStocksCount }} টির মধ্যে</span>
+        </div>
+
+        <!-- Users & Resellers -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs space-y-1">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">রেজিস্টার্ড ইউজার</span>
+                <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-users"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black text-slate-900">{{ .TotalUsersCount }} জন</p>
+            <span class="text-[10px] text-indigo-600 font-bold block">{{ .TotalResellersCount }} জন রিসেলার</span>
+        </div>
+
+        <!-- Pending Warranty Claims -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs space-y-1">
+            <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">ওয়ারেন্টি রিকোয়েস্ট</span>
+                <span class="w-7 h-7 rounded-lg {{ if gt .PendingClaimsCount 0 }}bg-red-100 text-red-600 animate-pulse{{ else }}bg-slate-100 text-slate-500{{ end }} flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </span>
+            </div>
+            <p class="text-lg sm:text-xl font-black {{ if gt .PendingClaimsCount 0 }}text-red-600{{ else }}text-slate-900{{ end }}">{{ .PendingClaimsCount }} টি</p>
+            <a href="/admin/support" class="text-[10px] text-amber-700 hover:underline font-bold block">সাপোর্ট প্যানেল খুলুন →</a>
+        </div>
+
+    </div>
+
+    <!-- Quick Navigation Hub -->
+    <div class="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-2xs space-y-3">
+        <h3 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-bolt text-amber-500"></i>
+            <span>দ্রুত কন্ট্রোল প্যানেল লিঙ্ক (Quick Actions)</span>
+        </h3>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs font-bold">
+            <a href="/admin/products" class="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex flex-col items-center justify-center gap-1.5 transition text-center text-slate-800">
+                <i class="fa-solid fa-boxes-stacked text-blue-600 text-base"></i>
+                <span>প্রোডাক্ট ও প্ল্যান</span>
+            </a>
+            <a href="/admin/stock-vault" class="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex flex-col items-center justify-center gap-1.5 transition text-center text-slate-800">
+                <i class="fa-solid fa-box-archive text-amber-600 text-base"></i>
+                <span>স্টক ভল্ট</span>
+            </a>
+            <a href="/admin/coupons" class="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex flex-col items-center justify-center gap-1.5 transition text-center text-slate-800">
+                <i class="fa-solid fa-ticket text-pink-600 text-base"></i>
+                <span>কুপন কোড</span>
+            </a>
+            <a href="/admin/redeem-codes" class="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex flex-col items-center justify-center gap-1.5 transition text-center text-slate-800">
+                <i class="fa-solid fa-gift text-purple-600 text-base"></i>
+                <span>গিফট ভাউচার</span>
+            </a>
+            <a href="/admin/support" class="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex flex-col items-center justify-center gap-1.5 transition text-center text-slate-800">
+                <i class="fa-solid fa-shield-halved text-amber-600 text-base"></i>
+                <span>ওয়ারেন্টি ক্লেইম</span>
+            </a>
+            <a href="/admin/settings" class="p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex flex-col items-center justify-center gap-1.5 transition text-center text-slate-800">
+                <i class="fa-solid fa-gear text-slate-600 text-base"></i>
+                <span>সাইট ও বট সেটিংস</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Recent Orders Table -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i>
+                <span>সাম্প্রতিক অর্ডারসমূহ (Recent Orders)</span>
+            </h3>
+            <a href="/admin/orders" class="text-xs font-bold text-emerald-700 hover:text-emerald-800">
+                সব অর্ডার দেখুন →
+            </a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 border-b border-slate-100 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                    <tr>
+                        <th class="py-3 px-4">অর্ডার আইডি</th>
+                        <th class="py-3 px-4">প্রোডাক্ট ও প্ল্যান</th>
+                        <th class="py-3 px-4">গ্রাহক</th>
+                        <th class="py-3 px-4">মূল্য</th>
+                        <th class="py-3 px-4">পেমেন্ট</th>
+                        <th class="py-3 px-4">স্ট্যাটাস</th>
+                        <th class="py-3 px-4">সময়</th>
+                        <th class="py-3 px-4 text-right">অ্যাকশন</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    {{ range .RecentOrders }}
+                        <tr class="hover:bg-slate-50/70 transition">
+                            <td class="py-3.5 px-4 font-mono font-bold text-slate-900">
+                                {{ .OrderNumber }}
+                            </td>
+                            <td class="py-3.5 px-4 font-bold text-slate-900">
+                                <div>{{ .ProductName }}</div>
+                                <span class="text-[10px] text-slate-400 font-normal">{{ .PlanName }}</span>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <div class="font-bold text-slate-800">{{ .CustomerName }}</div>
+                                <div class="text-[10px] text-slate-400 font-mono">{{ .CustomerPhone }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 font-black text-slate-900">
+                                ৳{{ printf "%.2f" .TotalAmount }}
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="font-bold uppercase text-[11px] {{ if eq .PaymentStatus "paid" }}text-emerald-700{{ else }}text-amber-600{{ end }}">
+                                    {{ .PaymentMethod }}
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase {{ if eq .OrderStatus "completed" }}bg-emerald-100 text-emerald-800{{ else }}bg-amber-100 text-amber-800{{ end }}">
+                                    {{ .OrderStatus }}
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-4 text-slate-400 text-[11px]">
+                                {{ .CreatedAt.Format "02 Jan 03:04 PM" }}
+                            </td>
+                            <td class="py-3.5 px-4 text-right">
+                                <a href="/admin/orders?q={{ .OrderNumber }}" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                                    ডিটেইলস
+                                </a>
+                            </td>
+                        </tr>
+                    {{ else }}
+                        <tr>
+                            <td colspan="8" class="py-8 text-center text-slate-400">
+                                কোনো অর্ডার পাওয়া যায়নি।
+                            </td>
+                        </tr>
+                    {{ end }}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>

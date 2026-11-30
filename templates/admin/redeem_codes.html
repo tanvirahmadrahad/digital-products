@@ -1,0 +1,169 @@
+<div class="space-y-6">
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+                <i class="fa-solid fa-gift text-purple-600"></i>
+                <span>রিডিম ভাউচার ও গিফট কার্ড জেনারেটর</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">এক ক্লিকে ৫০/১০০টি গিফট কার্ড তৈরি করে গ্রাহক বা ক্যাম্পেইনে উপহার দিন</p>
+        </div>
+        <a href="/admin/coupons" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xs transition flex items-center gap-1.5">
+            <i class="fa-solid fa-ticket text-pink-600"></i>
+            <span>কুপন কোডসমূহ</span>
+        </a>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+    {{ if .Error }}
+        <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-red-600"></i>
+            <span>{{ .Error }}</span>
+        </div>
+    {{ end }}
+
+    <!-- 4 Stats Badges -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">মোট জেনারেটেড</span>
+            <span class="text-lg font-black text-slate-900 mt-1 block">{{ .TotalCount }} টি</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">অবশিষ্ট সক্রিয়</span>
+            <span class="text-lg font-black text-emerald-600 mt-1 block">{{ .UnusedCount }} টি</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">ক্লেমকৃত / ব্যবহৃত</span>
+            <span class="text-lg font-black text-slate-500 mt-1 block">{{ .UsedCount }} টি</span>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">মোট ভাউচার মূল্য</span>
+            <span class="text-lg font-black text-purple-600 mt-1 block">৳{{ printf "%.0f" .TotalAmount }}</span>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Left 2 Cols: Codes List Table -->
+        <div class="lg:col-span-2 bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-barcode text-purple-600"></i>
+                    <span>ভাউচার কোড তালিকা (সর্বশেষ ১৫০টি)</span>
+                </h3>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 border-b border-slate-100 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                        <tr>
+                            <th class="py-3 px-4">রিডিম কোড</th>
+                            <th class="py-3 px-4">টাকার পরিমাণ</th>
+                            <th class="py-3 px-4">স্ট্যাটাস</th>
+                            <th class="py-3 px-4">ব্যবহারের তথ্য</th>
+                            <th class="py-3 px-4">তৈরির তারিখ</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-slate-700">
+                        {{ range .Codes }}
+                            <tr class="hover:bg-slate-50/70 transition">
+                                <td class="py-3 px-4">
+                                    <span class="font-mono font-black text-slate-900 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg text-xs select-all">
+                                        {{ .Code }}
+                                    </span>
+                                </td>
+                                <td class="py-3 px-4 font-black text-purple-700">
+                                    ৳{{ printf "%.0f" .Amount }}
+                                </td>
+                                <td class="py-3 px-4">
+                                    {{ if .IsUsed }}
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-500">
+                                            ব্যবহৃত
+                                        </span>
+                                    {{ else }}
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800">
+                                            সক্রিয়
+                                        </span>
+                                    {{ end }}
+                                </td>
+                                <td class="py-3 px-4 text-slate-400 text-[11px]">
+                                    {{ if .IsUsed }}
+                                        <span class="text-slate-600 font-bold">ইউজার #{{ .UsedByID }}</span>
+                                        {{ if .UsedAt }}
+                                            <span class="block text-[10px]">{{ .UsedAt.Format "02 Jan 03:04 PM" }}</span>
+                                        {{ end }}
+                                    {{ else }}
+                                        <span class="text-emerald-600 italic">অব্যবহৃত</span>
+                                    {{ end }}
+                                </td>
+                                <td class="py-3 px-4 text-slate-400 text-[11px]">
+                                    {{ .CreatedAt.Format "02 Jan 2006" }}
+                                </td>
+                            </tr>
+                        {{ else }}
+                            <tr>
+                                <td colspan="5" class="py-8 text-center text-slate-400">
+                                    কোনো ভাউচার কোড নেই। ডানের ফর্ম দিয়ে জেনারেট করুন।
+                                </td>
+                            </tr>
+                        {{ end }}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Right 1 Col: Bulk Code Generator Form -->
+        <div class="bg-white rounded-3xl border border-slate-200/90 shadow-2xs p-5 sm:p-6 space-y-4">
+            <h3 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-wand-magic-sparkles text-purple-600"></i>
+                <span>বাল্ক ভাউচার জেনারেটর</span>
+            </h3>
+
+            <form action="/admin/redeem-codes/generate" method="POST" class="space-y-3.5 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">কয়টি কোড তৈরি করবেন?</label>
+                    <select name="quantity" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 font-bold outline-none">
+                        <option value="5">৫ টি কোড</option>
+                        <option value="10" selected>১০ টি কোড</option>
+                        <option value="25">২৫ টি কোড</option>
+                        <option value="50">৫০ টি কোড</option>
+                        <option value="100">১০০ টি কোড</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-purple-700 mb-1">প্রতিটি ভাউচারের মান (৳):</label>
+                    <input type="number" step="1" name="amount" required placeholder="যেমন: 50 বা 100" class="w-full bg-slate-50 border border-purple-200 rounded-xl px-3.5 py-2.5 text-slate-900 font-black outline-none focus:border-purple-500">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">কোড প্রিফিক্স (Prefix):</label>
+                    <input type="text" name="prefix" value="VAULT-" placeholder="যেমন: GIFT- বা VAULT-" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 font-mono text-slate-900 font-bold uppercase outline-none">
+                </div>
+
+                <div class="p-3 bg-purple-50 rounded-2xl text-[11px] text-purple-900 space-y-1">
+                    <span class="font-bold flex items-center gap-1">
+                        <i class="fa-solid fa-circle-info"></i> কিভাবে কাজ করে?
+                    </span>
+                    <p class="text-purple-800 leading-relaxed">
+                        জেনারেট হওয়া কোডগুলো কপি করে ফেসবুক পেজ, টেলিগ্রাম চ্যানেল বা বিশেষ গ্রাহকদের দিতে পারেন। গ্রাহকরা ওয়ালেট পেজে এই কোড সাবমিট করলেই তাদের একাউন্টে তাৎক্ষণিক টাকা জমা হয়ে যাবে।
+                    </p>
+                </div>
+
+                <div class="pt-2">
+                    <button type="submit" class="w-full py-2.5 rounded-xl text-white bg-purple-600 hover:bg-purple-700 font-bold shadow-xs transition">
+                        ভাউচার কোডগুলো তৈরি করুন
+                    </button>
+                </div>
+            </form>
+        </div>
+
+    </div>
+
+</div>

@@ -1,0 +1,213 @@
+<div class="space-y-6" x-data="{ resolveModalOpen: false, rejectModalOpen: false, activeClaim: {} }">
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+                <i class="fa-solid fa-shield-halved text-amber-500"></i>
+                <span>ওয়ারেন্টি ও রিপ্লেসমেন্ট ক্লেইম ম্যানেজমেন্ট</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">গ্রাহকদের অ্যাকাউন্ট সংক্রান্ত সমস্যা সমাধান ও নতুন ক্রেডেনশিয়াল প্রতিস্থাপন</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 font-bold text-xs">
+                পেন্ডিং ক্লেইম: {{ .PendingCount }} টি
+            </span>
+        </div>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+    {{ if .Error }}
+        <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-red-600"></i>
+            <span>{{ .Error }}</span>
+        </div>
+    {{ end }}
+
+    <!-- Filter Tabs -->
+    <div class="flex items-center gap-2 border-b border-slate-200 pb-3 text-xs font-bold">
+        <a href="/admin/support" class="px-4 py-2 rounded-xl transition {{ if eq .StatusFilter "all" }}bg-slate-900 text-white{{ else }}bg-white text-slate-600 hover:bg-slate-100{{ end }}">
+            সব ক্লেইম
+        </a>
+        <a href="/admin/support?status=pending" class="px-4 py-2 rounded-xl transition {{ if eq .StatusFilter "pending" }}bg-amber-600 text-white{{ else }}bg-white text-amber-700 hover:bg-amber-50{{ end }}">
+            পেন্ডিং ({{ .PendingCount }})
+        </a>
+        <a href="/admin/support?status=resolved" class="px-4 py-2 rounded-xl transition {{ if eq .StatusFilter "resolved" }}bg-emerald-600 text-white{{ else }}bg-white text-emerald-700 hover:bg-emerald-50{{ end }}">
+            সমাধানকৃত ({{ .ResolvedCount }})
+        </a>
+        <a href="/admin/support?status=rejected" class="px-4 py-2 rounded-xl transition {{ if eq .StatusFilter "rejected" }}bg-red-600 text-white{{ else }}bg-white text-red-700 hover:bg-red-50{{ end }}">
+            রিজেক্টেড ({{ .RejectedCount }})
+        </a>
+    </div>
+
+    <!-- Claims List -->
+    <div class="space-y-4">
+        {{ range .Claims }}
+            <div class="bg-white rounded-3xl border border-slate-200/90 shadow-2xs p-5 sm:p-6 space-y-4 hover:border-amber-500/40 transition">
+                
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-3">
+                        <span class="w-10 h-10 rounded-2xl flex items-center justify-center text-base shrink-0 {{ if eq .Status "pending" }}bg-amber-100 text-amber-600{{ else if eq .Status "resolved" }}bg-emerald-100 text-[#009b4d]{{ else }}bg-red-100 text-red-600{{ end }}">
+                            <i class="fa-solid {{ if eq .Status "pending" }}fa-clock-rotate-left fa-spin{{ else if eq .Status "resolved" }}fa-check{{ else }}fa-xmark{{ end }}"></i>
+                        </span>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-bold text-slate-900 text-xs">ক্লেইম #{{ .ID }}</span>
+                                <span class="text-slate-400">•</span>
+                                <span class="font-mono text-emerald-700 font-black text-xs">অর্ডার: {{ .OrderNumber }}</span>
+                            </div>
+                            <h3 class="text-sm font-black text-slate-900 mt-0.5">{{ .ProductName }} ({{ .PlanName }})</h3>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase {{ if eq .Status "pending" }}bg-amber-100 text-amber-800{{ else if eq .Status "resolved" }}bg-emerald-100 text-emerald-800{{ else }}bg-red-100 text-red-800{{ end }}">
+                            {{ .Status }}
+                        </span>
+                        <span class="text-slate-400 text-[11px]">{{ .CreatedAt.Format "02 Jan 03:04 PM" }}</span>
+                    </div>
+                </div>
+
+                <!-- Customer Details & Issue -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-1">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">গ্রাহকের তথ্য ও সমস্যা:</span>
+                        <div class="font-bold text-slate-800">{{ .CustomerName }}</div>
+                        <div class="text-[11px] text-slate-500 font-mono">{{ .CustomerPhone }}</div>
+                        <div class="pt-2">
+                            <span class="inline-block px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold text-[10px] mb-1">
+                                সমস্যা: {{ .IssueType }}
+                            </span>
+                            <p class="text-slate-700 leading-relaxed font-mono bg-white p-2.5 rounded-xl border border-slate-200 text-[11px]">
+                                {{ .Description }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Replacement Payload or Admin Actions -->
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 flex flex-col justify-between space-y-3">
+                        <div>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">রিপ্লেসমেন্ট স্ট্যাটাস:</span>
+                            {{ if eq .Status "resolved" }}
+                                <div class="mt-2 p-3 bg-slate-900 text-emerald-300 font-mono text-[11px] rounded-xl select-all break-all border border-emerald-500/30">
+                                    {{ .ReplacementPayload }}
+                                </div>
+                                {{ if .AdminNote }}
+                                    <span class="text-[10px] text-slate-500 mt-1 block italic">অ্যাডমিন নোট: {{ .AdminNote }}</span>
+                                {{ end }}
+                            {{ else if eq .Status "rejected" }}
+                                <div class="mt-2 p-3 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">
+                                    ক্লেইমটি রিজেক্ট করা হয়েছে।
+                                    {{ if .AdminNote }}<div class="font-bold mt-1">কারণ: {{ .AdminNote }}</div>{{ end }}
+                                </div>
+                            {{ else }}
+                                <div class="mt-2 text-slate-500 text-xs">
+                                    গ্রাহক নতুন অ্যাকাউন্টের অপেক্ষায় আছেন। নিচে বাটন চেপে সমাধান করুন।
+                                </div>
+                            {{ end }}
+                        </div>
+
+                        {{ if eq .Status "pending" }}
+                            <div class="flex items-center gap-2 pt-2 border-t border-slate-200">
+                                <button 
+                                    type="button" 
+                                    @click="activeClaim = { id: '{{ .ID }}', order_number: '{{ .OrderNumber }}', product_name: '{{ .ProductName }}' }; resolveModalOpen = true" 
+                                    class="bg-[#009b4d] hover:bg-[#00753a] text-white font-bold text-xs px-4 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                                >
+                                    <i class="fa-solid fa-key"></i>
+                                    <span>নতুন অ্যাকাউন্ট দিন</span>
+                                </button>
+                                <button 
+                                    type="button" 
+                                    @click="activeClaim = { id: '{{ .ID }}', order_number: '{{ .OrderNumber }}' }; rejectModalOpen = true" 
+                                    class="bg-white border border-red-200 text-red-600 hover:bg-red-50 font-bold text-xs px-3.5 py-2 rounded-xl transition cursor-pointer"
+                                >
+                                    <span>রিজেক্ট</span>
+                                </button>
+                            </div>
+                        {{ end }}
+                    </div>
+                </div>
+
+            </div>
+        {{ else }}
+            <div class="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-400 space-y-2">
+                <i class="fa-solid fa-shield-halved text-4xl text-slate-300"></i>
+                <h4 class="text-sm font-bold text-slate-700">কোনো ওয়ারেন্টি ক্লেইম পাওয়া যায়নি</h4>
+                <p class="text-xs">সব গ্রাহকের সেবা সফল ও সক্রিয় রয়েছে।</p>
+            </div>
+        {{ end }}
+    </div>
+
+    <!-- RESOLVE MODAL -->
+    <div x-show="resolveModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl relative" @click.away="resolveModalOpen = false">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-base font-black text-slate-900">রিপ্লেসমেন্ট ক্রেডেনশিয়াল প্রদান</h3>
+                <button type="button" @click="resolveModalOpen = false" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form :action="'/admin/support/resolve/' + activeClaim.id" method="POST" class="space-y-3.5 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">অর্ডার নম্বর:</label>
+                    <input type="text" readonly :value="activeClaim.order_number" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 font-mono text-slate-700 outline-none">
+                </div>
+
+                <div class="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-emerald-900">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="auto_vault" value="true" checked class="w-4 h-4 rounded text-emerald-600">
+                        <span class="font-bold">ভল্ট থেকে স্বয়ংক্রিয়ভাবে স্টক তুলে অ্যাসাইন করুন</span>
+                    </label>
+                    <p class="text-[10px] text-emerald-700 mt-1 pl-6">যদি বক্সে কিছু না লেখেন, সিস্টেম স্বয়ংক্রিয়ভাবে ভল্ট থেকে ১টি অব্যবহৃত স্টক কেটে দিয়ে দেবে।</p>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">অথবা ম্যানুয়ালি ID:Pass লিখুন (Optional):</label>
+                    <textarea name="replacement_payload" rows="3" placeholder="email@ready.com:SecretPass123#" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 font-mono text-slate-900 outline-none"></textarea>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">গ্রাহকের জন্য নোট / বার্তা (Optional):</label>
+                    <input type="text" name="admin_note" placeholder="যেমন: নতুন পাসওয়ার্ড দিয়ে লগইন করুন" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 outline-none">
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" @click="resolveModalOpen = false" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 font-bold">বাতিল</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-white bg-[#009b4d] hover:bg-[#00753a] font-bold shadow-xs">রিপ্লেসমেন্ট পাঠান</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- REJECT MODAL -->
+    <div x-show="rejectModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl relative" @click.away="rejectModalOpen = false">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-base font-black text-slate-900">ক্লেইম রিজেক্ট করুন</h3>
+                <button type="button" @click="rejectModalOpen = false" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form :action="'/admin/support/reject/' + activeClaim.id" method="POST" class="space-y-3.5 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">রিজেক্ট করার কারণ:</label>
+                    <textarea name="admin_note" required rows="3" placeholder="গ্রাহককে জানান কেন ক্লেইমটি গ্রহণযোগ্য হয়নি..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 outline-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" @click="rejectModalOpen = false" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 font-bold">বাতিল</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-white bg-red-600 hover:bg-red-700 font-bold shadow-xs">রিজেক্ট নিশ্চিত করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</div>

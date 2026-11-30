@@ -63,6 +63,85 @@
                 </div>
             </div>
 
+            <!-- Telegram Notification Bot Section -->
+            <div class="pt-4 border-t border-slate-100 space-y-4" x-data="{ testing: false, testResult: '' }">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h4 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-brands fa-telegram text-blue-500 text-sm"></i>
+                            <span>টেলিগ্রাম অ্যাডমিন নোটিফিকেশন বট</span>
+                        </h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">নতুন অর্ডার, লো-স্টক ও ওয়ারেন্টি ক্লেইম আসলে অ্যাডমিনের টেলিগ্রামে সাউন্ড অ্যালার্ট যাবে</p>
+                    </div>
+                    <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                        <input type="checkbox" name="telegram_alerts_enabled" value="true" {{ if eq (index .Settings "telegram_alerts_enabled") "true" }}checked{{ end }} class="w-4 h-4 rounded text-[#009b4d]">
+                        <span>অ্যালার্ট সক্রিয়</span>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">টেলিগ্রাম বট টোকেন (Bot Token):</label>
+                        <input type="text" id="tg_token" name="telegram_bot_token" value="{{ index .Settings "telegram_bot_token" }}" placeholder="123456789:ABCdefGHIjklMNOpqrSTUvwxYZ" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-800 outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">অ্যাডমিন চ্যাট আইডি (Chat ID):</label>
+                        <input type="text" id="tg_chat" name="telegram_chat_id" value="{{ index .Settings "telegram_chat_id" }}" placeholder="যেমন: 582390124" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-800 outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <button 
+                        type="button" 
+                        @click="
+                            testing = true; 
+                            testResult = ''; 
+                            const fd = new FormData(); 
+                            fd.append('telegram_bot_token', document.getElementById('tg_token').value); 
+                            fd.append('telegram_chat_id', document.getElementById('tg_chat').value); 
+                            fetch('/admin/settings/test-telegram', { method: 'POST', body: fd })
+                                .then(r => r.json())
+                                .then(d => { testing = false; testResult = d.message; })
+                                .catch(e => { testing = false; testResult = 'ত্রুটি হয়েছে'; });
+                        "
+                        class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                        :disabled="testing"
+                    >
+                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                        <span x-text="testing ? 'পাঠানো হচ্ছে...' : 'টেস্ট নোটিফিকেশন পাঠান'">টেস্ট নোটিফিকেশন পাঠান</span>
+                    </button>
+                    <span x-text="testResult" class="text-xs font-bold text-emerald-700"></span>
+                </div>
+            </div>
+
+            <!-- Automated Payment Gateway Section -->
+            <div class="pt-4 border-t border-slate-100 space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h4 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-credit-card text-emerald-600 text-sm"></i>
+                            <span>অটোমেটেড পেমেন্ট গেটওয়ে (UddoktaPay / Shurjopay)</span>
+                        </h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">বিকাশ/নগদ অটো পেমেন্ট ও অটোমেটেড ডিপোজিট সক্রিয় করতে API তথ্য দিন</p>
+                    </div>
+                    <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                        <input type="checkbox" name="gateway_enabled" value="true" {{ if eq (index .Settings "gateway_enabled") "true" }}checked{{ end }} class="w-4 h-4 rounded text-[#009b4d]">
+                        <span>গেটওয়ে সক্রিয়</span>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">গেটওয়ে API Base URL:</label>
+                        <input type="url" name="gateway_api_url" value="{{ index .Settings "gateway_api_url" }}" placeholder="https://sandbox.uddoktapay.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-800 outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">গেটওয়ে API Key:</label>
+                        <input type="text" name="gateway_api_key" value="{{ index .Settings "gateway_api_key" }}" placeholder="আপনার গেটওয়ে API Key" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-800 outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+            </div>
+
             <div class="pt-4">
                 <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-7 py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-md transition">
                     সেটিংস সংরক্ষণ করুন

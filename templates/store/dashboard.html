@@ -1,5 +1,8 @@
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6 sm:space-y-8" 
     x-data="{ 
+        activeMainTab: 'orders',
+        claimModalOpen: false,
+        selectedOrderForClaim: { order_number: '', product_name: '' },
         filterStatus: 'all', 
         searchQuery: '', 
         copiedKey: '', 
@@ -132,8 +135,44 @@
         </div>
     </div>
 
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+    {{ if .Error }}
+        <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-red-600"></i>
+            <span>{{ .Error }}</span>
+        </div>
+    {{ end }}
+
+    <!-- Main Dashboard Section Switcher: Orders vs Warranty Claims -->
+    <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <button 
+            type="button" 
+            @click="activeMainTab = 'orders'" 
+            :class="activeMainTab === 'orders' ? 'bg-[#009b4d] text-white shadow-xs font-black' : 'bg-white text-slate-700 hover:bg-slate-100 font-bold border border-slate-200'"
+            class="px-5 py-2.5 rounded-2xl text-xs transition flex items-center gap-2 cursor-pointer"
+        >
+            <i class="fa-solid fa-cart-shopping"></i>
+            <span>আমার অর্ডারসমূহ ({{ .TotalOrders }})</span>
+        </button>
+
+        <button 
+            type="button" 
+            @click="activeMainTab = 'claims'" 
+            :class="activeMainTab === 'claims' ? 'bg-amber-600 text-white shadow-xs font-black' : 'bg-white text-slate-700 hover:bg-slate-100 font-bold border border-slate-200'"
+            class="px-5 py-2.5 rounded-2xl text-xs transition flex items-center gap-2 cursor-pointer"
+        >
+            <i class="fa-solid fa-shield-halved text-amber-400"></i>
+            <span>ওয়ারেন্টি ও রিপ্লেসমেন্ট হিস্ট্রি ({{ .ClaimsCount }})</span>
+        </button>
+    </div>
+
     <!-- Orders Management Hub -->
-    <div class="space-y-5">
+    <div x-show="activeMainTab === 'orders'" class="space-y-5">
         
         <!-- Controls: Filter Pills & Search Input -->
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-2xs">
@@ -388,6 +427,16 @@
                                         <span>পুনরায় কিনুন</span>
                                     </a>
                                 {{ end }}
+                                {{ if eq .OrderStatus "completed" }}
+                                    <button 
+                                        type="button" 
+                                        @click="selectedOrderForClaim = { order_number: '{{ .OrderNumber }}', product_name: '{{ .ProductName }}' }; claimModalOpen = true" 
+                                        class="inline-flex items-center gap-1 text-amber-700 hover:text-amber-800 font-bold bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-xl border border-amber-200 transition cursor-pointer"
+                                    >
+                                        <i class="fa-solid fa-shield-halved text-[10px] text-amber-600"></i>
+                                        <span>রিপ্লেসমেন্ট দাবি</span>
+                                    </button>
+                                {{ end }}
                             </div>
 
                             <a 
@@ -421,6 +470,142 @@
             </div>
         {{ end }}
 
+    </div>
+
+    <!-- Warranty Claims Hub -->
+    <div x-show="activeMainTab === 'claims'" x-cloak class="space-y-5">
+        <div class="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 space-y-4 shadow-2xs">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                    <h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-shield-halved text-amber-500"></i>
+                        <span>আপনার ওয়ারেন্টি ও রিপ্লেসমেন্ট ক্লেইমসমূহ</span>
+                    </h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">কোনো অ্যাকাউন্টে সমস্যা হলে আপনি এখান থেকে সমাধান স্ট্যাটাস ও নতুন পাসওয়ার্ড দেখতে পারবেন</p>
+                </div>
+                <span class="text-xs font-bold px-3 py-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
+                    মোট ক্লেইম: {{ .ClaimsCount }} টি
+                </span>
+            </div>
+
+            {{ if .Claims }}
+                <div class="space-y-3.5">
+                    {{ range .Claims }}
+                        <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3">
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-8 h-8 rounded-xl flex items-center justify-center text-xs shrink-0 {{ if eq .Status "pending" }}bg-amber-100 text-amber-600{{ else if eq .Status "resolved" }}bg-emerald-100 text-emerald-700{{ else }}bg-red-100 text-red-600{{ end }}">
+                                        <i class="fa-solid {{ if eq .Status "pending" }}fa-clock-rotate-left fa-spin{{ else if eq .Status "resolved" }}fa-check{{ else }}fa-xmark{{ end }}"></i>
+                                    </span>
+                                    <div>
+                                        <span class="font-mono text-xs font-black text-slate-900">অর্ডার: {{ .OrderNumber }}</span>
+                                        <span class="text-xs text-slate-600 font-bold block">{{ .ProductName }} ({{ .PlanName }})</span>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase {{ if eq .Status "pending" }}bg-amber-100 text-amber-800{{ else if eq .Status "resolved" }}bg-emerald-100 text-emerald-800{{ else }}bg-red-100 text-red-800{{ end }}">
+                                        {{ if eq .Status "pending" }}ভেরিফিকেশন চলছে{{ else if eq .Status "resolved" }}নতুন একাউন্ট ডেলিভার্ড{{ else }}রিজেক্টেড{{ end }}
+                                    </span>
+                                    <span class="text-[11px] text-slate-400 font-mono">{{ .CreatedAt.Format "02 Jan 03:04 PM" }}</span>
+                                </div>
+                            </div>
+
+                            <div class="p-3 bg-white rounded-xl border border-slate-200 text-xs text-slate-700 space-y-1">
+                                <span class="text-[10px] uppercase font-bold text-slate-400 block">আপনার অভিযোগ ({{ .IssueType }}):</span>
+                                <p class="text-[11px] leading-relaxed">{{ .Description }}</p>
+                            </div>
+
+                            <!-- If Resolved, show replacement credentials -->
+                            {{ if eq .Status "resolved" }}
+                                <div class="p-4 bg-slate-900 text-white rounded-xl space-y-2 border border-emerald-500/30">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                                            <i class="fa-solid fa-key"></i> নতুন রিপ্লেসমেন্ট ক্রেডেনশিয়াল:
+                                        </span>
+                                        <button 
+                                            type="button" 
+                                            @click="copyText('{{ .ReplacementPayload }}', 'claim-{{ .ID }}')" 
+                                            class="text-[10px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1 rounded-lg transition"
+                                        >
+                                            <span x-text="copiedKey === 'claim-{{ .ID }}' ? 'কপি হয়েছে!' : 'কপি করুন'">কপি করুন</span>
+                                        </button>
+                                    </div>
+                                    <div class="font-mono text-xs text-emerald-300 font-bold select-all break-all bg-black/50 p-2.5 rounded-lg border border-slate-700">
+                                        {{ .ReplacementPayload }}
+                                    </div>
+                                    {{ if .AdminNote }}
+                                        <span class="text-[10px] text-slate-400 block italic">অ্যাডমিন বার্তা: {{ .AdminNote }}</span>
+                                    {{ end }}
+                                </div>
+                            {{ else if eq .Status "rejected" }}
+                                <div class="p-3 bg-red-50 text-red-700 text-xs rounded-xl border border-red-200">
+                                    {{ if .AdminNote }}নোট: {{ .AdminNote }}{{ else }}ক্লেইমটি শর্তানুযায়ী গৃহীত হয়নি।{{ end }}
+                                </div>
+                            {{ else }}
+                                <div class="text-[11px] text-amber-700 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-hourglass-start"></i>
+                                    <span>অ্যাডমিন তদন্ত করছে। নতুন একাউন্ট প্রদান করার সাথে সাথে এই বক্সে দেখতে পাবেন।</span>
+                                </div>
+                            {{ end }}
+                        </div>
+                    {{ end }}
+                </div>
+            {{ else }}
+                <div class="p-8 text-center text-slate-400 space-y-1">
+                    <i class="fa-solid fa-shield-check text-3xl text-emerald-500"></i>
+                    <p class="text-xs font-bold text-slate-700">আপনার কোনো সক্রিয় ওয়ারেন্টি ক্লেইম নেই</p>
+                    <p class="text-[11px] text-slate-400">যেকোনো অর্ডারে সমস্যা হলে "আমার অর্ডারসমূহ" ট্যাবে গিয়ে "রিপ্লেসমেন্ট দাবি" বাটনে চাপুন।</p>
+                </div>
+            {{ end }}
+        </div>
+    </div>
+
+    <!-- CLAIM WARRANTY MODAL -->
+    <div x-show="claimModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 space-y-4 shadow-2xl relative" @click.away="claimModalOpen = false">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved text-amber-500"></i>
+                    <span>ওয়ারেন্টি / রিপ্লেসমেন্ট দাবি</span>
+                </h3>
+                <button type="button" @click="claimModalOpen = false" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form action="/order/claim-warranty" method="POST" class="space-y-3.5 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">অর্ডার নম্বর:</label>
+                    <input type="text" name="order_number" readonly :value="selectedOrderForClaim.order_number" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 font-mono text-slate-800 font-bold outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">প্রোডাক্ট:</label>
+                    <input type="text" readonly :value="selectedOrderForClaim.product_name" class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-800 font-bold outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">সমস্যার ধরন:</label>
+                    <select name="issue_type" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 font-bold outline-none">
+                        <option value="পাসওয়ার্ড ভুল দেখাচ্ছে">পাসওয়ার্ড কাজ করছে না / ভুল দেখাচ্ছে</option>
+                        <option value="মেয়াদ আগেই শেষ হয়েছে">মেয়াদ আগেই শেষ হয়ে গেছে</option>
+                        <option value="অ্যাকাউন্ট লক বা ২এফএ সমস্যা">অ্যাকাউন্ট লক বা 2FA কোড চাইছে</option>
+                        <option value="অন্যান্য সমস্যা">অন্যান্য সমস্যা</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">সমস্যার বিস্তারিত বিবরণ:</label>
+                    <textarea name="description" required rows="3" placeholder="কি সমস্যা হচ্ছে সংক্ষেপে লিখুন (যেমন: পাসওয়ার্ড দিয়ে ঢুকতে পারছি না)..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 outline-none focus:border-amber-500"></textarea>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" @click="claimModalOpen = false" class="px-4 py-2.5 rounded-xl text-slate-600 bg-slate-100 font-bold">বাতিল</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-white bg-amber-600 hover:bg-amber-700 font-bold shadow-xs transition">দাবি সাবমিট করুন</button>
+                </div>
+            </form>
+        </div>
     </div>
 
 </div>

@@ -1,0 +1,153 @@
+package services
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+
+	"elevate-digital-vault/database"
+	"elevate-digital-vault/models"
+)
+
+type telegramPayload struct {
+	ChatID    string `json:"chat_id"`
+	Text      string `json:"text"`
+	ParseMode string `json:"parse_mode"`
+}
+
+// SendTelegramAlert sends an HTML-formatted message to the configured Telegram bot & chat
+func SendTelegramAlert(text string) {
+	go func() {
+		botToken := database.GetSetting("telegram_bot_token", "")
+		chatID := database.GetSetting("telegram_chat_id", "")
+		enabled := database.GetSetting("telegram_alerts_enabled", "true")
+
+		if enabled != "true" || botToken == "" || chatID == "" {
+			return
+		}
+
+		apiURL := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", botToken)
+
+		payload := telegramPayload{
+			ChatID:    chatID,
+			Text:      text,
+			ParseMode: "HTML",
+		}
+
+		bodyBytes, err := json.Marshal(payload)
+		if err != nil {
+			log.Printf("[Telegram Error] marshal failed: %v", err)
+			return
+		}
+
+		client := &http.Client{Timeout: 8 * time.Second}
+		resp, err := client.Post(apiURL, "application/json", bytes.NewBuffer(bodyBytes))
+		if err != nil {
+			log.Printf("[Telegram Error] request failed: %v", err)
+			return
+		}
+		defer resp.Body.Close()
+	}()
+}
+
+// TestTelegramConnection tests bot credentials and sends a test ping
+func TestTelegramConnection(botToken, chatID string) (bool, string) {
+	if botToken == "" || chatID == "" {
+		return false, "বট টোকেন এবং চ্যাট আইডি উভয়ই প্রয়োজন"
+	}
+
+	apiURL := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", botToken)
+	testMsg := "🚀 <b>Elevate Vault — টেলিগ্রাম নোটিফিকেশন সফলভাবে কানেক্ট হয়েছে!</b>\n\nএখন থেকে যেকোনো নতুন অর্ডার বা লো-স্টক অ্যালার্ট সরাসরি আপনার এই টেলিগ্রামে চলে আসবে。"
+
+	payload := telegramPayload{
+		ChatID:    chatID,
+		Text:      testMsg,
+		ParseMode: "HTML",
+	}
+
+	bodyBytes, _ := json.Marshal(payload)
+	client := &http.Client{Timeout: 8 * time.Second}
+	resp, err := client.Post(apiURL, "application/json", bytes.NewBuffer(bodyBytes))
+	if err != nil {
+		return false, fmt.Sprintf("কানেকশন ব্যর্থ: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		return false, fmt.Sprintf("টেলিগ্রাম এপিআই রিজেক্ট করেছে (Status: %d)", resp.StatusCode)
+	}
+
+	return true, "সফলভাবে টেস্ট মেসেজ পাঠানো হয়েছে!"
+}
+
+// NotifyNewOrder sends an instant alert on order creation
+func NotifyNewOrder(order models.Order) {
+	timeStr := order.CreatedAt.Format("02 Jan 2006, 03:04 PM")
+	text := fmt.Sprintf(`🔔 <b>নতুন অর্ডার এসেছে!</b>
+━━━━━━━━━━━━━━━━━━━━
+📦 <b>অর্ডার নম্বর:</b> <code>%s</code>
+🏷️ <b>প্রোডাক্ট:</b> %s
+⏱️ <b>প্ল্যান:</b> %s
+🔢 <b>পরিমাণ:</b> %d টি
+💰 <b>মূল্য:</b> ৳%.2f
+💳 <b>পেমেন্ট মেথড:</b> %s
+📱 <b>গ্রাহক:</b> %s (%s)
+⚡ <b>ডেলিভারি স্ট্যাটাস:</b> %s
+📅 <b>অর্ডার সময়:</b> %s`,
+		order.OrderNumber,
+		order.ProductName,
+		order.PlanName,
+		order.Quantity,
+		order.TotalAmount,
+		order.PaymentMethod,
+		order.CustomerName,
+		order.CustomerPhone,
+		order.OrderStatus,
+		timeStr,
+	)
+
+	SendTelegramAlert(text)
+}
+
+// NotifyLowStock alerts admin when stock runs dangerously low
+func NotifyLowStock(productName, planName string, remainingCount int64) {
+	text := fmt.Sprintf(`⚠️ <b>স্টক অ্যালার্ট! (Low Stock Warning)</b>
+━━━━━━━━━━━━━━━━━━━━
+🏷️ <b>প্রোডাক্ট:</b> %s
+⏱️ <b>প্ল্যান:</b> %s
+🚨 <b>অবশিষ্ট স্টক:</b> <b>%d টি</b> মাত্র!
+
+দয়া করে দ্রুত ডিজিটাল স্টক ভল্টে নতুন ক্রেডেনশিয়াল যুক্ত করুন।`,
+		productName,
+		planName,
+		remainingCount,
+	)
+
+	SendTelegramAlert(text)
+}
+
+// NotifyWarrantyClaim alerts admin when a customer files a replacement/warranty claim
+func NotifyWarrantyClaim(claim models.WarrantyClaim) {
+	text := fmt.Sprintf(`🛡️ <b>নতুন ওয়ারেন্টি / রিপ্লেসমেন্ট ক্লেইম!</b>
+━━━━━━━━━━━━━━━━━━━━
+📦 <b>অর্ডার নম্বর:</b> <code>%s</code>
+🏷️ <b>প্রোডাক্ট:</b> %s (%s)
+👤 <b>গ্রাহক:</b> %s (%s)
+⚠️ <b>সমস্যা:</b> %s
+📝 <b>বিবরণ:</b> %s
+
+দয়া করে এডমিন প্যানেল থেকে ক্লেইমটি চেক করে নতুন অ্যাকাউন্ট সরবরাহ করুন।`,
+		claim.OrderNumber,
+		claim.ProductName,
+		claim.PlanName,
+		claim.CustomerName,
+		claim.CustomerPhone,
+		claim.IssueType,
+		claim.Description,
+	)
+
+	SendTelegramAlert(text)
+}

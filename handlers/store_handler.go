@@ -12,6 +12,7 @@ import (
 
 	"elevate-digital-vault/database"
 	"elevate-digital-vault/models"
+	"elevate-digital-vault/services"
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 )
@@ -461,6 +462,14 @@ func CreateOrder(c *fiber.Ctx) error {
 
 	tx.Commit()
 
+	// Asynchronous Telegram notifications
+	services.NotifyNewOrder(order)
+	var remainingStock int64
+	database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).Count(&remainingStock)
+	if remainingStock <= 2 {
+		services.NotifyLowStock(plan.Product.Name, plan.Name, remainingStock)
+	}
+
 	return c.Redirect(fmt.Sprintf("/order/success?order_number=%s&token=%s", order.OrderNumber, order.SecretToken))
 }
 
@@ -894,6 +903,16 @@ func CartCheckout(c *fiber.Ctx) error {
 
 	tx.Commit()
 
+	// Asynchronous Telegram notifications for cart orders
+	for _, cord := range createdOrders {
+		services.NotifyNewOrder(cord)
+		var remainingStock int64
+		database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", cord.ProductPlanID, false).Count(&remainingStock)
+		if remainingStock <= 2 {
+			services.NotifyLowStock(cord.ProductName, cord.PlanName, remainingStock)
+		}
+	}
+
 	redirectUrl := fmt.Sprintf("/order/success?order_number=%s&token=%s", firstOrderNumber, firstSecretToken)
 	if len(createdOrders) > 1 {
 		redirectUrl = "/dashboard"
@@ -905,4 +924,63 @@ func CartCheckout(c *fiber.Ctx) error {
 		"redirect":     redirectUrl,
 		"orders_count": len(createdOrders),
 	})
+}
+
+// PaymentWebhook receives instant IPN webhook from payment gateway (e.g. UddoktaPay)
+func PaymentWebhook(c *fiber.Ctx) error {
+	apiKey := database.GetSetting("gateway_api_key", "")
+	headerKey := c.Get("RT-UDDOKTAPAY-API-KEY")
+	if apiKey == "" || headerKey != apiKey {
+		return c.Status(401).SendString("Unauthorized webhook key")
+	}
+
+	var payload services.UddoktaPayWebhookPayload
+	if err := c.BodyParser(&payload); err != nil {
+		return c.Status(400).SendString("Invalid JSON payload")
+	}
+
+	if payload.Status == "COMPLETED" {
+		orderNumber := payload.Metadata["order_number"]
+		if orderNumber != "" {
+			var order models.Order
+			if err := database.DB.Preload("ProductPlan.Product").Where("order_number = ?", orderNumber).First(&order).Error; err == nil {
+				if order.PaymentStatus != "paid" {
+					tx := database.DB.Begin()
+					order.PaymentStatus = "paid"
+					order.TransactionID = payload.TransactionID
+					if payload.PaymentMethod != "" {
+						order.PaymentMethod = strings.ToLower(payload.PaymentMethod)
+					}
+
+					if order.DeliveredPayload == "" && order.ProductPlan.Product.DeliveryType == "auto" {
+						var stocks []models.Stock
+						if err := tx.Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).
+							Limit(order.Quantity).Find(&stocks).Error; err == nil && len(stocks) >= order.Quantity {
+							now := time.Now()
+							var payloads []string
+							for i := range stocks {
+								stocks[i].IsSold = true
+								stocks[i].SoldAt = &now
+								stocks[i].OrderNumber = order.OrderNumber
+								tx.Save(&stocks[i])
+								if order.Quantity > 1 {
+									payloads = append(payloads, fmt.Sprintf("আইটেম #%d:\n%s", i+1, stocks[i].ItemContent))
+								} else {
+									payloads = append(payloads, stocks[i].ItemContent)
+								}
+							}
+							order.OrderStatus = "completed"
+							order.DeliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
+						}
+					}
+					tx.Save(&order)
+					tx.Commit()
+
+					services.NotifyNewOrder(order)
+				}
+			}
+		}
+	}
+
+	return c.SendStatus(200)
 }

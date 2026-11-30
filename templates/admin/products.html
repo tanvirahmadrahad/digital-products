@@ -1,0 +1,281 @@
+<div class="space-y-6" x-data="{ addModalOpen: false, editModalOpen: false, activeProd: {} }">
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+                <i class="fa-solid fa-boxes-stacked text-blue-600"></i>
+                <span>প্রোডাক্ট ও প্ল্যান ম্যানেজমেন্ট</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">নতুন ডিজিটাল সার্ভিস যুক্ত করুন, দাম ও মেয়াদ নির্ধারণ করুন</p>
+        </div>
+        <button 
+            type="button" 
+            @click="addModalOpen = true" 
+            class="bg-[#009b4d] hover:bg-[#00753a] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+        >
+            <i class="fa-solid fa-plus"></i>
+            <span>নতুন প্রোডাক্ট যোগ করুন</span>
+        </button>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+    {{ if .Error }}
+        <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-red-600"></i>
+            <span>{{ .Error }}</span>
+        </div>
+    {{ end }}
+
+    <!-- Products Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {{ range .Products }}
+            <div class="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between hover:border-emerald-500/40 transition">
+                
+                <!-- Product Card Body -->
+                <div class="p-5 space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <img src="{{ .Thumbnail }}" alt="{{ .Name }}" class="w-12 h-12 rounded-2xl object-cover bg-slate-100 border border-slate-100 shrink-0" onerror="this.src='/static/images/placeholder.png'">
+                            <div>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{{ .Category.Name }}</span>
+                                <h3 class="text-sm font-black text-slate-900 leading-tight">{{ .Name }}</h3>
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase shrink-0 {{ if .IsActive }}bg-emerald-100 text-emerald-800{{ else }}bg-slate-100 text-slate-500{{ end }}">
+                            {{ if .IsActive }}সক্রিয়{{ else }}বন্ধ{{ end }}
+                        </span>
+                    </div>
+
+                    <p class="text-xs text-slate-500 line-clamp-2">{{ .ShortDescription }}</p>
+
+                    <!-- Delivery & Badge -->
+                    <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                        {{ if .Badge }}
+                            <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200">
+                                ★ {{ .Badge }}
+                            </span>
+                        {{ end }}
+                        <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
+                            {{ if eq .DeliveryType "auto" }}⚡ ১ সেকেন্ড অটো ডেলিভারি{{ else }}⏳ ম্যানুয়াল ভেরিফিকেশন{{ end }}
+                        </span>
+                    </div>
+
+                    <!-- Plans Pill List -->
+                    <div class="pt-2 border-t border-slate-100 space-y-1.5">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase block">প্ল্যানসমূহ ও স্টক:</span>
+                        <div class="flex flex-wrap gap-1.5">
+                            {{ range .Plans }}
+                                <span class="inline-flex items-center gap-1 text-[11px] bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-lg text-slate-700 font-bold">
+                                    <span>{{ .Duration }}</span>
+                                    <span class="text-emerald-700 font-black">৳{{ printf "%.0f" .SalePrice }}</span>
+                                    <span class="text-[9px] px-1 rounded {{ if gt .AvailableStockCount 0 }}bg-emerald-100 text-emerald-800{{ else }}bg-red-100 text-red-700{{ end }}">
+                                        {{ .AvailableStockCount }} স্টক
+                                    </span>
+                                </span>
+                            {{ else }}
+                                <span class="text-[11px] text-slate-400 italic">কোনো প্ল্যান যুক্ত নেই</span>
+                            {{ end }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Product Card Actions Footer -->
+                <div class="p-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <a 
+                        href="/admin/products/{{ .ID }}/plans" 
+                        class="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-white border border-slate-200 px-3 py-1.5 rounded-xl hover:border-emerald-500 transition shadow-2xs flex items-center gap-1"
+                    >
+                        <i class="fa-solid fa-list-check text-xs"></i>
+                        <span>প্ল্যানসমূহ ({{ len .Plans }})</span>
+                    </a>
+
+                    <div class="flex items-center gap-1.5">
+                        <button 
+                            type="button" 
+                            @click="activeProd = { 
+                                id: '{{ .ID }}', 
+                                name: '{{ .Name }}', 
+                                category_id: '{{ .CategoryID }}', 
+                                thumbnail: '{{ .Thumbnail }}', 
+                                badge: '{{ .Badge }}', 
+                                delivery_type: '{{ .DeliveryType }}', 
+                                delivery_time_text: '{{ .DeliveryTimeText }}', 
+                                short_description: '{{ .ShortDescription }}', 
+                                full_description: '{{ .FullDescription }}', 
+                                sort_order: '{{ .SortOrder }}' 
+                            }; editModalOpen = true" 
+                            class="text-slate-600 hover:text-slate-900 bg-white border border-slate-200 p-2 rounded-xl text-xs transition"
+                            title="এডিট করুন"
+                        >
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+
+                        <form action="/admin/products/toggle/{{ .ID }}" method="POST" onsubmit="return confirm('স্ট্যাটাস পরিবর্তন করতে চান?');">
+                            <button 
+                                type="submit" 
+                                class="p-2 rounded-xl text-xs border transition {{ if .IsActive }}bg-red-50 text-red-600 border-red-200 hover:bg-red-100{{ else }}bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100{{ end }}"
+                                title="{{ if .IsActive }}বন্ধ করুন{{ else }}সক্রিয় করুন{{ end }}"
+                            >
+                                <i class="fa-solid {{ if .IsActive }}fa-eye-slash{{ else }}fa-eye{{ end }}"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+        {{ end }}
+    </div>
+
+    <!-- ADD PRODUCT MODAL -->
+    <div x-show="addModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-4 shadow-2xl relative" @click.away="addModalOpen = false">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-emerald-600"></i>
+                    <span>নতুন প্রোডাক্ট যুক্ত করুন</span>
+                </h3>
+                <button type="button" @click="addModalOpen = false" class="text-slate-400 hover:text-slate-600 text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form action="/admin/products/add" method="POST" class="space-y-3.5 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">প্রোডাক্টের নাম:</label>
+                    <input type="text" name="name" required placeholder="যেমন: Express VPN Premium" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 font-bold outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">ক্যাটাগরি:</label>
+                        <select name="category_id" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 font-bold outline-none">
+                            {{ range .Categories }}
+                                <option value="{{ .ID }}">{{ .Name }}</option>
+                            {{ end }}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Slug (URL কী):</label>
+                        <input type="text" name="slug" placeholder="ফাঁকা রাখলে নাম অনুযায়ী হবে" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">থাম্বনেইল ইমেজ URL:</label>
+                    <input type="url" name="thumbnail" placeholder="https://example.com/logo.png" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 outline-none">
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">ব্যাজ (Badge):</label>
+                        <input type="text" name="badge" placeholder="HOT, POPULAR" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-900 outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">ডেলিভারি ধরন:</label>
+                        <select name="delivery_type" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 font-bold outline-none">
+                            <option value="auto">Auto (১ সেকেন্ড)</option>
+                            <option value="manual">Manual</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">সর্ট অর্ডার:</label>
+                        <input type="number" name="sort_order" value="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-900 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">সংক্ষিপ্ত বিবরণ (Short Description):</label>
+                    <input type="text" name="short_description" placeholder="১ বাক্যে প্রোডাক্টের সুবিধা লিখুন" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">বিস্তারিত বিবরণ (Full Description):</label>
+                    <textarea name="full_description" rows="3" placeholder="প্রোডাক্টের ফিচার ও রুলস..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 outline-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" @click="addModalOpen = false" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 font-bold">বাতিল</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-white bg-[#009b4d] hover:bg-[#00753a] font-bold shadow-xs">প্রোডাক্ট তৈরি করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- EDIT PRODUCT MODAL -->
+    <div x-show="editModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-4 shadow-2xl relative" @click.away="editModalOpen = false">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-base font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-blue-600"></i>
+                    <span>প্রোডাক্ট এডিট করুন</span>
+                </h3>
+                <button type="button" @click="editModalOpen = false" class="text-slate-400 hover:text-slate-600 text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form :action="'/admin/products/edit/' + activeProd.id" method="POST" class="space-y-3.5 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">প্রোডাক্টের নাম:</label>
+                    <input type="text" name="name" required x-model="activeProd.name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 font-bold outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">ক্যাটাগরি:</label>
+                        <select name="category_id" x-model="activeProd.category_id" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 font-bold outline-none">
+                            {{ range .Categories }}
+                                <option value="{{ .ID }}">{{ .Name }}</option>
+                            {{ end }}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">ব্যাজ (Badge):</label>
+                        <input type="text" name="badge" x-model="activeProd.badge" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">থাম্বনেইল ইমেজ URL:</label>
+                    <input type="url" name="thumbnail" x-model="activeProd.thumbnail" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">ডেলিভারি ধরন:</label>
+                        <select name="delivery_type" x-model="activeProd.delivery_type" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-bold outline-none">
+                            <option value="auto">Auto (১ সেকেন্ড)</option>
+                            <option value="manual">Manual</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">সর্ট অর্ডার:</label>
+                        <input type="number" name="sort_order" x-model="activeProd.sort_order" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">সংক্ষিপ্ত বিবরণ:</label>
+                    <input type="text" name="short_description" x-model="activeProd.short_description" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">বিস্তারিত বিবরণ:</label>
+                    <textarea name="full_description" rows="3" x-model="activeProd.full_description" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 outline-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" @click="editModalOpen = false" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 font-bold">বাতিল</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-white bg-blue-600 hover:bg-blue-700 font-bold shadow-xs">আপডেট সেভ করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</div>

@@ -161,3 +161,23 @@ type RedeemCode struct {
 	UsedAt    *time.Time `json:"used_at"`
 	CreatedAt time.Time  `json:"created_at"`
 }
+
+type WarrantyClaim struct {
+	ID                 uint      `gorm:"primaryKey" json:"id"`
+	OrderID            uint      `gorm:"index;not null" json:"order_id"`
+	Order              Order     `gorm:"foreignKey:OrderID" json:"order"`
+	UserID             *uint     `gorm:"index" json:"user_id"`
+	User               *User     `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	OrderNumber        string    `gorm:"size:60;not null" json:"order_number"`
+	CustomerName       string    `gorm:"size:100" json:"customer_name"`
+	CustomerPhone      string    `gorm:"size:40" json:"customer_phone"`
+	ProductName        string    `gorm:"size:150" json:"product_name"`
+	PlanName           string    `gorm:"size:120" json:"plan_name"`
+	IssueType          string    `gorm:"size:80;default:'invalid_pass'" json:"issue_type"` // invalid_pass, expired_early, 2fa_locked, other
+	Description        string    `gorm:"type:text;not null" json:"description"`
+	Status             string    `gorm:"size:30;default:'pending'" json:"status"` // pending, resolved, rejected
+	AdminNote          string    `gorm:"type:text" json:"admin_note"`
+	ReplacementPayload string    `gorm:"type:text" json:"replacement_payload"`
+	CreatedAt          time.Time `json:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at"`
+}
