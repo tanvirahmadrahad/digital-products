@@ -6,6 +6,10 @@
         selectedStock: {{ if .Product.Plans }}{{ (index .Product.Plans 0).AvailableStockCount }}{{ else }}0{{ end }},
         quantity: 1,
         showCheckoutModal: false,
+        showManualPayment: false,
+        userLoggedIn: {{ if .User }}true{{ else }}false{{ end }},
+        userBalance: {{ if .User }}{{ .User.WalletBalance }}{{ else }}0{{ end }},
+        paymentMethod: '{{ if and .User (gt .User.WalletBalance 0.0) }}wallet{{ else }}bkash{{ end }}',
         plansMap: {
             {{ range .Product.Plans }}
             {{ .ID }}: { price: {{ .SalePrice }}, name: '{{ .Name }}', stock: {{ .AvailableStockCount }} },
@@ -34,6 +38,12 @@
             if (this.quantity < this.selectedStock) {
                 this.quantity++;
             }
+        },
+        totalCost() {
+            return this.selectedPrice * this.quantity;
+        },
+        hasEnoughBalance() {
+            return this.userLoggedIn && this.userBalance >= this.totalCost();
         }
     }"
 >
@@ -111,7 +121,7 @@
                     </div>
                 </div>
 
-                <!-- Quantity Selector (Add to Cart quantity controls) -->
+                <!-- Quantity Selector -->
                 <div class="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 space-y-2.5">
                     <div class="flex items-center justify-between">
                         <label class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
@@ -125,7 +135,6 @@
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                        <!-- Minus & Plus Controls -->
                         <div class="inline-flex items-center border border-slate-200 rounded-xl bg-white shadow-xs p-1">
                             <button 
                                 type="button" 
@@ -150,7 +159,7 @@
 
                         <div class="text-right">
                             <span class="text-[11px] text-slate-500 block">একক মূল্য: <strong class="text-slate-700" x-text="'৳' + selectedPrice"></strong></span>
-                            <span class="text-xs font-black text-[#009b4d]" x-show="quantity > 1" x-text="'মোট মূল্য: ৳' + (selectedPrice * quantity)"></span>
+                            <span class="text-xs font-black text-[#009b4d]" x-show="quantity > 1" x-text="'মোট মূল্য: ৳' + totalCost()"></span>
                         </div>
                     </div>
                     <p x-show="quantity >= selectedStock && selectedStock > 0" class="text-[10px] text-amber-600 font-bold pt-0.5">
@@ -162,17 +171,50 @@
                 <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
                     <div>
                         <span class="text-xs text-slate-400 block font-medium">সর্বমোট প্রদেয় মূল্য:</span>
-                        <span class="text-2xl sm:text-3xl font-black text-slate-900" x-text="'৳' + (selectedPrice * quantity)"></span>
+                        <span class="text-2xl sm:text-3xl font-black text-slate-900" x-text="'৳' + totalCost()"></span>
                     </div>
 
-                    <button 
-                        type="button" 
-                        @click="showCheckoutModal = true"
-                        class="bg-[#009b4d] hover:bg-[#00753a] text-white px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/20 transition-all hover:scale-105 flex items-center gap-2"
-                    >
-                        <i class="fa-solid fa-cart-shopping"></i>
-                        <span>অর্ডার সম্পন্ন করুন</span>
-                    </button>
+                    {{ if not .User }}
+                        <!-- If not logged in -->
+                        <button 
+                            type="button" 
+                            @click="showCheckoutModal = true"
+                            class="bg-[#009b4d] hover:bg-[#00753a] text-white px-6 sm:px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/20 transition-all hover:scale-105 flex items-center gap-2 cursor-pointer"
+                        >
+                            <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                            <span>লগইন করে কিনুন</span>
+                        </button>
+                    {{ else }}
+                        <!-- If logged in: dynamically show action based on wallet balance -->
+                        <div class="flex items-center gap-3">
+                            <div class="hidden sm:block text-right">
+                                <span class="text-[11px] text-slate-400 block">আপনার ব্যালেন্স:</span>
+                                <span class="text-xs font-black" :class="hasEnoughBalance() ? 'text-[#009b4d]' : 'text-amber-600'">
+                                    ৳{{ printf "%.2f" .User.WalletBalance }}
+                                </span>
+                            </div>
+
+                            <button 
+                                type="button" 
+                                @click="showCheckoutModal = true"
+                                :class="hasEnoughBalance() ? 'bg-[#009b4d] hover:bg-[#00753a] shadow-emerald-700/20' : 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'"
+                                class="text-white px-6 sm:px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg transition-all hover:scale-105 flex items-center gap-2 cursor-pointer"
+                            >
+                                <template x-if="hasEnoughBalance()">
+                                    <span class="flex items-center gap-2">
+                                        <i class="fa-solid fa-bolt text-amber-300"></i>
+                                        <span>অর্ডার সম্পন্ন করুন</span>
+                                    </span>
+                                </template>
+                                <template x-if="!hasEnoughBalance()">
+                                    <span class="flex items-center gap-2">
+                                        <i class="fa-solid fa-wallet text-white"></i>
+                                        <span>টাকা যোগ করুন (Add Money)</span>
+                                    </span>
+                                </template>
+                            </button>
+                        </div>
+                    {{ end }}
                 </div>
             </div>
 
@@ -185,7 +227,7 @@
 
     </div>
 
-    <!-- CHECKOUT MODAL -->
+    <!-- CHECKOUT / ORDER MODAL -->
     <div 
         x-show="showCheckoutModal" 
         x-cloak 
@@ -194,120 +236,266 @@
         <div 
             @click.outside="showCheckoutModal = false" 
             class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-            x-data="{ paymentMethod: 'bkash' }"
         >
-            <div class="p-6 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-                <div>
-                    <h3 class="text-base font-black text-slate-900">ইনস্ট্যান্ট চেকআউট ও পেমেন্ট</h3>
-                    <div class="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
-                        <span x-text="selectedPlanName"></span>
-                        <span>•</span>
-                        <span class="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-md text-[10px]" x-text="'পরিমাণ: ' + quantity + ' টি'"></span>
-                    </div>
-                </div>
-                <button @click="showCheckoutModal = false" class="text-slate-400 hover:text-slate-600 p-1">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-
-            <form action="/order/create" method="POST" class="p-6 space-y-4">
-                <input type="hidden" name="product_plan_id" :value="selectedPlanId">
-                <input type="hidden" name="quantity" :value="quantity">
-
-                <!-- Order Summary Pill -->
-                <div class="p-3 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-between text-xs">
-                    <div>
-                        <span class="text-slate-500 text-[11px] block">নির্বাচিত প্যাকেজ ও পরিমাণ:</span>
-                        <span class="font-black text-slate-800" x-text="selectedPlanName + ' (' + quantity + ' টি)'"></span>
-                    </div>
-                    <div class="text-right">
-                        <span class="text-slate-500 text-[11px] block">মোট প্রদেয়:</span>
-                        <span class="font-black text-[#009b4d] text-base" x-text="'৳' + (selectedPrice * quantity)"></span>
-                    </div>
-                </div>
-
-                <!-- Customer Details (Auto-handled seamlessly without requiring manual entry) -->
-                <input type="hidden" name="customer_name" value="{{ if .User }}{{ .User.Name }}{{ else }}Customer{{ end }}">
-                <input type="hidden" name="customer_phone" value="{{ if and .User .User.Phone }}{{ .User.Phone }}{{ else }}01700000000{{ end }}">
-
-                <!-- Payment Method -->
-                <div class="space-y-2 pt-2 border-t border-slate-100">
-                    <label class="block text-xs font-bold text-slate-700">পেমেন্ট মেথড বেছে নিন:</label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <label @click="paymentMethod = 'bkash'" :class="paymentMethod === 'bkash' ? 'border-[#009b4d] bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white text-slate-700'" class="border-2 rounded-xl p-2.5 text-center cursor-pointer transition">
-                            <input type="radio" name="payment_method" value="bkash" class="sr-only" checked>
-                            <span class="block text-xs font-black">bKash</span>
-                            <span class="block text-[10px] text-pink-600 font-bold">বিকাশ</span>
-                        </label>
-                        <label @click="paymentMethod = 'nagad'" :class="paymentMethod === 'nagad' ? 'border-[#009b4d] bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white text-slate-700'" class="border-2 rounded-xl p-2.5 text-center cursor-pointer transition">
-                            <input type="radio" name="payment_method" value="nagad" class="sr-only">
-                            <span class="block text-xs font-black">Nagad</span>
-                            <span class="block text-[10px] text-amber-600 font-bold">নগদ</span>
-                        </label>
-                        {{ if .User }}
-                            <label @click="paymentMethod = 'wallet'" :class="paymentMethod === 'wallet' ? 'border-[#009b4d] bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white text-slate-700'" class="border-2 rounded-xl p-2.5 text-center cursor-pointer transition">
-                                <input type="radio" name="payment_method" value="wallet" class="sr-only">
-                                <span class="block text-xs font-black">Vault Pay</span>
-                                <span class="block text-[10px] text-emerald-700 font-bold">৳{{ printf "%.0f" .User.WalletBalance }}</span>
-                            </label>
-                        {{ else }}
-                            <label @click="paymentMethod = 'rocket'" :class="paymentMethod === 'rocket' ? 'border-[#009b4d] bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white text-slate-700'" class="border-2 rounded-xl p-2.5 text-center cursor-pointer transition">
-                                <input type="radio" name="payment_method" value="rocket" class="sr-only">
-                                <span class="block text-xs font-black">Rocket</span>
-                                <span class="block text-[10px] text-purple-600 font-bold">রকেট</span>
-                            </label>
-                        {{ end }}
-                    </div>
-                </div>
-
-                <!-- Manual Payment Instructions -->
-                <div x-show="paymentMethod !== 'wallet'" class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-2 text-xs text-amber-900">
-                    <p class="font-bold flex items-center gap-1.5">
-                        <i class="fa-solid fa-circle-info text-amber-600"></i>
-                        <span>টাকা সেন্ড মানি করুন (Send Money):</span>
-                    </p>
-                    <div class="bg-white/90 p-2 rounded-lg font-mono font-bold text-slate-800 text-[11px] space-y-0.5">
-                        <p x-show="paymentMethod === 'bkash'">bKash Personal: <span class="text-pink-600">{{ .BkashNumber }}</span></p>
-                        <p x-show="paymentMethod === 'nagad'">Nagad Personal: <span class="text-amber-600">{{ .NagadNumber }}</span></p>
-                        <p x-show="paymentMethod === 'rocket'">Rocket Personal: <span class="text-purple-600">{{ .RocketNumber }}</span></p>
-                        <p>পরিমাণ: <span class="text-[#009b4d]" x-text="'৳' + (selectedPrice * quantity)"></span></p>
+            
+            <!-- CASE 1: USER IS NOT LOGGED IN (Prompt to login) -->
+            <template x-if="!userLoggedIn">
+                <div class="p-6 sm:p-8 text-center space-y-5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+                            <i class="fa-solid fa-user-lock mr-1"></i> লগইন প্রয়োজন (Login Required)
+                        </span>
+                        <button type="button" @click="showCheckoutModal = false" class="text-slate-400 hover:text-slate-600 p-1">
+                            <i class="fa-solid fa-xmark text-lg"></i>
+                        </button>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 pt-1">
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">প্রেরক নম্বর:</label>
-                            <input type="text" name="payment_number" placeholder="01XXXXXXXXX" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 outline-none">
+                    <div class="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 flex items-center justify-center text-3xl mx-auto border border-amber-100 shadow-xs">
+                        <i class="fa-solid fa-user-lock"></i>
+                    </div>
+
+                    <div class="space-y-1.5 max-w-sm mx-auto">
+                        <h3 class="text-lg sm:text-xl font-black text-slate-900">অর্ডার করতে প্রথমে লগইন করুন</h3>
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            Elevate Vault-এ প্রতিটি অর্ডার সরাসরি আপনার পার্সোনাল অ্যাকাউন্ট থেকে ডেলিভারি হয়। লগইন থাকলে আপনার ওয়ালেট থেকে ১ সেকেন্ডে অটো ডেলিভারি পেয়ে যাবেন।
+                        </p>
+                    </div>
+
+                    <!-- Product Plan Summary -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 text-xs space-y-1.5 text-left max-w-sm mx-auto">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-500">পণ্য:</span>
+                            <span class="font-bold text-slate-800">{{ .Product.Name }}</span>
                         </div>
-                        <div>
-                            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">Transaction ID (TrxID):</label>
-                            <input type="text" name="transaction_id" placeholder="যেমন: BLX98822" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 outline-none uppercase font-mono">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-500">প্যাকেজ ও পরিমাণ:</span>
+                            <span class="font-bold text-slate-800" x-text="selectedPlanName + ' (' + quantity + ' টি)'"></span>
+                        </div>
+                        <div class="flex items-center justify-between pt-1.5 border-t border-slate-200">
+                            <span class="font-bold text-slate-700">মোট মূল্য:</span>
+                            <span class="font-black text-[#009b4d] text-base" x-text="'৳' + totalCost()"></span>
                         </div>
                     </div>
-                </div>
 
-                <!-- Instant Wallet Auto-delivery alert -->
-                <div x-show="paymentMethod === 'wallet'" class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-xs text-emerald-900 space-y-1">
-                    <p class="font-bold flex items-center gap-1.5">
-                        <i class="fa-solid fa-bolt text-amber-500"></i>
-                        <span>তাৎক্ষণিক অটো-ডেলিভারি!</span>
-                    </p>
-                    <p class="text-[11px] text-emerald-800">
-                        আপনার ওয়ালেট থেকে সরাসরি <strong x-text="'৳' + (selectedPrice * quantity)"></strong> কাটা হবে এবং ১ সেকেন্ডের মধ্যে স্ক্রিনে আইডি ও পাসওয়ার্ড প্রদর্শিত হবে।
-                    </p>
+                    <!-- Action Buttons -->
+                    <div class="space-y-2.5 max-w-sm mx-auto pt-2">
+                        <a 
+                            :href="'/login?redirect=' + encodeURIComponent('/product/{{ .Product.Slug }}')" 
+                            class="w-full bg-[#009b4d] hover:bg-[#00753a] text-white py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/20 transition-all flex items-center justify-center gap-2 hover:scale-[1.01]"
+                        >
+                            <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                            <span>অ্যাকাউন্টে লগইন করুন</span>
+                        </a>
+                        <a 
+                            :href="'/register?redirect=' + encodeURIComponent('/product/{{ .Product.Slug }}')" 
+                            class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-2xl font-bold text-xs transition-all flex items-center justify-center gap-2"
+                        >
+                            <i class="fa-solid fa-user-plus"></i>
+                            <span>অ্যাকাউন্ট নেই? নতুন একাউন্ট নিবন্ধন করুন</span>
+                        </a>
+                    </div>
                 </div>
+            </template>
 
-                <!-- Submit Button -->
-                <button 
-                    type="submit" 
-                    class="w-full bg-[#009b4d] hover:bg-[#00753a] text-white py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/20 transition-all flex items-center justify-center gap-2"
-                >
-                    <i class="fa-solid fa-lock"></i>
-                    <span>পেমেন্ট নিশ্চিত ও অর্ডার সাবমিট করুন</span>
-                </button>
-            </form>
-        </div>
-    </div>
-            </form>
+            <!-- CASE 2: USER IS LOGGED IN AND HAS SUFFICIENT WALLET BALANCE -->
+            <template x-if="userLoggedIn && hasEnoughBalance()">
+                <form action="/order/create" method="POST" class="p-6 sm:p-8 space-y-5">
+                    <input type="hidden" name="product_plan_id" :value="selectedPlanId">
+                    <input type="hidden" name="quantity" :value="quantity">
+                    <input type="hidden" name="payment_method" value="wallet">
+                    <input type="hidden" name="customer_name" value="{{ if .User }}{{ .User.Name }}{{ end }}">
+                    <input type="hidden" name="customer_phone" value="{{ if and .User .User.Phone }}{{ .User.Phone }}{{ end }}">
+
+                    <!-- Header -->
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                        <div>
+                            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                                <i class="fa-solid fa-bolt mr-1 text-amber-500"></i> ইনস্ট্যান্ট অটো-ডেলিভারি
+                            </span>
+                            <h3 class="text-base sm:text-lg font-black text-slate-900 mt-1.5">অ্যাকাউন্ট থেকে অর্ডার নিশ্চিত করুন</h3>
+                        </div>
+                        <button type="button" @click="showCheckoutModal = false" class="text-slate-400 hover:text-slate-600 p-1">
+                            <i class="fa-solid fa-xmark text-lg"></i>
+                        </button>
+                    </div>
+
+                    <!-- Product Details Pill -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-500">পণ্য ও প্যাকেজ:</span>
+                            <span class="font-bold text-slate-800" x-text="'{{ .Product.Name }} • ' + selectedPlanName"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-500">পরিমাণ:</span>
+                            <span class="font-bold text-slate-800" x-text="quantity + ' টি'"></span>
+                        </div>
+                        <div class="flex items-center justify-between pt-2 border-t border-slate-200">
+                            <span class="font-bold text-slate-700">মোট প্রদেয়:</span>
+                            <span class="font-black text-[#009b4d] text-base" x-text="'৳' + totalCost()"></span>
+                        </div>
+                    </div>
+
+                    <!-- Wallet Balance Overview -->
+                    <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/90 space-y-2.5 text-xs">
+                        <div class="flex items-center justify-between text-slate-600">
+                            <span class="flex items-center gap-1.5 font-medium">
+                                <i class="fa-solid fa-wallet text-emerald-600"></i>
+                                <span>আপনার বর্তমান ওয়ালেট ব্যালেন্স:</span>
+                            </span>
+                            <span class="font-bold text-slate-800">৳{{ if .User }}{{ printf "%.2f" .User.WalletBalance }}{{ else }}0.00{{ end }}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-slate-600">
+                            <span class="text-slate-500">অর্ডার মূল্য কাটা হবে:</span>
+                            <span class="font-bold text-red-600" x-text="'- ৳' + totalCost()"></span>
+                        </div>
+                        <div class="flex items-center justify-between pt-2 border-t border-emerald-200/80 font-bold">
+                            <span class="text-slate-700">অর্ডারের পর অবশিষ্ট ব্যালেন্স:</span>
+                            <span class="font-black text-emerald-700" x-text="'৳' + (userBalance - totalCost()).toFixed(2)"></span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 text-[11px] text-slate-500">
+                        <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                        <span>অর্ডার সম্পন্ন করার ১ সেকেন্ডের মধ্যে স্ক্রিনে ভল্ট ক্রেডেনশিয়াল দেখা যাবে।</span>
+                    </div>
+
+                    <!-- Confirm Submit Button -->
+                    <button 
+                        type="submit" 
+                        class="w-full bg-gradient-to-r from-[#009b4d] via-[#008f47] to-[#00753a] hover:from-[#008f47] hover:to-[#006230] text-white py-4 rounded-2xl font-black text-xs sm:text-sm shadow-xl shadow-emerald-700/25 transition-all hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <i class="fa-solid fa-bolt text-amber-300"></i>
+                        <span>৳<span x-text="totalCost()"></span> ওয়ালেট থেকে পে করে অর্ডার নিশ্চিত করুন</span>
+                    </button>
+                </form>
+            </template>
+
+            <!-- CASE 3: USER IS LOGGED IN BUT HAS INSUFFICIENT WALLET BALANCE -->
+            <template x-if="userLoggedIn && !hasEnoughBalance()">
+                <div class="p-6 sm:p-8 space-y-5">
+                    <!-- Header -->
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-sm shrink-0">
+                                <i class="fa-solid fa-wallet"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-black text-slate-900">পর্যাপ্ত ব্যালেন্স নেই</h3>
+                                <p class="text-[11px] text-slate-500">অর্ডার করতে ওয়ালেটে ব্যালেন্স রিচার্জ করুন</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="showCheckoutModal = false" class="text-slate-400 hover:text-slate-600 p-1">
+                            <i class="fa-solid fa-xmark text-lg"></i>
+                        </button>
+                    </div>
+
+                    <!-- Balance Status Card -->
+                    <div class="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/90 space-y-2.5 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-600 font-medium">প্রয়োজনীয় মোট মূল্য:</span>
+                            <span class="font-black text-slate-900 text-sm" x-text="'৳' + totalCost()"></span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-600 font-medium">আপনার বর্তমান ব্যালেন্স:</span>
+                            <span class="font-bold text-slate-700">৳{{ if .User }}{{ printf "%.2f" .User.WalletBalance }}{{ else }}0.00{{ end }}</span>
+                        </div>
+                        <div class="flex items-center justify-between pt-2 border-t border-amber-200 font-bold">
+                            <span class="text-red-700">ঘাটতি ব্যালেন্স (Shortage):</span>
+                            <span class="font-black text-red-600 text-sm" x-text="'৳' + (totalCost() - userBalance).toFixed(2)"></span>
+                        </div>
+                    </div>
+
+                    <p class="text-xs text-slate-500 text-center leading-relaxed">
+                        অর্ডারটি সম্পন্ন করতে আপনার অ্যাকাউন্টে কমপক্ষে <strong class="text-slate-800 font-bold" x-text="'৳' + (totalCost() - userBalance).toFixed(2)"></strong> টাকা যোগ করতে হবে।
+                    </p>
+
+                    <!-- Action Buttons -->
+                    <div class="space-y-3 pt-1">
+                        <a 
+                            href="/wallet" 
+                            class="w-full bg-gradient-to-r from-[#009b4d] via-[#008f47] to-[#00753a] hover:from-[#008f47] hover:to-[#006230] text-white py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-xl shadow-emerald-700/25 transition-all flex items-center justify-center gap-2 hover:scale-[1.01]"
+                        >
+                            <i class="fa-solid fa-circle-plus"></i>
+                            <span>ওয়ালেটে টাকা যোগ করুন (Add Balance)</span>
+                        </a>
+
+                        <!-- Optional Collapsible fallback to direct bKash/Nagad -->
+                        <div class="text-center pt-2">
+                            <button 
+                                type="button" 
+                                @click="showManualPayment = !showManualPayment" 
+                                class="text-[11px] text-slate-500 hover:text-emerald-700 underline font-medium transition cursor-pointer"
+                            >
+                                <span x-show="!showManualPayment">অথবা বিকাশ / নগদ দিয়ে সরাসরি অর্ডার করতে চান?</span>
+                                <span x-show="showManualPayment">বিকাশ / নগদ ফর্ম বন্ধ করুন</span>
+                            </button>
+                        </div>
+
+                        <!-- Manual Payment Form (Only shown if user explicitly expands it) -->
+                        <div x-show="showManualPayment" x-cloak class="pt-3 border-t border-slate-100 text-left">
+                            <form action="/order/create" method="POST" class="space-y-3">
+                                <input type="hidden" name="product_plan_id" :value="selectedPlanId">
+                                <input type="hidden" name="quantity" :value="quantity">
+                                <input type="hidden" name="customer_name" value="{{ if .User }}{{ .User.Name }}{{ end }}">
+                                <input type="hidden" name="customer_phone" value="{{ if and .User .User.Phone }}{{ .User.Phone }}{{ end }}">
+
+                                <div class="space-y-1.5">
+                                    <label class="block text-[11px] font-bold text-slate-700">পেমেন্ট মেথড:</label>
+                                    <div class="grid grid-cols-3 gap-2">
+                                        <label @click="paymentMethod = 'bkash'" :class="paymentMethod === 'bkash' ? 'border-[#009b4d] bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white text-slate-700'" class="border-2 rounded-xl p-2 text-center cursor-pointer transition">
+                                            <input type="radio" name="payment_method" value="bkash" class="sr-only" checked>
+                                            <span class="block text-xs font-black">bKash</span>
+                                            <span class="block text-[10px] text-pink-600 font-bold">বিকাশ</span>
+                                        </label>
+                                        <label @click="paymentMethod = 'nagad'" :class="paymentMethod === 'nagad' ? 'border-[#009b4d] bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white text-slate-700'" class="border-2 rounded-xl p-2 text-center cursor-pointer transition">
+                                            <input type="radio" name="payment_method" value="nagad" class="sr-only">
+                                            <span class="block text-xs font-black">Nagad</span>
+                                            <span class="block text-[10px] text-amber-600 font-bold">নগদ</span>
+                                        </label>
+                                        <label @click="paymentMethod = 'rocket'" :class="paymentMethod === 'rocket' ? 'border-[#009b4d] bg-emerald-50 text-emerald-900 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white text-slate-700'" class="border-2 rounded-xl p-2 text-center cursor-pointer transition">
+                                            <input type="radio" name="payment_method" value="rocket" class="sr-only">
+                                            <span class="block text-xs font-black">Rocket</span>
+                                            <span class="block text-[10px] text-purple-600 font-bold">রকেট</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1.5 text-xs text-amber-900">
+                                    <p class="font-bold flex items-center gap-1">
+                                        <i class="fa-solid fa-circle-info text-amber-600"></i>
+                                        <span>সেন্ড মানি করুন (Send Money):</span>
+                                    </p>
+                                    <div class="bg-white/90 p-2 rounded-lg font-mono font-bold text-slate-800 text-[11px] space-y-0.5">
+                                        <p x-show="paymentMethod === 'bkash'">bKash Personal: <span class="text-pink-600">{{ .BkashNumber }}</span></p>
+                                        <p x-show="paymentMethod === 'nagad'">Nagad Personal: <span class="text-amber-600">{{ .NagadNumber }}</span></p>
+                                        <p x-show="paymentMethod === 'rocket'">Rocket Personal: <span class="text-purple-600">{{ .RocketNumber }}</span></p>
+                                        <p>মোট টাকা: <span class="text-[#009b4d]" x-text="'৳' + totalCost()"></span></p>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-2 pt-1">
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">প্রেরক নম্বর:</label>
+                                            <input type="text" name="payment_number" placeholder="01XXXXXXXXX" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 outline-none">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-bold text-slate-700 mb-0.5">TrxID:</label>
+                                            <input type="text" name="transaction_id" placeholder="BLX98822" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 outline-none uppercase font-mono">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button 
+                                    type="submit" 
+                                    class="w-full bg-[#009b4d] hover:bg-[#00753a] text-white py-3 rounded-xl font-black text-xs shadow-md transition"
+                                >
+                                    পেমেন্ট তথ্য দিয়ে অর্ডার করুন
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
         </div>
     </div>
 

@@ -36,12 +36,17 @@ func GetAdminUser(c *fiber.Ctx) *models.User {
 }
 
 func LoginPage(c *fiber.Ctx) error {
+	redirectURL := c.Query("redirect")
 	if GetCurrentUser(c) != nil {
+		if redirectURL != "" && strings.HasPrefix(redirectURL, "/") && !strings.HasPrefix(redirectURL, "//") {
+			return c.Redirect(redirectURL)
+		}
 		return c.Redirect("/dashboard")
 	}
 	return c.Render("store/login", fiber.Map{
 		"Title":        "লগইন — Elevate Digital Vault",
 		"Error":        c.Query("error"),
+		"Redirect":     redirectURL,
 		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
 		"SiteTagline":  database.GetSetting("site_tagline", "১০০% পার্সোনাল রেডি অ্যাকাউন্ট ও আধুনিক অটোমেটেড সাবস্ক্রিপশন প্ল্যাটফর্ম"),
 		"SupportPhone": database.GetSetting("support_phone", "+880 1700-000000"),
@@ -53,14 +58,18 @@ func LoginPage(c *fiber.Ctx) error {
 func LoginSubmit(c *fiber.Ctx) error {
 	email := strings.TrimSpace(c.FormValue("email"))
 	password := strings.TrimSpace(c.FormValue("password"))
+	redirectURL := strings.TrimSpace(c.FormValue("redirect"))
+	if redirectURL == "" {
+		redirectURL = strings.TrimSpace(c.Query("redirect"))
+	}
 
 	var user models.User
 	if err := database.DB.Where("email = ?", email).First(&user).Error; err != nil {
-		return c.Redirect("/login?error=ইমেইল+বা+পাসওয়ার্ড+সঠিক+নয়")
+		return c.Redirect(fmt.Sprintf("/login?redirect=%s&error=ইমেইল+বা+পাসওয়ার্ড+সঠিক+নয়", redirectURL))
 	}
 
 	if !database.CheckPassword(password, user.Password) {
-		return c.Redirect("/login?error=ইমেইল+বা+পাসওয়ার্ড+সঠিক+নয়")
+		return c.Redirect(fmt.Sprintf("/login?redirect=%s&error=ইমেইল+বা+পাসওয়ার্ড+সঠিক+নয়", redirectURL))
 	}
 
 	c.Cookie(&fiber.Cookie{
@@ -73,17 +82,25 @@ func LoginSubmit(c *fiber.Ctx) error {
 	if user.Role == "admin" {
 		return c.Redirect("/admin/stock-vault")
 	}
+	if redirectURL != "" && strings.HasPrefix(redirectURL, "/") && !strings.HasPrefix(redirectURL, "//") {
+		return c.Redirect(redirectURL)
+	}
 	return c.Redirect("/dashboard")
 }
 
 func RegisterPage(c *fiber.Ctx) error {
+	redirectURL := c.Query("redirect")
 	if GetCurrentUser(c) != nil {
+		if redirectURL != "" && strings.HasPrefix(redirectURL, "/") && !strings.HasPrefix(redirectURL, "//") {
+			return c.Redirect(redirectURL)
+		}
 		return c.Redirect("/dashboard")
 	}
 	return c.Render("store/register", fiber.Map{
 		"Title":        "নতুন একাউন্ট নিবন্ধন — Elevate Vault",
 		"Ref":          c.Query("ref"),
 		"Error":        c.Query("error"),
+		"Redirect":     redirectURL,
 		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
 		"SiteTagline":  database.GetSetting("site_tagline", "১০০% পার্সোনাল রেডি অ্যাকাউন্ট ও আধুনিক অটোমেটেড সাবস্ক্রিপশন প্ল্যাটফর্ম"),
 		"SupportPhone": database.GetSetting("support_phone", "+880 1700-000000"),
@@ -98,14 +115,18 @@ func RegisterSubmit(c *fiber.Ctx) error {
 	phone := strings.TrimSpace(c.FormValue("phone"))
 	password := strings.TrimSpace(c.FormValue("password"))
 	refCode := strings.TrimSpace(c.FormValue("referral_code"))
+	redirectURL := strings.TrimSpace(c.FormValue("redirect"))
+	if redirectURL == "" {
+		redirectURL = strings.TrimSpace(c.Query("redirect"))
+	}
 
 	if name == "" || email == "" || password == "" {
-		return c.Redirect("/register?error=সবগুলো+ঘর+পূরণ+করুন")
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=সবগুলো+ঘর+পূরণ+করুন", redirectURL))
 	}
 
 	var exists models.User
 	if database.DB.Where("email = ?", email).First(&exists).Error == nil {
-		return c.Redirect("/register?error=এই+ইমেইল+দিয়ে+ইতিমধ্যে+একাউন্ট+আছে")
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=এই+ইমেইল+দিয়ে+ইতিমধ্যে+একাউন্ট+আছে", redirectURL))
 	}
 
 	apiKey := "edv_live_key_" + randomToken(16)
@@ -121,7 +142,7 @@ func RegisterSubmit(c *fiber.Ctx) error {
 	}
 
 	if err := database.DB.Create(&newUser).Error; err != nil {
-		return c.Redirect("/register?error=একাউন্ট+তৈরিতে+সমস্যা+হয়েছে")
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=একাউন্ট+তৈরিতে+সমস্যা+হয়েছে", redirectURL))
 	}
 
 	c.Cookie(&fiber.Cookie{
@@ -131,6 +152,9 @@ func RegisterSubmit(c *fiber.Ctx) error {
 		HTTPOnly: true,
 	})
 
+	if redirectURL != "" && strings.HasPrefix(redirectURL, "/") && !strings.HasPrefix(redirectURL, "//") {
+		return c.Redirect(redirectURL)
+	}
 	return c.Redirect("/dashboard")
 }
 

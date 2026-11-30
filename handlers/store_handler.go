@@ -317,10 +317,10 @@ func CreateOrder(c *fiber.Ctx) error {
 	// Wallet payment validation
 	if paymentMethod == "wallet" {
 		if user == nil {
-			return c.Status(401).SendString("ওয়ালেট পেমেন্টের জন্য লগইন করুন।")
+			return c.Redirect(fmt.Sprintf("/login?redirect=/product/%s&error=অর্ডার+করতে+প্রথমে+লগইন+করুন", plan.Product.Slug))
 		}
 		if user.WalletBalance < totalAmount {
-			return c.Status(400).SendString(fmt.Sprintf("অপর্যাপ্ত ওয়ালেট ব্যালেন্স! প্রয়োজন ৳%.2f, বর্তমান ব্যালেন্স ৳%.2f", totalAmount, user.WalletBalance))
+			return c.Redirect("/wallet?error=অপর্যাপ্ত+ওয়ালেট+ব্যালেন্স!+দয়া+করে+টাকা+যোগ+করুন")
 		}
 	}
 

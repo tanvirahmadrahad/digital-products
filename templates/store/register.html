@@ -31,6 +31,7 @@
 
                 <!-- Registration Form -->
                 <form action="/register" method="POST" class="space-y-3.5">
+                    <input type="hidden" name="redirect" value="{{ .Redirect }}">
                     
                     <!-- Full Name -->
                     <div class="space-y-1">
@@ -144,7 +145,7 @@
             <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                 <div class="text-slate-600 font-medium">
                     ইতিমধ্যে একাউন্ট আছে? 
-                    <a href="/login" class="font-bold text-[#009b4d] hover:text-[#00753a] hover:underline transition ml-1">
+                    <a href="/login{{ if .Redirect }}?redirect={{ .Redirect }}{{ end }}" class="font-bold text-[#009b4d] hover:text-[#00753a] hover:underline transition ml-1">
                         লগইন করুন
                     </a>
                 </div>
