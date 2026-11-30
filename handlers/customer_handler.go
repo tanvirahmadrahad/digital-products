@@ -20,19 +20,38 @@ func DashboardPage(c *fiber.Ctx) error {
 
 	var orders []models.Order
 	database.DB.Where("user_id = ?", user.ID).
-		Preload("ProductPlan.Product").
+		Preload("ProductPlan.Product.Category").
 		Order("created_at desc").
 		Find(&orders)
 
+	var completedCount int = 0
+	var processingCount int = 0
+	var totalSpent float64 = 0
+
+	for _, o := range orders {
+		if o.OrderStatus == "completed" {
+			completedCount++
+		} else if o.OrderStatus == "processing" {
+			processingCount++
+		}
+		if o.PaymentStatus == "paid" {
+			totalSpent += o.TotalAmount
+		}
+	}
+
 	return c.Render("store/dashboard", fiber.Map{
-		"Title":        "আমার ড্যাশবোর্ড — Elevate Vault",
-		"User":         user,
-		"Orders":       orders,
-		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
-		"SiteTagline":  database.GetSetting("site_tagline", "১০০% পার্সোনাল রেডি অ্যাকাউন্ট ও আধুনিক অটোমেটেড সাবস্ক্রিপশন প্ল্যাটফর্ম"),
-		"SupportPhone": database.GetSetting("support_phone", "+880 1700-000000"),
-		"SupportEmail": database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
-		"WhatsApp":     database.GetSetting("whatsapp_number", "8801700000000"),
+		"Title":           "আমার ড্যাশবোর্ড — Elevate Vault",
+		"User":            user,
+		"Orders":          orders,
+		"TotalOrders":     len(orders),
+		"CompletedCount":  completedCount,
+		"ProcessingCount": processingCount,
+		"TotalSpent":      totalSpent,
+		"SiteName":        database.GetSetting("site_name", "Elevate Digital Vault"),
+		"SiteTagline":     database.GetSetting("site_tagline", "১০০% পার্সোনাল রেডি অ্যাকাউন্ট ও আধুনিক অটোমেটেড সাবস্ক্রিপশন প্ল্যাটফর্ম"),
+		"SupportPhone":    database.GetSetting("support_phone", "+880 1700-000000"),
+		"SupportEmail":    database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
+		"WhatsApp":        database.GetSetting("whatsapp_number", "8801700000000"),
 	}, "layouts/main")
 }
 
