@@ -99,6 +99,8 @@ type Order struct {
 	PlanName         string    `gorm:"size:120" json:"plan_name"`
 	Quantity         int       `gorm:"default:1" json:"quantity"`
 	TotalAmount      float64   `gorm:"type:decimal(10,2);not null" json:"total_amount"`
+	CouponCode       string    `gorm:"size:50" json:"coupon_code"`
+	DiscountAmount   float64   `gorm:"type:decimal(10,2);default:0.00" json:"discount_amount"`
 	PaymentMethod    string    `gorm:"size:30;not null" json:"payment_method"` // bkash, nagad, rocket, wallet
 	PaymentNumber    string    `gorm:"size:30" json:"payment_number"`
 	TransactionID    string    `gorm:"size:100" json:"transaction_id"`
@@ -135,4 +137,27 @@ type LiveNotification struct {
 	TimeAgoText  string    `gorm:"size:50" json:"time_ago_text"`
 	IsActive     bool      `gorm:"default:true" json:"is_active"`
 	CreatedAt    time.Time `json:"created_at"`
+}
+
+type Coupon struct {
+	ID          uint       `gorm:"primaryKey" json:"id"`
+	Code        string     `gorm:"size:50;uniqueIndex;not null" json:"code"`
+	Type        string     `gorm:"size:20;default:'percentage'" json:"type"` // percentage, fixed
+	Value       float64    `gorm:"type:decimal(10,2);not null" json:"value"`
+	MinSpend    float64    `gorm:"type:decimal(10,2);default:0" json:"min_spend"`
+	MaxDiscount float64    `gorm:"type:decimal(10,2);default:0" json:"max_discount"`
+	IsActive    bool       `gorm:"default:true" json:"is_active"`
+	UsedCount   int        `gorm:"default:0" json:"used_count"`
+	ExpiresAt   *time.Time `json:"expires_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+type RedeemCode struct {
+	ID        uint       `gorm:"primaryKey" json:"id"`
+	Code      string     `gorm:"size:50;uniqueIndex;not null" json:"code"`
+	Amount    float64    `gorm:"type:decimal(10,2);not null" json:"amount"`
+	IsUsed    bool       `gorm:"default:false;index" json:"is_used"`
+	UsedByID  *uint      `gorm:"index" json:"used_by_id"`
+	UsedAt    *time.Time `json:"used_at"`
+	CreatedAt time.Time  `json:"created_at"`
 }

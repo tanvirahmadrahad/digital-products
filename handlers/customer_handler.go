@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"elevate-digital-vault/database"
 	"elevate-digital-vault/models"
 	"github.com/gofiber/fiber/v2"
+	"gorm.io/gorm"
 )
 
 func DashboardPage(c *fiber.Ctx) error {
@@ -118,4 +120,132 @@ func ReferralPage(c *fiber.Ctx) error {
 		"SupportEmail":  database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
 		"WhatsApp":      database.GetSetting("whatsapp_number", "8801700000000"),
 	}, "layouts/main")
+}
+
+// WalletRedeemSubmit claims a voucher/redeem code for the logged-in user
+func WalletRedeemSubmit(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+	if user == nil {
+		return c.Redirect("/login")
+	}
+
+	code := strings.ToUpper(strings.TrimSpace(c.FormValue("code")))
+	if code == "" {
+		return c.Redirect("/wallet?error=দয়া+করে+রিডিম+কোড+লিখুন।")
+	}
+
+	var redeem models.RedeemCode
+	if err := database.DB.Where("code = ? AND is_used = ?", code, false).First(&redeem).Error; err != nil {
+		return c.Redirect("/wallet?error=দুঃখিত!+ভাউচার+কোডটি+ভুল+অথবা+ইতিমধ্যে+ব্যবহৃত+হয়েছে।")
+	}
+
+	// Transaction to safely credit balance and mark code as used
+	now := time.Now()
+	tx := database.DB.Begin()
+
+	redeem.IsUsed = true
+	redeem.UsedByID = &user.ID
+	redeem.UsedAt = &now
+	if err := tx.Save(&redeem).Error; err != nil {
+		tx.Rollback()
+		return c.Redirect("/wallet?error=ভাউচার+ক্লেম+করতে+সমস্যা+হয়েছে।")
+	}
+
+	if err := tx.Model(&models.User{}).Where("id = ?", user.ID).
+		Update("wallet_balance", gorm.Expr("wallet_balance + ?", redeem.Amount)).Error; err != nil {
+		tx.Rollback()
+		return c.Redirect("/wallet?error=ব্যালেন্স+যোগ+করতে+সমস্যা+হয়েছে।")
+	}
+
+	tx.Create(&models.WalletTransaction{
+		UserID: user.ID,
+		Type:   "deposit",
+		Amount: redeem.Amount,
+		Status: "approved",
+		TrxID:  redeem.Code,
+		Note:   fmt.Sprintf("গিফট ভাউচার ক্লেম: %s", redeem.Code),
+	})
+
+	tx.Commit()
+
+	return c.Redirect(fmt.Sprintf("/wallet?success=অভিনন্দন!+৳%.0f+টাকার+গিফট+ভাউচার+সফলভাবে+ক্লেম+করা+হয়েছে।", redeem.Amount))
+}
+
+// ClaimRedeemCodeAPI provides a JSON endpoint to claim a redeem code
+func ClaimRedeemCodeAPI(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+	if user == nil {
+		return c.Status(401).JSON(fiber.Map{
+			"success": false,
+			"message": "রিডিম কোড ক্লেম করতে প্রথমে লগইন করুন।",
+		})
+	}
+
+	type RedeemReq struct {
+		Code string `json:"code" form:"code"`
+	}
+	var req RedeemReq
+	if err := c.BodyParser(&req); err != nil || req.Code == "" {
+		req.Code = c.FormValue("code")
+	}
+
+	code := strings.ToUpper(strings.TrimSpace(req.Code))
+	if code == "" {
+		return c.JSON(fiber.Map{
+			"success": false,
+			"message": "দয়া করে রিডিম কোড লিখুন।",
+		})
+	}
+
+	var redeem models.RedeemCode
+	if err := database.DB.Where("code = ? AND is_used = ?", code, false).First(&redeem).Error; err != nil {
+		return c.JSON(fiber.Map{
+			"success": false,
+			"message": "দুঃখিত! ভাউচার কোডটি ভুল অথবা ইতিমধ্যে ব্যবহৃত হয়েছে।",
+		})
+	}
+
+	now := time.Now()
+	tx := database.DB.Begin()
+
+	redeem.IsUsed = true
+	redeem.UsedByID = &user.ID
+	redeem.UsedAt = &now
+	if err := tx.Save(&redeem).Error; err != nil {
+		tx.Rollback()
+		return c.JSON(fiber.Map{
+			"success": false,
+			"message": "ভাউচার ক্লেম করতে সমস্যা হয়েছে।",
+		})
+	}
+
+	if err := tx.Model(&models.User{}).Where("id = ?", user.ID).
+		Update("wallet_balance", gorm.Expr("wallet_balance + ?", redeem.Amount)).Error; err != nil {
+		tx.Rollback()
+		return c.JSON(fiber.Map{
+			"success": false,
+			"message": "ব্যালেন্স যোগ করতে সমস্যা হয়েছে।",
+		})
+	}
+
+	tx.Create(&models.WalletTransaction{
+		UserID: user.ID,
+		Type:   "deposit",
+		Amount: redeem.Amount,
+		Status: "approved",
+		TrxID:  redeem.Code,
+		Note:   fmt.Sprintf("গিফট ভাউচার ক্লেম: %s", redeem.Code),
+	})
+
+	tx.Commit()
+
+	var updatedUser models.User
+	database.DB.First(&updatedUser, user.ID)
+
+	return c.JSON(fiber.Map{
+		"success":     true,
+		"amount":      redeem.Amount,
+		"new_balance": updatedUser.WalletBalance,
+		"message":     fmt.Sprintf("অভিনন্দন! ৳%.0f টাকার গিফট ভাউচার সফলভাবে ক্লেম হয়েছে।", redeem.Amount),
+	})
 }

@@ -47,22 +47,26 @@ func HomePage(c *fiber.Ctx) error {
 		ResellerPrice    float64 `json:"reseller_price"`
 	}
 	type ProductJSON struct {
-		ID               uint       `json:"id"`
-		Name             string     `json:"name"`
-		Slug             string     `json:"slug"`
-		CategorySlug     string     `json:"category_slug"`
-		CategoryName     string     `json:"category_name"`
-		Thumbnail        string     `json:"thumbnail"`
-		Badge            string     `json:"badge"`
-		DeliveryType     string     `json:"delivery_type"`
-		DeliveryTimeText string     `json:"delivery_time_text"`
-		ShortDescription string     `json:"short_description"`
-		AccountType      string     `json:"account_type"`
-		ValidityText     string     `json:"validity_text"`
-		MinPrice         float64    `json:"min_price"`
-		MaxPrice         float64    `json:"max_price"`
-		Url              string     `json:"url"`
-		Plans            []PlanJSON `json:"plans"`
+		ID                      uint       `json:"id"`
+		Name                    string     `json:"name"`
+		Slug                    string     `json:"slug"`
+		CategorySlug            string     `json:"category_slug"`
+		CategoryName            string     `json:"category_name"`
+		Thumbnail               string     `json:"thumbnail"`
+		Badge                   string     `json:"badge"`
+		DeliveryType            string     `json:"delivery_type"`
+		DeliveryTimeText        string     `json:"delivery_time_text"`
+		ShortDescription        string     `json:"short_description"`
+		AccountType             string     `json:"account_type"`
+		ValidityText            string     `json:"validity_text"`
+		MinPrice                float64    `json:"min_price"`
+		MaxPrice                float64    `json:"max_price"`
+		Url                     string     `json:"url"`
+		DefaultPlanID           uint       `json:"default_plan_id"`
+		DefaultPlanName         string     `json:"default_plan_name"`
+		DefaultPlanPrice        float64    `json:"default_plan_price"`
+		DefaultPlanRegularPrice float64    `json:"default_plan_regular_price"`
+		Plans                   []PlanJSON `json:"plans"`
 	}
 
 	var catalog []ProductJSON
@@ -123,23 +127,38 @@ func HomePage(c *fiber.Ctx) error {
 			validityText = "Validity: Instant Access"
 		}
 
+		var defaultPlanID uint = 0
+		var defaultPlanName string = ""
+		var defaultPlanPrice float64 = minPrice
+		var defaultPlanRegularPrice float64 = minPrice
+		if len(p.Plans) > 0 {
+			defaultPlanID = p.Plans[0].ID
+			defaultPlanName = p.Plans[0].Name
+			defaultPlanPrice = p.Plans[0].SalePrice
+			defaultPlanRegularPrice = p.Plans[0].RegularPrice
+		}
+
 		catalog = append(catalog, ProductJSON{
-			ID:               p.ID,
-			Name:             p.Name,
-			Slug:             p.Slug,
-			CategorySlug:     p.Category.Slug,
-			CategoryName:     p.Category.Name,
-			Thumbnail:        p.Thumbnail,
-			Badge:            p.Badge,
-			DeliveryType:     p.DeliveryType,
-			DeliveryTimeText: p.DeliveryTimeText,
-			ShortDescription: p.ShortDescription,
-			AccountType:      accountType,
-			ValidityText:     validityText,
-			MinPrice:         minPrice,
-			MaxPrice:         maxPrice,
-			Url:              "/product/" + p.Slug,
-			Plans:            plansJSON,
+			ID:                      p.ID,
+			Name:                    p.Name,
+			Slug:                    p.Slug,
+			CategorySlug:            p.Category.Slug,
+			CategoryName:            p.Category.Name,
+			Thumbnail:               p.Thumbnail,
+			Badge:                   p.Badge,
+			DeliveryType:            p.DeliveryType,
+			DeliveryTimeText:        p.DeliveryTimeText,
+			ShortDescription:        p.ShortDescription,
+			AccountType:             accountType,
+			ValidityText:            validityText,
+			MinPrice:                minPrice,
+			MaxPrice:                maxPrice,
+			Url:                     "/product/" + p.Slug,
+			DefaultPlanID:           defaultPlanID,
+			DefaultPlanName:         defaultPlanName,
+			DefaultPlanPrice:        defaultPlanPrice,
+			DefaultPlanRegularPrice: defaultPlanRegularPrice,
+			Plans:                   plansJSON,
 		})
 	}
 
@@ -314,6 +333,38 @@ func CreateOrder(c *fiber.Ctx) error {
 	}
 	totalAmount := unitPrice * float64(quantity)
 
+	// Coupon code discount application
+	couponCode := strings.ToUpper(strings.TrimSpace(c.FormValue("coupon_code")))
+	var discountAmount float64 = 0
+	var validCoupon *models.Coupon
+	if couponCode != "" {
+		var coupon models.Coupon
+		if err := database.DB.Where("code = ? AND is_active = ?", couponCode, true).First(&coupon).Error; err == nil {
+			if coupon.ExpiresAt == nil || coupon.ExpiresAt.After(time.Now()) {
+				if totalAmount >= coupon.MinSpend {
+					validCoupon = &coupon
+					if coupon.Type == "percentage" {
+						discountAmount = totalAmount * (coupon.Value / 100.0)
+						if coupon.MaxDiscount > 0 && discountAmount > coupon.MaxDiscount {
+							discountAmount = coupon.MaxDiscount
+						}
+					} else {
+						discountAmount = coupon.Value
+						if discountAmount > totalAmount {
+							discountAmount = totalAmount
+						}
+					}
+					if discountAmount > 0 {
+						totalAmount = totalAmount - discountAmount
+						if totalAmount < 0 {
+							totalAmount = 0
+						}
+					}
+				}
+			}
+		}
+	}
+
 	// Wallet payment validation
 	if paymentMethod == "wallet" {
 		if user == nil {
@@ -326,18 +377,20 @@ func CreateOrder(c *fiber.Ctx) error {
 
 	var order models.Order
 	order = models.Order{
-		OrderNumber:   orderNumber,
-		CustomerName:  customerName,
-		CustomerPhone: customerPhone,
-		ProductPlanID: plan.ID,
-		ProductName:   plan.Product.Name,
-		PlanName:      plan.Name,
-		Quantity:      quantity,
-		TotalAmount:   totalAmount,
-		PaymentMethod: paymentMethod,
-		PaymentNumber: paymentNumber,
-		TransactionID: transactionID,
-		SecretToken:   secretToken,
+		OrderNumber:    orderNumber,
+		CustomerName:   customerName,
+		CustomerPhone:  customerPhone,
+		ProductPlanID:  plan.ID,
+		ProductName:    plan.Product.Name,
+		PlanName:       plan.Name,
+		Quantity:       quantity,
+		TotalAmount:    totalAmount,
+		CouponCode:     couponCode,
+		DiscountAmount: discountAmount,
+		PaymentMethod:  paymentMethod,
+		PaymentNumber:  paymentNumber,
+		TransactionID:  transactionID,
+		SecretToken:    secretToken,
 	}
 
 	if user != nil {
@@ -400,6 +453,10 @@ func CreateOrder(c *fiber.Ctx) error {
 	if err := tx.Create(&order).Error; err != nil {
 		tx.Rollback()
 		return c.Status(500).SendString("অর্ডার তৈরিতে সমস্যা হয়েছে।")
+	}
+
+	if validCoupon != nil {
+		tx.Model(validCoupon).Update("used_count", gorm.Expr("used_count + 1"))
 	}
 
 	tx.Commit()
@@ -545,4 +602,307 @@ func RefundPolicyPage(c *fiber.Ctx) error {
 		"SupportPhone": database.GetSetting("support_phone", "+880 1700-000000"),
 		"SupportEmail": database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
 	}, "layouts/main")
+}
+
+// ValidateCoupon validates a coupon code against current subtotal
+func ValidateCoupon(c *fiber.Ctx) error {
+	type CouponReq struct {
+		Code   string  `json:"code" form:"code"`
+		Amount float64 `json:"amount" form:"amount"`
+	}
+	var req CouponReq
+	if err := c.BodyParser(&req); err != nil {
+		req.Code = c.FormValue("code")
+		if a, err := strconv.ParseFloat(c.FormValue("amount"), 64); err == nil {
+			req.Amount = a
+		}
+	}
+	if req.Code == "" {
+		req.Code = c.Query("code")
+	}
+	if req.Amount <= 0 {
+		if a, err := strconv.ParseFloat(c.Query("amount"), 64); err == nil {
+			req.Amount = a
+		}
+	}
+
+	code := strings.ToUpper(strings.TrimSpace(req.Code))
+	if code == "" {
+		return c.JSON(fiber.Map{
+			"valid":   false,
+			"message": "দয়া করে কুপন কোড লিখুন।",
+		})
+	}
+
+	var coupon models.Coupon
+	if err := database.DB.Where("code = ? AND is_active = ?", code, true).First(&coupon).Error; err != nil {
+		return c.JSON(fiber.Map{
+			"valid":   false,
+			"message": "দুঃখিত! কুপন কোডটি ভুল অথবা অকার্যকর।",
+		})
+	}
+
+	if coupon.ExpiresAt != nil && coupon.ExpiresAt.Before(time.Now()) {
+		return c.JSON(fiber.Map{
+			"valid":   false,
+			"message": "দুঃখিত! কুপন কোডের মেয়াদ শেষ হয়ে গেছে।",
+		})
+	}
+
+	if req.Amount > 0 && req.Amount < coupon.MinSpend {
+		return c.JSON(fiber.Map{
+			"valid":   false,
+			"message": fmt.Sprintf("এই কুপনটি ব্যবহার করতে ন্যূনতম ৳%.0f টাকার অর্ডার করতে হবে।", coupon.MinSpend),
+		})
+	}
+
+	var discount float64 = 0
+	if coupon.Type == "percentage" {
+		discount = req.Amount * (coupon.Value / 100.0)
+		if coupon.MaxDiscount > 0 && discount > coupon.MaxDiscount {
+			discount = coupon.MaxDiscount
+		}
+	} else {
+		discount = coupon.Value
+		if req.Amount > 0 && discount > req.Amount {
+			discount = req.Amount
+		}
+	}
+
+	finalAmount := req.Amount - discount
+	if finalAmount < 0 {
+		finalAmount = 0
+	}
+
+	return c.JSON(fiber.Map{
+		"valid":        true,
+		"code":         coupon.Code,
+		"type":         coupon.Type,
+		"value":        coupon.Value,
+		"discount":     discount,
+		"final_amount": finalAmount,
+		"message":      fmt.Sprintf("কুপন কোড '%s' সফলভাবে প্রয়োগ হয়েছে! ৳%.0f ডিসকাউন্ট।", coupon.Code, discount),
+	})
+}
+
+// CartCheckout processes all cart items atomically
+func CartCheckout(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+	if user == nil {
+		return c.Status(401).JSON(fiber.Map{
+			"success":  false,
+			"message":  "অর্ডার সম্পন্ন করতে প্রথমে অ্যাকাউন্টে লগইন করুন।",
+			"redirect": "/login?redirect=/",
+		})
+	}
+
+	type CartItemReq struct {
+		PlanID   uint `json:"plan_id"`
+		Quantity int  `json:"quantity"`
+	}
+	type CheckoutReq struct {
+		Items      []CartItemReq `json:"items"`
+		CouponCode string        `json:"coupon_code"`
+	}
+
+	var req CheckoutReq
+	if err := c.BodyParser(&req); err != nil || len(req.Items) == 0 {
+		return c.Status(400).JSON(fiber.Map{
+			"success": false,
+			"message": "কার্টে কোনো আইটেম পাওয়া যায়নি।",
+		})
+	}
+
+	// Calculate total amount & prepare items
+	type ValidatedItem struct {
+		Plan     models.ProductPlan
+		Quantity int
+		Subtotal float64
+	}
+	var validatedItems []ValidatedItem
+	var rawTotal float64 = 0
+
+	for _, it := range req.Items {
+		if it.Quantity <= 0 {
+			it.Quantity = 1
+		}
+		var plan models.ProductPlan
+		if err := database.DB.Preload("Product").First(&plan, it.PlanID).Error; err != nil {
+			return c.Status(404).JSON(fiber.Map{
+				"success": false,
+				"message": fmt.Sprintf("প্ল্যান আইডি %d পাওয়া যায়নি।", it.PlanID),
+			})
+		}
+
+		unitPrice := plan.SalePrice
+		if user.Role == "reseller" && plan.ResellerPrice > 0 {
+			unitPrice = plan.ResellerPrice
+		}
+		subtotal := unitPrice * float64(it.Quantity)
+		rawTotal += subtotal
+
+		validatedItems = append(validatedItems, ValidatedItem{
+			Plan:     plan,
+			Quantity: it.Quantity,
+			Subtotal: subtotal,
+		})
+	}
+
+	// Calculate coupon discount
+	couponCode := strings.ToUpper(strings.TrimSpace(req.CouponCode))
+	var discountAmount float64 = 0
+	var validCoupon *models.Coupon
+	if couponCode != "" {
+		var coupon models.Coupon
+		if err := database.DB.Where("code = ? AND is_active = ?", couponCode, true).First(&coupon).Error; err == nil {
+			if coupon.ExpiresAt == nil || coupon.ExpiresAt.After(time.Now()) {
+				if rawTotal >= coupon.MinSpend {
+					validCoupon = &coupon
+					if coupon.Type == "percentage" {
+						discountAmount = rawTotal * (coupon.Value / 100.0)
+						if coupon.MaxDiscount > 0 && discountAmount > coupon.MaxDiscount {
+							discountAmount = coupon.MaxDiscount
+						}
+					} else {
+						discountAmount = coupon.Value
+						if discountAmount > rawTotal {
+							discountAmount = rawTotal
+						}
+					}
+				}
+			}
+		}
+	}
+
+	finalTotal := rawTotal - discountAmount
+	if finalTotal < 0 {
+		finalTotal = 0
+	}
+
+	// Check user wallet balance
+	if user.WalletBalance < finalTotal {
+		shortage := finalTotal - user.WalletBalance
+		return c.Status(400).JSON(fiber.Map{
+			"success":  false,
+			"message":  fmt.Sprintf("অপর্যাপ্ত ওয়ালেট ব্যালেন্স! আপনার আরও ৳%.2f টাকা প্রয়োজন।", shortage),
+			"shortage": shortage,
+			"redirect": "/wallet",
+		})
+	}
+
+	// Atomic DB transaction
+	tx := database.DB.Begin()
+
+	// Deduct wallet balance
+	if err := tx.Model(&models.User{}).Where("id = ?", user.ID).
+		Update("wallet_balance", gorm.Expr("wallet_balance - ?", finalTotal)).Error; err != nil {
+		tx.Rollback()
+		return c.Status(500).JSON(fiber.Map{
+			"success": false,
+			"message": "ওয়ালেট ব্যালেন্স কাটতে ব্যর্থ হয়েছে।",
+		})
+	}
+
+	// Record coupon used count if any
+	if validCoupon != nil {
+		tx.Model(validCoupon).Update("used_count", gorm.Expr("used_count + 1"))
+	}
+
+	var createdOrders []models.Order
+	var firstOrderNumber string
+	var firstSecretToken string
+
+	for idx, it := range validatedItems {
+		orderNumber := fmt.Sprintf("EDV-%d-%s%d", time.Now().Unix()%1000000, strings.ToUpper(randomToken(2)), idx+1)
+		secretToken := randomToken(16)
+		if idx == 0 {
+			firstOrderNumber = orderNumber
+			firstSecretToken = secretToken
+		}
+
+		itemDiscount := float64(0)
+		if rawTotal > 0 && discountAmount > 0 {
+			itemDiscount = (it.Subtotal / rawTotal) * discountAmount
+		}
+		itemFinalTotal := it.Subtotal - itemDiscount
+		if itemFinalTotal < 0 {
+			itemFinalTotal = 0
+		}
+
+		ord := models.Order{
+			OrderNumber:    orderNumber,
+			UserID:         &user.ID,
+			CustomerName:   user.Name,
+			CustomerPhone:  user.Phone,
+			CustomerEmail:  user.Email,
+			ProductPlanID:  it.Plan.ID,
+			ProductName:    it.Plan.Product.Name,
+			PlanName:       it.Plan.Name,
+			Quantity:       it.Quantity,
+			TotalAmount:    itemFinalTotal,
+			CouponCode:     couponCode,
+			DiscountAmount: itemDiscount,
+			PaymentMethod:  "wallet",
+			PaymentStatus:  "paid",
+			OrderStatus:    "processing",
+			SecretToken:    secretToken,
+		}
+
+		// Auto delivery
+		if it.Plan.Product.DeliveryType == "auto" {
+			var stocks []models.Stock
+			if err := tx.Where("product_plan_id = ? AND is_sold = ?", it.Plan.ID, false).
+				Order("id asc").Limit(it.Quantity).Find(&stocks).Error; err == nil && len(stocks) == it.Quantity {
+				now := time.Now()
+				var payloads []string
+				for sIdx := range stocks {
+					stocks[sIdx].IsSold = true
+					stocks[sIdx].SoldAt = &now
+					stocks[sIdx].OrderNumber = orderNumber
+					tx.Save(&stocks[sIdx])
+					if it.Quantity > 1 {
+						payloads = append(payloads, fmt.Sprintf("আইটেম #%d:\n%s", sIdx+1, stocks[sIdx].ItemContent))
+					} else {
+						payloads = append(payloads, stocks[sIdx].ItemContent)
+					}
+				}
+				ord.OrderStatus = "completed"
+				ord.DeliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
+			}
+		}
+
+		if err := tx.Create(&ord).Error; err != nil {
+			tx.Rollback()
+			return c.Status(500).JSON(fiber.Map{
+				"success": false,
+				"message": "অর্ডার তৈরিতে সমস্যা হয়েছে।",
+			})
+		}
+
+		createdOrders = append(createdOrders, ord)
+	}
+
+	// Record Wallet Transaction
+	tx.Create(&models.WalletTransaction{
+		UserID: user.ID,
+		Type:   "purchase",
+		Amount: finalTotal,
+		Status: "approved",
+		TrxID:  firstOrderNumber,
+		Note:   fmt.Sprintf("কার্ট চেকআউট পরিশোধ (%d টি পণ্য)", len(validatedItems)),
+	})
+
+	tx.Commit()
+
+	redirectUrl := fmt.Sprintf("/order/success?order_number=%s&token=%s", firstOrderNumber, firstSecretToken)
+	if len(createdOrders) > 1 {
+		redirectUrl = "/dashboard"
+	}
+
+	return c.JSON(fiber.Map{
+		"success":      true,
+		"message":      "আপনার কার্ট অর্ডার সফলভাবে সম্পন্ন হয়েছে!",
+		"redirect":     redirectUrl,
+		"orders_count": len(createdOrders),
+	})
 }

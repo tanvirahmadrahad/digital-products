@@ -48,6 +48,8 @@ func InitDB() *gorm.DB {
 		&models.WalletTransaction{},
 		&models.SiteSetting{},
 		&models.LiveNotification{},
+		&models.Coupon{},
+		&models.RedeemCode{},
 	)
 	if err != nil {
 		log.Fatalf("Failed to auto-migrate database: %v", err)
@@ -335,6 +337,34 @@ func SeedData() {
 		}
 		for _, n := range notifications {
 			DB.Create(&n)
+		}
+	}
+
+	// 7. Seed Initial Coupons
+	var couponCount int64
+	DB.Model(&models.Coupon{}).Count(&couponCount)
+	if couponCount == 0 {
+		coupons := []models.Coupon{
+			{Code: "WELCOME10", Type: "percentage", Value: 10, MinSpend: 50, MaxDiscount: 100, IsActive: true},
+			{Code: "VAULT50", Type: "fixed", Value: 50, MinSpend: 150, MaxDiscount: 50, IsActive: true},
+			{Code: "ELEVATE20", Type: "percentage", Value: 20, MinSpend: 100, MaxDiscount: 200, IsActive: true},
+		}
+		for _, c := range coupons {
+			DB.Create(&c)
+		}
+	}
+
+	// 8. Seed Initial Redeem Codes
+	var redeemCount int64
+	DB.Model(&models.RedeemCode{}).Count(&redeemCount)
+	if redeemCount == 0 {
+		redeemCodes := []models.RedeemCode{
+			{Code: "REDEEM50", Amount: 50, IsUsed: false},
+			{Code: "GIFT100", Amount: 100, IsUsed: false},
+			{Code: "VAULT200", Amount: 200, IsUsed: false},
+		}
+		for _, rc := range redeemCodes {
+			DB.Create(&rc)
 		}
 	}
 }

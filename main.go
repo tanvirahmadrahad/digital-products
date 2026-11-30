@@ -64,8 +64,10 @@ func main() {
 	// --- Storefront Routes ---
 	app.Get("/", handlers.HomePage)
 	app.Get("/api/search", handlers.SearchAPI)
+	app.Post("/api/coupon/validate", handlers.ValidateCoupon)
 	app.Get("/product/:slug", handlers.ProductDetail)
 	app.Post("/order/create", handlers.CreateOrder)
+	app.Post("/order/cart-checkout", handlers.CartCheckout)
 	app.Get("/order/success", handlers.OrderSuccess)
 	app.Get("/track-order", handlers.TrackOrder)
 	app.Get("/faq", handlers.FaqPage)
@@ -93,6 +95,8 @@ func main() {
 	app.Get("/dashboard", handlers.DashboardPage)
 	app.Get("/wallet", handlers.WalletPage)
 	app.Post("/wallet/deposit", handlers.WalletDepositSubmit)
+	app.Post("/wallet/redeem", handlers.WalletRedeemSubmit)
+	app.Post("/api/redeem/claim", handlers.ClaimRedeemCodeAPI)
 	app.Get("/referral", handlers.ReferralPage)
 
 	// --- Developer REST API v1 ---

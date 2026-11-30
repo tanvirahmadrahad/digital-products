@@ -91,10 +91,20 @@
                                 </span>
                             </div>
 
-                            <a href="{{ .Url }}" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-black shadow-xs hover:shadow-md transition-all flex items-center justify-center gap-1 sm:gap-1.5 shrink-0">
-                                <span>অর্ডার করুন</span>
-                                <i class="fa-solid fa-angle-right text-[8px] sm:text-[10px]"></i>
-                            </a>
+                            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                                <button 
+                                    type="button" 
+                                    @click.prevent="window.dispatchEvent(new CustomEvent('add-to-cart', { detail: { id: {{ .ID }}, plan_id: {{ .DefaultPlanID }}, name: '{{ .Name }}', plan_name: '{{ .DefaultPlanName }}', price: {{ .DefaultPlanPrice }}, thumbnail: '{{ .Thumbnail }}', slug: '{{ .Slug }}', quantity: 1 } }))" 
+                                    class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-600 text-[#009b4d] hover:text-white flex items-center justify-center transition shadow-2xs group/cart cursor-pointer"
+                                    title="কার্টে যোগ করুন"
+                                >
+                                    <i class="fa-solid fa-cart-plus text-[10px] sm:text-xs group-hover/cart:scale-110 transition-transform"></i>
+                                </button>
+                                <a href="{{ .Url }}" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-black shadow-xs hover:shadow-md transition-all flex items-center justify-center gap-1 sm:gap-1.5 shrink-0">
+                                    <span>অর্ডার করুন</span>
+                                    <i class="fa-solid fa-angle-right text-[8px] sm:text-[10px]"></i>
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -249,10 +259,20 @@
                                 </span>
                             </div>
 
-                            <a href="{{ .Url }}" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-black shadow-xs hover:shadow-md transition-all flex items-center justify-center gap-1 sm:gap-1.5 shrink-0">
-                                <span>অর্ডার করুন</span>
-                                <i class="fa-solid fa-angle-right text-[8px] sm:text-[10px]"></i>
-                            </a>
+                            <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                                <button 
+                                    type="button" 
+                                    @click.prevent="window.dispatchEvent(new CustomEvent('add-to-cart', { detail: { id: {{ .ID }}, plan_id: {{ .DefaultPlanID }}, name: '{{ .Name }}', plan_name: '{{ .DefaultPlanName }}', price: {{ .DefaultPlanPrice }}, thumbnail: '{{ .Thumbnail }}', slug: '{{ .Slug }}', quantity: 1 } }))" 
+                                    class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-600 text-[#009b4d] hover:text-white flex items-center justify-center transition shadow-2xs group/cart cursor-pointer"
+                                    title="কার্টে যোগ করুন"
+                                >
+                                    <i class="fa-solid fa-cart-plus text-[10px] sm:text-xs group-hover/cart:scale-110 transition-transform"></i>
+                                </button>
+                                <a href="{{ .Url }}" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-black shadow-xs hover:shadow-md transition-all flex items-center justify-center gap-1 sm:gap-1.5 shrink-0">
+                                    <span>অর্ডার করুন</span>
+                                    <i class="fa-solid fa-angle-right text-[8px] sm:text-[10px]"></i>
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>

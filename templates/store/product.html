@@ -7,6 +7,10 @@
         quantity: 1,
         showCheckoutModal: false,
         showManualPayment: false,
+        couponCode: '',
+        couponApplied: false,
+        couponDiscount: 0,
+        couponMsg: '',
         userLoggedIn: {{ if .User }}true{{ else }}false{{ end }},
         userBalance: {{ if .User }}{{ .User.WalletBalance }}{{ else }}0{{ end }},
         paymentMethod: '{{ if and .User (gt .User.WalletBalance 0.0) }}wallet{{ else }}bkash{{ end }}',
@@ -27,23 +31,83 @@
                 if (this.selectedStock === 0) {
                     this.quantity = 1;
                 }
+                if (this.couponApplied) {
+                    this.applyCoupon();
+                }
             }
         },
         decreaseQty() {
             if (this.quantity > 1) {
                 this.quantity--;
+                if (this.couponApplied) {
+                    this.applyCoupon();
+                }
             }
         },
         increaseQty() {
             if (this.quantity < this.selectedStock) {
                 this.quantity++;
+                if (this.couponApplied) {
+                    this.applyCoupon();
+                }
             }
         },
-        totalCost() {
+        rawTotalCost() {
             return this.selectedPrice * this.quantity;
+        },
+        totalCost() {
+            const raw = this.rawTotalCost() - this.couponDiscount;
+            return raw > 0 ? Math.round(raw) : 0;
         },
         hasEnoughBalance() {
             return this.userLoggedIn && this.userBalance >= this.totalCost();
+        },
+        applyCoupon() {
+            const code = (this.couponCode || '').trim();
+            if (!code) {
+                this.couponMsg = 'দয়া করে কুপন কোড লিখুন।';
+                return;
+            }
+            fetch('/api/coupon/validate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code: code, amount: this.rawTotalCost() })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.valid) {
+                    this.couponApplied = true;
+                    this.couponDiscount = data.discount;
+                    this.couponMsg = data.message;
+                } else {
+                    this.couponApplied = false;
+                    this.couponDiscount = 0;
+                    this.couponMsg = data.message;
+                }
+            })
+            .catch(() => {
+                this.couponMsg = 'কুপন যাচাই করতে সমস্যা হয়েছে।';
+            });
+        },
+        removeCoupon() {
+            this.couponCode = '';
+            this.couponApplied = false;
+            this.couponDiscount = 0;
+            this.couponMsg = '';
+        },
+        addToCartFromProduct() {
+            window.dispatchEvent(new CustomEvent('add-to-cart', {
+                detail: {
+                    id: {{ .Product.ID }},
+                    plan_id: this.selectedPlanId,
+                    name: '{{ .Product.Name }}',
+                    plan_name: this.selectedPlanName,
+                    price: this.selectedPrice,
+                    thumbnail: '{{ .Product.Thumbnail }}',
+                    slug: '{{ .Product.Slug }}',
+                    quantity: this.quantity
+                }
+            }));
         }
     }"
 >
@@ -168,26 +232,37 @@
                 </div>
 
                 <!-- Price and Buy Action -->
-                <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+                <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <span class="text-xs text-slate-400 block font-medium">সর্বমোট প্রদেয় মূল্য:</span>
                         <span class="text-2xl sm:text-3xl font-black text-slate-900" x-text="'৳' + totalCost()"></span>
                     </div>
 
-                    {{ if not .User }}
-                        <!-- If not logged in -->
+                    <div class="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
+                        <!-- Add to Cart Button -->
                         <button 
                             type="button" 
-                            @click="showCheckoutModal = true"
-                            class="bg-[#009b4d] hover:bg-[#00753a] text-white px-6 sm:px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/20 transition-all hover:scale-105 flex items-center gap-2 cursor-pointer"
+                            @click="addToCartFromProduct()" 
+                            class="flex-1 sm:flex-initial border-2 border-[#009b4d] hover:bg-emerald-50 text-[#009b4d] px-4 sm:px-6 py-3.5 rounded-2xl font-black text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                            title="কার্টে যোগ করুন"
                         >
-                            <i class="fa-solid fa-arrow-right-to-bracket"></i>
-                            <span>লগইন করে কিনুন</span>
+                            <i class="fa-solid fa-cart-plus text-sm"></i>
+                            <span>কার্টে যোগ করুন</span>
                         </button>
-                    {{ else }}
-                        <!-- If logged in: dynamically show action based on wallet balance -->
-                        <div class="flex items-center gap-3">
-                            <div class="hidden sm:block text-right">
+
+                        {{ if not .User }}
+                            <!-- If not logged in -->
+                            <button 
+                                type="button" 
+                                @click="showCheckoutModal = true"
+                                class="flex-1 sm:flex-initial bg-[#009b4d] hover:bg-[#00753a] text-white px-6 sm:px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/20 transition-all hover:scale-105 flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                                <span>লগইন করে কিনুন</span>
+                            </button>
+                        {{ else }}
+                            <!-- If logged in -->
+                            <div class="hidden md:block text-right">
                                 <span class="text-[11px] text-slate-400 block">আপনার ব্যালেন্স:</span>
                                 <span class="text-xs font-black" :class="hasEnoughBalance() ? 'text-[#009b4d]' : 'text-amber-600'">
                                     ৳{{ printf "%.2f" .User.WalletBalance }}
@@ -198,7 +273,7 @@
                                 type="button" 
                                 @click="showCheckoutModal = true"
                                 :class="hasEnoughBalance() ? 'bg-[#009b4d] hover:bg-[#00753a] shadow-emerald-700/20' : 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'"
-                                class="text-white px-6 sm:px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg transition-all hover:scale-105 flex items-center gap-2 cursor-pointer"
+                                class="flex-1 sm:flex-initial text-white px-6 sm:px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg transition-all hover:scale-105 flex items-center justify-center gap-2 cursor-pointer"
                             >
                                 <template x-if="hasEnoughBalance()">
                                     <span class="flex items-center gap-2">
@@ -209,12 +284,12 @@
                                 <template x-if="!hasEnoughBalance()">
                                     <span class="flex items-center gap-2">
                                         <i class="fa-solid fa-wallet text-white"></i>
-                                        <span>টাকা যোগ করুন (Add Money)</span>
+                                        <span>টাকা যোগ করুন</span>
                                     </span>
                                 </template>
                             </button>
-                        </div>
-                    {{ end }}
+                        {{ end }}
+                    </div>
                 </div>
             </div>
 
@@ -303,6 +378,7 @@
                     <input type="hidden" name="product_plan_id" :value="selectedPlanId">
                     <input type="hidden" name="quantity" :value="quantity">
                     <input type="hidden" name="payment_method" value="wallet">
+                    <input type="hidden" name="coupon_code" :value="couponApplied ? couponCode : ''">
                     <input type="hidden" name="customer_name" value="{{ if .User }}{{ .User.Name }}{{ end }}">
                     <input type="hidden" name="customer_phone" value="{{ if and .User .User.Phone }}{{ .User.Phone }}{{ end }}">
 
@@ -329,10 +405,52 @@
                             <span class="text-slate-500">পরিমাণ:</span>
                             <span class="font-bold text-slate-800" x-text="quantity + ' টি'"></span>
                         </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-500">মূল্য:</span>
+                            <span class="font-bold text-slate-800" x-text="'৳' + rawTotalCost()"></span>
+                        </div>
+                        <div x-show="couponApplied" class="flex items-center justify-between text-emerald-700 font-bold">
+                            <span>কুপন ডিসকাউন্ট (<span x-text="couponCode"></span>):</span>
+                            <span x-text="'- ৳' + couponDiscount"></span>
+                        </div>
                         <div class="flex items-center justify-between pt-2 border-t border-slate-200">
                             <span class="font-bold text-slate-700">মোট প্রদেয়:</span>
                             <span class="font-black text-[#009b4d] text-base" x-text="'৳' + totalCost()"></span>
                         </div>
+                    </div>
+
+                    <!-- Coupon Code Input Box -->
+                    <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/90 space-y-2">
+                        <label class="block text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-ticket text-emerald-600"></i>
+                            <span>কুপন কোড (যদি থাকে):</span>
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <input 
+                                type="text" 
+                                x-model="couponCode" 
+                                placeholder="যেমন: WELCOME10, VAULT50" 
+                                class="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs uppercase font-mono font-bold outline-none focus:border-emerald-500 transition"
+                                :disabled="couponApplied"
+                            >
+                            <button 
+                                type="button" 
+                                @click="applyCoupon()" 
+                                x-show="!couponApplied" 
+                                class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer shrink-0"
+                            >
+                                প্রয়োগ
+                            </button>
+                            <button 
+                                type="button" 
+                                @click="removeCoupon()" 
+                                x-show="couponApplied" 
+                                class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold px-3.5 py-2 rounded-xl transition cursor-pointer shrink-0"
+                            >
+                                মুছুন
+                            </button>
+                        </div>
+                        <p x-show="couponMsg" :class="couponApplied ? 'text-emerald-700' : 'text-red-500'" class="text-[10px] font-bold" x-text="couponMsg"></p>
                     </div>
 
                     <!-- Wallet Balance Overview -->
@@ -436,6 +554,7 @@
                             <form action="/order/create" method="POST" class="space-y-3">
                                 <input type="hidden" name="product_plan_id" :value="selectedPlanId">
                                 <input type="hidden" name="quantity" :value="quantity">
+                                <input type="hidden" name="coupon_code" :value="couponApplied ? couponCode : ''">
                                 <input type="hidden" name="customer_name" value="{{ if .User }}{{ .User.Name }}{{ end }}">
                                 <input type="hidden" name="customer_phone" value="{{ if and .User .User.Phone }}{{ .User.Phone }}{{ end }}">
 
