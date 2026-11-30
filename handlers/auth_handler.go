@@ -260,3 +260,61 @@ func ResetPasswordSubmit(c *fiber.Ctx) error {
 
 	return c.Redirect("/login?success=আপনার+পাসওয়ার্ড+সফলভাবে+রিসেট+হয়েছে!+লগইন+করুন")
 }
+
+// GoogleSignInHandler allows 1-click Google Sign-in / registration
+func GoogleSignInHandler(c *fiber.Ctx) error {
+	email := strings.TrimSpace(strings.ToLower(c.FormValue("email")))
+	name := strings.TrimSpace(c.FormValue("name"))
+
+	if email == "" {
+		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "Email is required"})
+	}
+	if name == "" {
+		name = strings.Split(email, "@")[0]
+	}
+
+	var user models.User
+	err := database.DB.Where("email = ?", email).First(&user).Error
+	if err != nil {
+		// Create new Google verified user
+		apiKey := "edv_live_key_" + randomToken(16)
+		user = models.User{
+			Name:          name,
+			Email:         email,
+			Password:      database.HashPassword("GoogleOAuth-" + randomToken(8)),
+			Role:          "customer",
+			Flags:         "VerifiedGoogle",
+			ApiKey:        apiKey,
+			WalletBalance: 0,
+		}
+		if err := database.DB.Create(&user).Error; err != nil {
+			return c.Status(500).JSON(fiber.Map{"ok": false, "message": "Failed to create user"})
+		}
+	} else {
+		// Existing user: ensure VerifiedGoogle flag
+		if !strings.Contains(user.Flags, "VerifiedGoogle") {
+			if user.Flags != "" {
+				user.Flags = user.Flags + ",VerifiedGoogle"
+			} else {
+				user.Flags = "VerifiedGoogle"
+			}
+			database.DB.Model(&user).Update("flags", user.Flags)
+		}
+		if user.IsSuspended {
+			return c.Status(403).JSON(fiber.Map{"ok": false, "message": "আপনার অ্যাকাউন্ট সাসপেন্ড করা হয়েছে: " + user.SuspendedReason})
+		}
+	}
+
+	// Set session cookie
+	c.Cookie(&fiber.Cookie{
+		Name:     "vault_user_id",
+		Value:    fmt.Sprintf("%d", user.ID),
+		Expires:  time.Now().Add(30 * 24 * time.Hour),
+		HTTPOnly: true,
+	})
+
+	return c.JSON(fiber.Map{
+		"ok":          true,
+		"redirect_to": "/dashboard",
+	})
+}

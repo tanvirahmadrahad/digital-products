@@ -428,3 +428,72 @@ func ApiGetTempMailInbox(c *fiber.Ctx) error {
 	inbox := services.FetchTempMailInbox(email, 15)
 	return c.JSON(inbox)
 }
+
+// ApiSendChatMessage handles customer live chat messages
+func ApiSendChatMessage(c *fiber.Ctx) error {
+	sessionID := strings.TrimSpace(c.FormValue("session_id"))
+	message := strings.TrimSpace(c.FormValue("message"))
+	senderName := strings.TrimSpace(c.FormValue("sender_name"))
+	senderPhone := strings.TrimSpace(c.FormValue("sender_phone"))
+
+	if sessionID == "" || message == "" {
+		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "Session ID and message are required"})
+	}
+
+	user := GetCurrentUser(c)
+	if user != nil {
+		if senderName == "" {
+			senderName = user.Name
+		}
+		if senderPhone == "" {
+			senderPhone = user.Phone
+		}
+	}
+	if senderName == "" {
+		senderName = "Guest Visitor"
+	}
+
+	chatMsg := models.LiveChatMessage{
+		SessionID:   sessionID,
+		SenderType:  "customer",
+		SenderName:  senderName,
+		SenderPhone: senderPhone,
+		Message:     message,
+		CreatedAt:   time.Now(),
+	}
+
+	if err := database.DB.Create(&chatMsg).Error; err != nil {
+		return c.Status(500).JSON(fiber.Map{"ok": false, "message": "Failed to save message"})
+	}
+
+	// Send instant alert to admin Telegram
+	services.SendTelegramAlert(fmt.Sprintf(`💬 <b>নতুন লাইভ চ্যাট মেসেজ!</b>
+━━━━━━━━━━━━━━━━━━━━
+👤 <b>কাস্টমার:</b> %s
+📱 <b>ফোন:</b> %s
+💬 <b>মেসেজ:</b> %s
+🆔 <b>সেশন:</b> <code>%s</code>
+🕒 %s`,
+		senderName, senderPhone, message, sessionID, time.Now().Format("02 Jan 15:04")))
+
+	return c.JSON(fiber.Map{
+		"ok":      true,
+		"message": chatMsg,
+	})
+}
+
+// ApiGetChatMessages returns chat history for a session
+func ApiGetChatMessages(c *fiber.Ctx) error {
+	sessionID := strings.TrimSpace(c.Query("session_id"))
+	if sessionID == "" {
+		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "Session ID required"})
+	}
+
+	var messages []models.LiveChatMessage
+	database.DB.Where("session_id = ?", sessionID).Order("created_at asc").Limit(50).Find(&messages)
+
+	return c.JSON(fiber.Map{
+		"ok":       true,
+		"messages": messages,
+	})
+}

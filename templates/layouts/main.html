@@ -307,15 +307,162 @@
         {{embed}}
     </main>
 
-    <!-- Floating WhatsApp Help Button (Bottom-Right) -->
-    <a 
-        href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Support" 
-        target="_blank" 
-        class="fixed bottom-6 right-6 z-50 bg-[#25D366] hover:bg-[#1ebe5d] text-white w-14 h-14 rounded-full flex items-center justify-center shadow-lg shadow-emerald-900/20 hover:scale-110 transition-transform duration-200"
-        title="WhatsApp Support"
+    <!-- Floating Support & Live Chat Widget (Bottom-Right) -->
+    <div 
+        x-data="{
+            chatOpen: false,
+            sessionID: '',
+            senderName: '',
+            senderPhone: '',
+            chatMessage: '',
+            sending: false,
+            messages: [
+                {
+                    sender_type: 'system',
+                    message: 'আসসালামু আলাইকুম! Elevate Vault লাইভ সাপোর্টে আপনাকে স্বাগতম। যেকোনো অর্ডার, ডেলিভারি বা ভল্ট অ্যাকাউন্টের বিষয়ে মেসেজ করুন — আমরা দ্রুত সমাধান দিচ্ছি।'
+                }
+            ],
+            init() {
+                this.sessionID = localStorage.getItem('vault_chat_sid') || ('sid_' + Math.random().toString(36).substring(2, 10));
+                localStorage.setItem('vault_chat_sid', this.sessionID);
+            },
+            async sendMessage() {
+                if (!this.chatMessage.trim() || this.sending) return;
+                const txt = this.chatMessage.trim();
+                this.messages.push({ sender_type: 'customer', message: txt });
+                this.chatMessage = '';
+                this.sending = true;
+
+                try {
+                    const fd = new FormData();
+                    fd.append('session_id', this.sessionID);
+                    fd.append('message', txt);
+                    fd.append('sender_name', this.senderName);
+                    fd.append('sender_phone', this.senderPhone);
+
+                    await fetch('/api/support/chat/send', { method: 'POST', body: fd });
+                    setTimeout(() => {
+                        this.messages.push({
+                            sender_type: 'system',
+                            message: 'আপনার মেসেজটি সাপোর্ট টিমের কাছে পৌঁছেছে। আমাদের প্রতিনিধি দ্রুততম সময়ে রিপ্লাই দিচ্ছেন বা প্রয়োজন হলে হোয়াটসঅ্যাপে সরাসরি যোগাযোগ করতে পারেন।'
+                        });
+                    }, 800);
+                } catch(e) {
+                    console.error(e);
+                } finally {
+                    this.sending = false;
+                }
+            }
+        }"
+        class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3"
     >
-        <i class="fa-brands fa-whatsapp text-2xl"></i>
-    </a>
+        <!-- Chat Popup Box -->
+        <div 
+            x-show="chatOpen" 
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 translate-y-4 scale-95"
+            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+            x-transition:leave-end="opacity-0 translate-y-4 scale-95"
+            x-cloak
+            class="w-[340px] sm:w-[380px] bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col h-[460px]"
+        >
+            <!-- Chat Header -->
+            <div class="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white p-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-400/30 flex items-center justify-center text-sm shadow-inner">
+                        <i class="fa-solid fa-headset"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-xs font-black tracking-wide text-white">Elevate Vault লাইভ সাপোর্ট</h4>
+                        <div class="flex items-center gap-1.5 text-[10px] text-emerald-400">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span>সাপোর্ট এক্সিকিউটিভ একটিভ</span>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" @click="chatOpen = false" class="text-slate-400 hover:text-white transition cursor-pointer p-1">
+                    <i class="fa-solid fa-xmark text-base"></i>
+                </button>
+            </div>
+
+            <!-- WhatsApp Direct Shortcut Banner -->
+            <a 
+                href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Support" 
+                target="_blank" 
+                class="bg-emerald-50 hover:bg-emerald-100 px-4 py-2 border-b border-emerald-100 flex items-center justify-between text-[11px] text-emerald-800 font-bold transition"
+            >
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-brands fa-whatsapp text-emerald-600 text-xs"></i>
+                    <span>হোয়াটসঅ্যাপে ১-ক্লিক সাপোর্ট চান?</span>
+                </div>
+                <i class="fa-solid fa-chevron-right text-[10px] text-emerald-600"></i>
+            </a>
+
+            <!-- Messages Stream Area -->
+            <div class="flex-1 p-3.5 overflow-y-auto space-y-2.5 bg-slate-50 text-xs" x-ref="chatBody">
+                <template x-for="(m, idx) in messages" :key="idx">
+                    <div :class="m.sender_type === 'customer' ? 'flex justify-end' : 'flex justify-start'">
+                        <div 
+                            :class="m.sender_type === 'customer' 
+                                ? 'bg-[#009b4d] text-white rounded-2xl rounded-tr-none px-3.5 py-2 max-w-[82%] shadow-xs' 
+                                : 'bg-white text-slate-800 rounded-2xl rounded-tl-none px-3.5 py-2 max-w-[85%] border border-slate-200/90 shadow-2xs'"
+                        >
+                            <p class="leading-relaxed" x-text="m.message"></p>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Message Input Footer -->
+            <div class="p-3 bg-white border-t border-slate-100 space-y-2">
+                <form @submit.prevent="sendMessage()" class="flex items-center gap-2">
+                    <input 
+                        type="text" 
+                        x-model="chatMessage" 
+                        placeholder="আপনার বার্তা বা প্রশ্ন লিখুন..." 
+                        class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-emerald-500 focus:bg-white transition"
+                    >
+                    <button 
+                        type="submit" 
+                        :disabled="!chatMessage.trim() || sending" 
+                        class="w-10 h-10 rounded-xl bg-[#009b4d] hover:bg-[#00753a] disabled:opacity-50 text-white flex items-center justify-center text-xs shadow-md transition cursor-pointer shrink-0"
+                    >
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Floating Trigger Action Buttons -->
+        <div class="flex items-center gap-2.5">
+            <!-- Live Chat Trigger Button -->
+            <button 
+                type="button" 
+                @click="chatOpen = !chatOpen" 
+                class="bg-gradient-to-r from-slate-900 to-slate-800 hover:from-slate-800 hover:to-slate-700 text-white px-4 py-3 rounded-full flex items-center gap-2 shadow-xl border border-slate-700/80 transition-all hover:scale-105 cursor-pointer group"
+                title="লাইভ চ্যাট হেল্পডেস্ক"
+            >
+                <span class="relative flex h-3 w-3">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                </span>
+                <i class="fa-solid fa-comments text-emerald-400 text-sm"></i>
+                <span class="text-xs font-black tracking-wide hidden sm:inline">লাইভ চ্যাট</span>
+            </button>
+
+            <!-- Direct WhatsApp Button -->
+            <a 
+                href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Support" 
+                target="_blank" 
+                class="bg-[#25D366] hover:bg-[#1ebe5d] text-white w-12 h-12 rounded-full flex items-center justify-center shadow-xl hover:scale-110 transition-transform duration-200 shrink-0"
+                title="WhatsApp Support"
+            >
+                <i class="fa-brands fa-whatsapp text-2xl"></i>
+            </a>
+        </div>
+    </div>
 
     <!-- Footer -->
     <!-- Premium Modern Footer -->

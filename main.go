@@ -154,8 +154,22 @@ func main() {
 	app.Post("/admin/users/discount/:id", handlers.AdminSetUserDiscount)
 	app.Post("/admin/users/delete/:id", handlers.AdminDeleteUser)
 
+	// Admin CSV Exports
+	app.Get("/admin/orders/export.csv", handlers.AdminExportOrdersCSV)
+	app.Get("/admin/users/export.csv", handlers.AdminExportUsersCSV)
+
 	// Admin Backup Download
 	app.Get("/admin/backup/download", handlers.AdminDownloadBackup)
+
+	// Invoicing
+	app.Get("/order/invoice/:order_number", handlers.OrderInvoicePage)
+
+	// Live Chat Support API
+	app.Post("/api/support/chat/send", handlers.ApiSendChatMessage)
+	app.Get("/api/support/chat/messages", handlers.ApiGetChatMessages)
+
+	// Social Auth / Google One-Tap
+	app.Post("/auth/google", handlers.GoogleSignInHandler)
 
 	// Android SMS Gateway Webhook
 	app.Post("/api/v1/sms-webhook", handlers.HandleSMSWebhook)

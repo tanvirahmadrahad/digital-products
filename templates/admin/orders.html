@@ -22,6 +22,10 @@
             <a href="/admin/orders?status=completed" class="px-3 py-1.5 rounded-xl text-xs font-bold {{ if eq .StatusFilter "completed" }}bg-[#009b4d] text-white{{ else }}bg-white border border-slate-200 text-slate-700{{ end }}">
                 কমপ্লিট
             </a>
+            <a href="/admin/orders/export.csv" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-[#009b4d] hover:text-white transition flex items-center gap-1.5 shadow-2xs" title="সকল অর্ডার এক্সেল ফাইলে ডাউনলোড করুন">
+                <i class="fa-solid fa-file-excel text-emerald-600"></i>
+                <span>CSV এক্সপোর্ট</span>
+            </a>
         </div>
     </div>
 

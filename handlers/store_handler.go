@@ -181,6 +181,9 @@ func HomePage(c *fiber.Ctx) error {
 	var notifications []models.LiveNotification
 	database.DB.Where("is_active = ?", true).Order("created_at desc").Limit(8).Find(&notifications)
 
+	var banners []models.PromoBanner
+	database.DB.Where("is_active = ?", true).Order("sort_order asc").Find(&banners)
+
 	user := GetCurrentUser(c)
 
 	return c.Render("store/index", fiber.Map{
@@ -191,6 +194,7 @@ func HomePage(c *fiber.Ctx) error {
 		"PopularProducts": popularProducts,
 		"CatalogRaw":      catalogRaw,
 		"Notifications":   notifications,
+		"Banners":         banners,
 		"User":            user,
 		"SiteName":        database.GetSetting("site_name", "Elevate Digital Vault"),
 		"SupportPhone":    database.GetSetting("support_phone", "+880 1700-000000"),
@@ -385,6 +389,31 @@ func CreateOrder(c *fiber.Ctx) error {
 		}
 		if user.WalletBalance < totalAmount {
 			return c.Redirect("/wallet?error=অপর্যাপ্ত+ওয়ালেট+ব্যালেন্স!+দয়া+করে+টাকা+যোগ+করুন")
+		}
+	}
+
+	// Anti-Fraud check: if transactionID is provided, verify it has not been used before in paid/completed order or approved wallet deposit
+	if transactionID != "" {
+		var duplicateCount int64
+		database.DB.Model(&models.Order{}).Where("transaction_id = ? AND (payment_status = 'paid' OR order_status = 'completed')", transactionID).Count(&duplicateCount)
+		var duplicateWalletCount int64
+		database.DB.Model(&models.WalletTransaction{}).Where("trx_id = ? AND status = 'approved'", transactionID).Count(&duplicateWalletCount)
+		if duplicateCount > 0 || duplicateWalletCount > 0 {
+			var uid *uint
+			uEmail := ""
+			if user != nil {
+				uid = &user.ID
+				uEmail = user.Email
+			}
+			database.DB.Create(&models.SecurityAlert{
+				IPAddress:  c.IP(),
+				UserID:     uid,
+				UserEmail:  uEmail,
+				TrxID:      transactionID,
+				ActionType: "duplicate_trx",
+				Details:    fmt.Sprintf("Attempted to reuse verified TrxID %s on plan %s", transactionID, plan.Name),
+			})
+			return c.Status(400).SendString("এই ট্রানজেকশন আইডি (TrxID) ইতিপূর্বে ব্যবহার করা হয়েছে! অনুগ্রহ করে নতুন ও সঠিক TrxID প্রদান করুন।")
 		}
 	}
 

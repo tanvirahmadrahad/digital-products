@@ -113,6 +113,21 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 		return c.Redirect("/wallet?error=ট্রানজেকশন+আইডি+ও+প্রেরকের+নম্বর+দিন")
 	}
 
+	// Anti-Fraud check: ensure TrxID hasn't been approved previously
+	var dupWalletCount int64
+	database.DB.Model(&models.WalletTransaction{}).Where("trx_id = ? AND status = 'approved'", trxID).Count(&dupWalletCount)
+	if dupWalletCount > 0 {
+		database.DB.Create(&models.SecurityAlert{
+			IPAddress:  c.IP(),
+			UserID:     &user.ID,
+			UserEmail:  user.Email,
+			TrxID:      trxID,
+			ActionType: "duplicate_trx",
+			Details:    fmt.Sprintf("Attempted to reuse already approved deposit TrxID %s", trxID),
+		})
+		return c.Redirect("/wallet?error=এই+ট্রানজেকশন+আইডি+(TrxID)+ইতিপূর্বে+অনুমোদিত+হয়েছে!")
+	}
+
 	tx := models.WalletTransaction{
 		UserID: user.ID,
 		Type:   "deposit",
@@ -332,4 +347,32 @@ func ClaimRedeemCodeAPI(c *fiber.Ctx) error {
 		"new_balance": updatedUser.WalletBalance,
 		"message":     fmt.Sprintf("অভিনন্দন! ৳%.0f টাকার গিফট ভাউচার সফলভাবে ক্লেম হয়েছে।", redeem.Amount),
 	})
+}
+
+// OrderInvoicePage renders a printable, official branded tax invoice / receipt
+func OrderInvoicePage(c *fiber.Ctx) error {
+	orderNumber := strings.TrimSpace(c.Params("order_number"))
+	if orderNumber == "" {
+		return c.Redirect("/")
+	}
+
+	var order models.Order
+	if err := database.DB.Where("order_number = ?", orderNumber).
+		Preload("ProductPlan.Product.Category").
+		First(&order).Error; err != nil {
+		return c.Status(404).SendString("ইনভয়েস পাওয়া যায়নি। অনুগ্রহ করে সঠিক অর্ডার নম্বর দিন।")
+	}
+
+	user := GetCurrentUser(c)
+
+	return c.Render("store/invoice", fiber.Map{
+		"Title":        "অফিসিয়াল ইনভয়েস #" + order.OrderNumber + " — Elevate Vault",
+		"Order":        order,
+		"User":         user,
+		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
+		"SiteTagline":  database.GetSetting("site_tagline", "Your Ultimate Vault for Premium Digital Subscriptions, VPNs & Growth Tools"),
+		"SupportPhone": database.GetSetting("support_phone", "+880 1700-000000"),
+		"SupportEmail": database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
+		"WhatsApp":     database.GetSetting("whatsapp_number", "8801700000000"),
+	}, "")
 }

@@ -208,3 +208,39 @@ type SMSWebhookLog struct {
 	MatchNote string    `gorm:"size:255" json:"match_note"`
 	CreatedAt time.Time `json:"created_at"`
 }
+
+type PromoBanner struct {
+	ID           uint      `gorm:"primaryKey" json:"id"`
+	Title        string    `gorm:"size:150;not null" json:"title"`
+	Subtitle     string    `gorm:"size:255" json:"subtitle"`
+	Badge        string    `gorm:"size:60" json:"badge"` // e.g. "HOT DEAL", "MEGA SALE", "B2B WHOLESALE"
+	DiscountText string    `gorm:"size:60" json:"discount_text"` // e.g. "৫০% পর্যন্ত ছাড়"
+	ButtonText   string    `gorm:"size:60;default:'অর্ডার করুন'" json:"button_text"`
+	ButtonLink   string    `gorm:"size:255;default:'#services-hub'" json:"button_link"`
+	BgGradient   string    `gorm:"size:120;default:'from-slate-900 via-emerald-950 to-slate-900'" json:"bg_gradient"`
+	SortOrder    int       `gorm:"default:0" json:"sort_order"`
+	IsActive     bool      `gorm:"default:true" json:"is_active"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+type LiveChatMessage struct {
+	ID          uint      `gorm:"primaryKey" json:"id"`
+	SessionID   string    `gorm:"size:80;index;not null" json:"session_id"`
+	SenderType  string    `gorm:"size:20;default:'customer'" json:"sender_type"` // customer, admin, system
+	SenderName  string    `gorm:"size:100" json:"sender_name"`
+	SenderPhone string    `gorm:"size:30" json:"sender_phone"`
+	Message     string    `gorm:"type:text;not null" json:"message"`
+	IsRead      bool      `gorm:"default:false" json:"is_read"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+type SecurityAlert struct {
+	ID         uint      `gorm:"primaryKey" json:"id"`
+	IPAddress  string    `gorm:"size:60" json:"ip_address"`
+	UserID     *uint     `gorm:"index" json:"user_id"`
+	UserEmail  string    `gorm:"size:120" json:"user_email"`
+	TrxID      string    `gorm:"size:100" json:"trx_id"`
+	ActionType string    `gorm:"size:60" json:"action_type"` // duplicate_trx, brute_force, invalid_coupon
+	Details    string    `gorm:"type:text" json:"details"`
+	CreatedAt  time.Time `json:"created_at"`
+}

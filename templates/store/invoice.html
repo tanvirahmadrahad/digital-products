@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ .Title }}</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Hind Siliguri & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; color: black !important; padding: 0 !important; }
+            .print-shadow-none { box-shadow: none !important; border: 1px solid #e2e8f0 !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen py-6 sm:py-10 px-4 sm:px-6">
+
+    <!-- Top Action Bar (No Print) -->
+    <div class="max-w-4xl mx-auto mb-6 flex items-center justify-between no-print">
+        <a href="/dashboard" class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-emerald-700 bg-white px-4 py-2.5 rounded-xl border border-slate-200 shadow-2xs transition">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span>ড্যাশবোর্ডে ফিরে যান</span>
+        </a>
+        <div class="flex items-center gap-2">
+            <button onclick="window.print()" class="inline-flex items-center gap-2 text-xs font-black text-white bg-[#009b4d] hover:bg-[#00753a] px-5 py-2.5 rounded-xl shadow-md transition cursor-pointer">
+                <i class="fa-solid fa-print"></i>
+                <span>প্রিন্ট / পিডিএফ ডাউনলোড</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Official Invoice Document Container -->
+    <div class="max-w-4xl mx-auto bg-white rounded-3xl border border-slate-200/90 shadow-xl overflow-hidden print-shadow-none">
+        
+        <!-- Header Ribbon -->
+        <div class="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white p-6 sm:p-8">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+                <!-- Brand Lockup -->
+                <div class="space-y-1">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-[#009b4d] flex items-center justify-center text-2xl font-black text-white shadow-lg shadow-emerald-500/30">
+                            <i class="fa-solid fa-cube"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-xl sm:text-2xl font-black tracking-tight text-white">{{ .SiteName }}</h1>
+                            <p class="text-xs text-emerald-400 font-medium">অফিসিয়াল ক্যাশ মেমো ও ডিজিটাল পারচেজ ইনভয়েস</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Invoice Meta Right -->
+                <div class="text-left sm:text-right space-y-1">
+                    <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400 block">ইনভয়েস নম্বর</span>
+                    <span class="font-mono text-base sm:text-lg font-black text-emerald-300 block select-all">INV-{{ .Order.OrderNumber }}</span>
+                    <div class="flex items-center gap-2 sm:justify-end text-xs text-slate-300">
+                        <i class="fa-regular fa-calendar-check text-emerald-400"></i>
+                        <span>তারিখ: {{ .Order.CreatedAt.Format "02 Jan 2006, 03:04 PM" }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Billing & Verification Strip -->
+        <div class="p-6 sm:p-8 border-b border-slate-100 bg-slate-50/50">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs">
+                <!-- Billed To -->
+                <div class="space-y-1.5">
+                    <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider">বিল প্রাপক (Billed To):</span>
+                    <h3 class="font-black text-slate-900 text-sm">{{ .Order.CustomerName }}</h3>
+                    <p class="text-slate-600 flex items-center gap-1.5"><i class="fa-regular fa-envelope text-slate-400"></i>{{ if .Order.CustomerEmail }}{{ .Order.CustomerEmail }}{{ else }}customer@vault.net{{ end }}</p>
+                    <p class="text-slate-600 flex items-center gap-1.5"><i class="fa-solid fa-phone text-slate-400"></i>{{ .Order.CustomerPhone }}</p>
+                </div>
+
+                <!-- Issued By -->
+                <div class="space-y-1.5">
+                    <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider">ইস্যুকারী প্রতিষ্ঠান:</span>
+                    <h3 class="font-black text-slate-900 text-sm">{{ .SiteName }} Store</h3>
+                    <p class="text-slate-600"><i class="fa-regular fa-envelope text-slate-400 mr-1"></i>{{ .SupportEmail }}</p>
+                    <p class="text-slate-600"><i class="fa-brands fa-whatsapp text-emerald-600 mr-1"></i>+{{ .WhatsApp }}</p>
+                </div>
+
+                <!-- Payment Status Badge -->
+                <div class="space-y-2 sm:text-right flex flex-col sm:items-end justify-center">
+                    <span class="text-[10px] font-black uppercase text-slate-400 tracking-wider">পেমেন্ট ও ডেলিভারি স্ট্যাটাস</span>
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full {{ if eq .Order.PaymentStatus "paid" }}bg-emerald-100 text-emerald-800 border border-emerald-300{{ else }}bg-amber-100 text-amber-800 border border-amber-300{{ end }} font-black text-xs">
+                        <i class="fa-solid {{ if eq .Order.PaymentStatus "paid" }}fa-circle-check text-emerald-600{{ else }}fa-clock text-amber-600{{ end }}"></i>
+                        <span>{{ if eq .Order.PaymentStatus "paid" }}পরিশোধিত (PAID){{ else }}পেন্ডিং{{ end }}</span>
+                    </div>
+                    <span class="text-[11px] text-slate-500 font-mono">পদ্ধতি: {{ .Order.PaymentMethod }}{{ if .Order.TransactionID }} (Trx: {{ .Order.TransactionID }}){{ end }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Line Items Table -->
+        <div class="p-6 sm:p-8 space-y-6">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="border-b-2 border-slate-200 text-slate-500 uppercase tracking-wider text-[10px]">
+                            <th class="py-3 px-3">ক্রমিক</th>
+                            <th class="py-3 px-3">প্রোডাক্ট ও বিবরণ</th>
+                            <th class="py-3 px-3">প্ল্যান / মেয়াদ</th>
+                            <th class="py-3 px-3 text-center">পরিমাণ</th>
+                            <th class="py-3 px-3 text-right">একক মূল্য</th>
+                            <th class="py-3 px-3 text-right">মোট</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr class="text-slate-800">
+                            <td class="py-4 px-3 font-mono text-slate-400">01</td>
+                            <td class="py-4 px-3">
+                                <span class="font-black text-slate-900 block text-sm">{{ .Order.ProductName }}</span>
+                                <span class="text-[11px] text-slate-500">ইনস্ট্যান্ট ভল্ট ডিজিটাল অ্যাকাউন্ট / এক্সেস</span>
+                            </td>
+                            <td class="py-4 px-3">
+                                <span class="font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-200">
+                                    {{ .Order.PlanName }}
+                                </span>
+                            </td>
+                            <td class="py-4 px-3 text-center font-black">{{ .Order.Quantity }} টি</td>
+                            <td class="py-4 px-3 text-right font-mono font-bold">৳{{ printf "%.2f" .Order.TotalAmount }}</td>
+                            <td class="py-4 px-3 text-right font-mono font-black text-slate-900">৳{{ printf "%.2f" .Order.TotalAmount }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Price Breakdown Summary -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 pt-4 border-t border-slate-200">
+                <div class="space-y-1 text-xs text-slate-500">
+                    <p class="flex items-center gap-1.5"><i class="fa-solid fa-shield-halved text-emerald-600"></i><strong>১০০% গ্যারান্টিযুক্ত:</strong> ফুল ওয়ারেন্টি ও সক্রিয় সাপোর্ট সাপোর্ট পলিসি প্রযোজ্য।</p>
+                    <p class="flex items-center gap-1.5"><i class="fa-solid fa-lock text-slate-400"></i>এই ইনভয়েসটি স্বয়ংক্রিয়ভাবে জেনারেট করা হয়েছে এবং ডিজিটালভাবে প্রত্যয়িত।</p>
+                </div>
+
+                <div class="w-full sm:w-64 space-y-2 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs">
+                    <div class="flex justify-between text-slate-600">
+                        <span>সাবটোটাল:</span>
+                        <span class="font-mono font-bold">৳{{ printf "%.2f" .Order.TotalAmount }}</span>
+                    </div>
+                    {{ if and .Order.CouponCode (gt .Order.DiscountAmount 0.0) }}
+                        <div class="flex justify-between text-emerald-700 font-bold">
+                            <span>ডিসকাউন্ট ({{ .Order.CouponCode }}):</span>
+                            <span class="font-mono">-৳{{ printf "%.2f" .Order.DiscountAmount }}</span>
+                        </div>
+                    {{ end }}
+                    <div class="flex justify-between text-slate-900 font-black text-sm pt-2 border-t border-slate-200">
+                        <span>সর্বমোট মূল্য:</span>
+                        <span class="text-emerald-700 font-mono">৳{{ printf "%.2f" .Order.TotalAmount }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Delivered Credentials Section (Printed as Verification) -->
+            {{ if .Order.DeliveredPayload }}
+                <div class="mt-6 bg-slate-950 text-white rounded-2xl p-5 border border-emerald-500/40 space-y-3">
+                    <div class="flex items-center justify-between pb-2 border-b border-white/10">
+                        <span class="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                            <i class="fa-solid fa-key"></i>
+                            <span>ডেলিভার্ড ডিজিটাল লাইসেন্স / অ্যাকাউন্ট ক্রেডেনশিয়াল</span>
+                        </span>
+                        <span class="text-[10px] text-slate-400 font-mono">Instant Delivery</span>
+                    </div>
+                    <pre class="font-mono text-xs text-emerald-300 select-all whitespace-pre-wrap leading-relaxed">{{ .Order.DeliveredPayload }}</pre>
+                    <p class="text-[10px] text-slate-400 pt-1 border-t border-white/5">নোট: এই তথ্যটি আপনার ব্যক্তিগত ব্যবহারের জন্য। অনুগ্রহ করে সুরক্ষিত স্থানে সংরক্ষণ করুন।</p>
+                </div>
+            {{ end }}
+        </div>
+
+        <!-- Footer Seal -->
+        <div class="bg-slate-50 border-t border-slate-200 p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0">
+                    <i class="fa-solid fa-stamp"></i>
+                </div>
+                <div>
+                    <span class="font-bold text-slate-800 block">Elevate Digital Vault Authority</span>
+                    <span class="text-[10px]">Verified Electronic Commercial Receipt</span>
+                </div>
+            </div>
+
+            <div class="text-center sm:text-right space-y-0.5">
+                <p class="font-bold text-slate-700">ধন্যবাদ আমাদের সাথে থাকার জন্য!</p>
+                <p class="text-[11px] text-slate-400">যেকোনো সহায়তায় আমাদের সাথে যোগাযোগ করুন: {{ .SupportEmail }}</p>
+            </div>
+        </div>
+
+    </div>
+
+</body>
+</html>

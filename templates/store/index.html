@@ -1,31 +1,100 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-12" x-data="{ activeCategory: 'all' }">
 
-    <!-- Hero Section (Light / Emerald Clean Modern Premium Theme) -->
-    <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 text-white p-8 sm:p-14 shadow-xl border border-emerald-900/50">
-        <!-- Ambient Glow -->
-        <div class="absolute -top-32 -right-32 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
+    <!-- Hero Section (Dynamic Promo Banner Carousel) -->
+    <section class="relative overflow-hidden rounded-3xl shadow-xl border border-emerald-900/50"
+        x-data="{
+            currentSlide: 0,
+            slidesCount: {{ if .Banners }}{{ len .Banners }}{{ else }}1{{ end }},
+            autoPlayInterval: null,
+            init() {
+                if (this.slidesCount > 1) {
+                    this.autoPlayInterval = setInterval(() => {
+                        this.nextSlide();
+                    }, 5000);
+                }
+            },
+            nextSlide() {
+                this.currentSlide = (this.currentSlide + 1) % this.slidesCount;
+            },
+            prevSlide() {
+                this.currentSlide = (this.currentSlide - 1 + this.slidesCount) % this.slidesCount;
+            }
+        }"
+    >
+        {{ if .Banners }}
+            {{ range $i, $b := .Banners }}
+                <div 
+                    x-show="currentSlide === {{ $i }}"
+                    {{ if gt $i 0 }}style="display: none;"{{ end }}
+                    x-transition:enter="transition ease-out duration-500"
+                    x-transition:enter-start="opacity-0 translate-x-8"
+                    x-transition:enter-end="opacity-100 translate-x-0"
+                    class="relative bg-gradient-to-br {{ $b.BgGradient }} text-white p-8 sm:p-14 min-h-[300px] sm:min-h-[340px] flex flex-col justify-between"
+                >
+                    <!-- Ambient Glow -->
+                    <div class="absolute -top-32 -right-32 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none"></div>
+                    <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
-        <div class="relative z-10 max-w-3xl space-y-5">
-            <h1 class="text-2xl sm:text-5xl font-black tracking-tight leading-tight sm:leading-tight">
-                ইনস্ট্যান্ট ডেলিভারি ও সেরা মূল্যে <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300">ডিজিটাল সাবস্ক্রিপশন</span>
-            </h1>
-            
-            <p class="text-slate-300 text-xs sm:text-base leading-relaxed max-w-2xl">
-                Premium VPN (Nord, Surfshark), OTT Entertainment (Netflix, Spotify) এবং Social Media Growth সার্ভিস কিনুন নিরাপদ ভল্ট থেকে। ১০০% পার্সোনাল রেডি অ্যাকাউন্ট—পেমেন্ট সম্পন্ন হওয়ার সাথে সাথেই স্ক্রিনে ডেলিভারি!
-            </p>
+                    <div class="relative z-10 max-w-3xl space-y-4">
+                        <div class="flex flex-wrap items-center gap-2">
+                            {{ if $b.Badge }}
+                                <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider">
+                                    {{ $b.Badge }}
+                                </span>
+                            {{ end }}
+                            {{ if $b.DiscountText }}
+                                <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black uppercase tracking-wider">
+                                    <i class="fa-solid fa-bolt mr-1"></i>{{ $b.DiscountText }}
+                                </span>
+                            {{ end }}
+                        </div>
 
-            <!-- CTA Buttons (Side-by-side on Mobile) -->
-            <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3 pt-2">
-                <a href="#products-hub" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-3 sm:px-7 py-3 sm:py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/30 transition-all hover:scale-105 flex items-center justify-center gap-1.5 sm:gap-2 text-center">
-                    <i class="fa-solid fa-layer-group text-xs"></i>
-                    <span>সার্ভিস বেছে নিন</span>
-                </a>
-                <a href="/track-order" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 sm:px-6 py-3 sm:py-3.5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 sm:gap-2 text-center">
-                    <i class="fa-solid fa-truck-fast text-emerald-400 text-xs"></i>
-                    <span>অর্ডার ট্র্যাক করুন</span>
-                </a>
+                        <h1 class="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
+                            {{ $b.Title }}
+                        </h1>
+                        
+                        <p class="text-slate-300 text-xs sm:text-base leading-relaxed max-w-2xl">
+                            {{ $b.Subtitle }}
+                        </p>
+
+                        <!-- CTA Buttons -->
+                        <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3 pt-3">
+                            <a href="{{ $b.ButtonLink }}" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-3 sm:px-7 py-3 sm:py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/30 transition-all hover:scale-105 flex items-center justify-center gap-1.5 sm:gap-2 text-center">
+                                <i class="fa-solid fa-layer-group text-xs"></i>
+                                <span>{{ $b.ButtonText }}</span>
+                            </a>
+                            <a href="/track-order" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 sm:px-6 py-3 sm:py-3.5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 sm:gap-2 text-center">
+                                <i class="fa-solid fa-truck-fast text-emerald-400 text-xs"></i>
+                                <span>অর্ডার ট্র্যাক করুন</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            {{ end }}
+        {{ else }}
+            <div class="relative bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 text-white p-8 sm:p-14">
+                <div class="relative z-10 max-w-3xl space-y-5">
+                    <h1 class="text-2xl sm:text-5xl font-black tracking-tight leading-tight">
+                        ইনস্ট্যান্ট ডেলিভারি ও সেরা মূল্যে <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300">ডিজিটাল সাবস্ক্রিপশন</span>
+                    </h1>
+                    <p class="text-slate-300 text-xs sm:text-base leading-relaxed">
+                        Premium VPN, OTT Entertainment এবং Social Media Growth সার্ভিস কিনুন নিরাপদ ভল্ট থেকে।
+                    </p>
+                    <div class="flex items-center gap-3 pt-2">
+                        <a href="#products-hub" class="bg-[#009b4d] text-white px-6 py-3 rounded-2xl font-bold text-xs">সার্ভিস বেছে নিন</a>
+                    </div>
+                </div>
             </div>
+        {{ end }}
+
+        <!-- Carousel Indicators & Prev/Next Arrows -->
+        <div class="absolute bottom-4 right-6 z-20 flex items-center gap-2">
+            <button @click="prevSlide()" class="w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center text-xs backdrop-blur-xs transition cursor-pointer">
+                <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <button @click="nextSlide()" class="w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center text-xs backdrop-blur-xs transition cursor-pointer">
+                <i class="fa-solid fa-chevron-right"></i>
+            </button>
         </div>
     </section>
 

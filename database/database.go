@@ -52,6 +52,9 @@ func InitDB() *gorm.DB {
 		&models.RedeemCode{},
 		&models.WarrantyClaim{},
 		&models.SMSWebhookLog{},
+		&models.PromoBanner{},
+		&models.LiveChatMessage{},
+		&models.SecurityAlert{},
 	)
 	if err != nil {
 		log.Fatalf("Failed to auto-migrate database: %v", err)
@@ -405,6 +408,50 @@ func SeedData() {
 		}
 		for _, rc := range redeemCodes {
 			DB.Create(&rc)
+		}
+	}
+
+	// 9. Seed Promo Banners
+	var bannerCount int64
+	DB.Model(&models.PromoBanner{}).Count(&bannerCount)
+	if bannerCount == 0 {
+		banners := []models.PromoBanner{
+			{
+				Title:        "প্রিমিয়াম ভিপিএন ও ডিজিটাল টুলসে মেগা ধামাকা",
+				Subtitle:     "Nord, Express, Surfshark ও AI টুলস এখন সবচেয়ে সাশ্রয়ী মূল্যে সরাসরি ভল্ট থেকে নিন।",
+				Badge:        "🔥 HOT MEGA DEAL",
+				DiscountText: "৫০% পর্যন্ত বিশেষ ছাড়",
+				ButtonText:   "স্টক চেক ও অর্ডার",
+				ButtonLink:   "#services-hub",
+				BgGradient:   "from-slate-900 via-emerald-950 to-slate-900",
+				SortOrder:    1,
+				IsActive:     true,
+			},
+			{
+				Title:        "রিসেলারদের জন্য স্পেশাল B2B পাইকারি রেট",
+				Subtitle:     "আমাদের অটোমেটেড ভল্ট থেকে রিসেলিং শুরু করুন। ইনস্ট্যান্ট ডেলিভারি ও ফুল রিপ্লেসমেন্ট ওয়ারেন্টি।",
+				Badge:        "💼 B2B WHOLESALE",
+				DiscountText: "সর্বোচ্চ লাভ ও দ্রুত সাপোর্ট",
+				ButtonText:   "রিসেলার রেজিস্ট্রেশন",
+				ButtonLink:   "/reseller",
+				BgGradient:   "from-slate-900 via-blue-950 to-slate-900",
+				SortOrder:    2,
+				IsActive:     true,
+			},
+			{
+				Title:        "অটোমেটেড ইনস্ট্যান্ট ডেলিভারি ও লাইভ সাপোর্ট",
+				Subtitle:     "বিকাশ, নগদ ও রকেটে পেমেন্ট করলেই ১ সেকেন্ডে আইডি-পাসওয়ার্ড স্ক্রিনে প্রদর্শিত হবে।",
+				Badge:        "⚡ 1-SEC INSTANT DELIVERY",
+				DiscountText: "২৪/৭ নিরবচ্ছিন্ন সেবা",
+				ButtonText:   "প্রোডাক্ট ক্যাটালগ",
+				ButtonLink:   "#services-hub",
+				BgGradient:   "from-slate-900 via-purple-950 to-slate-900",
+				SortOrder:    3,
+				IsActive:     true,
+			},
+		}
+		for _, b := range banners {
+			DB.Create(&b)
 		}
 	}
 }

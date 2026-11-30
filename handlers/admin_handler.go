@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"bytes"
 	"crypto/rand"
+	"encoding/csv"
 	"fmt"
 	"os"
 	"strconv"
@@ -1373,4 +1375,103 @@ func AdminTestTelegram(c *fiber.Ctx) error {
 		"success": ok,
 		"message": msg,
 	})
+}
+
+// AdminExportOrdersCSV streams a full orders CSV with UTF-8 BOM
+func AdminExportOrdersCSV(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	var orders []models.Order
+	database.DB.Order("created_at desc").Find(&orders)
+
+	var buf bytes.Buffer
+	// UTF-8 BOM so Microsoft Excel renders Bengali text without corruption
+	buf.WriteString("\xef\xbb\xbf")
+	writer := csv.NewWriter(&buf)
+
+	_ = writer.Write([]string{
+		"Order ID", "Date", "Customer Name", "Customer Email", "Customer Phone",
+		"Product Name", "Plan Name", "Quantity", "Unit Price (BDT)", "Total Amount (BDT)",
+		"Discount (BDT)", "Coupon Code", "Payment Method", "Transaction ID",
+		"Payment Status", "Order Status", "Delivered Payload",
+	})
+
+	for _, o := range orders {
+		cleanPayload := strings.ReplaceAll(o.DeliveredPayload, "\n", " | ")
+		cleanPayload = strings.ReplaceAll(cleanPayload, "\r", "")
+		unitPrice := o.TotalAmount
+		if o.Quantity > 0 {
+			unitPrice = o.TotalAmount / float64(o.Quantity)
+		}
+		_ = writer.Write([]string{
+			o.OrderNumber,
+			o.CreatedAt.Format("2006-01-02 15:04:05"),
+			o.CustomerName,
+			o.CustomerEmail,
+			o.CustomerPhone,
+			o.ProductName,
+			o.PlanName,
+			strconv.Itoa(o.Quantity),
+			fmt.Sprintf("%.2f", unitPrice),
+			fmt.Sprintf("%.2f", o.TotalAmount),
+			fmt.Sprintf("%.2f", o.DiscountAmount),
+			o.CouponCode,
+			o.PaymentMethod,
+			o.TransactionID,
+			o.PaymentStatus,
+			o.OrderStatus,
+			cleanPayload,
+		})
+	}
+	writer.Flush()
+
+	filename := fmt.Sprintf("orders_export_%s.csv", time.Now().Format("20060102_150405"))
+	c.Set("Content-Type", "text/csv; charset=utf-8")
+	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
+	return c.Send(buf.Bytes())
+}
+
+// AdminExportUsersCSV streams a full users CSV with UTF-8 BOM
+func AdminExportUsersCSV(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	var users []models.User
+	database.DB.Order("id desc").Find(&users)
+
+	var buf bytes.Buffer
+	buf.WriteString("\xef\xbb\xbf")
+	writer := csv.NewWriter(&buf)
+
+	_ = writer.Write([]string{
+		"User ID", "Name", "Email", "Phone", "Role", "Wallet Balance (BDT)",
+		"Flags", "Is Suspended", "Suspend Reason", "VIP Discount %", "Joined Date",
+	})
+
+	for _, u := range users {
+		_ = writer.Write([]string{
+			strconv.Itoa(int(u.ID)),
+			u.Name,
+			u.Email,
+			u.Phone,
+			u.Role,
+			fmt.Sprintf("%.2f", u.WalletBalance),
+			u.Flags,
+			strconv.FormatBool(u.IsSuspended),
+			u.SuspendedReason,
+			fmt.Sprintf("%.1f", u.DiscountPercent),
+			u.CreatedAt.Format("2006-01-02 15:04:05"),
+		})
+	}
+	writer.Flush()
+
+	filename := fmt.Sprintf("users_export_%s.csv", time.Now().Format("20060102_150405"))
+	c.Set("Content-Type", "text/csv; charset=utf-8")
+	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
+	return c.Send(buf.Bytes())
 }
