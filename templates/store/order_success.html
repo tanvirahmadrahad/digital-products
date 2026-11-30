@@ -1,232 +1,410 @@
-<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
-
-    <!-- Order Header -->
-    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-10 text-center space-y-4">
-        
-        {{ if eq .Order.PaymentStatus "paid" }}
-            <div class="w-16 h-16 rounded-full bg-emerald-100 text-[#009b4d] flex items-center justify-center text-2xl mx-auto shadow-inner">
-                <i class="fa-solid fa-check"></i>
-            </div>
-            <h1 class="text-2xl sm:text-3xl font-black text-slate-900">অর্ডার সফল ও সম্পন্ন হয়েছে!</h1>
-            <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-                ধন্যবাদ! আপনার পেমেন্ট কনফার্ম হয়েছে এবং ভল্ট থেকে লাইসেন্স ডিসপ্লে করা হয়েছে।
-            </p>
-        {{ else }}
-            <div class="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-2xl mx-auto shadow-inner">
-                <i class="fa-solid fa-clock-rotate-left"></i>
-            </div>
-            <h1 class="text-2xl sm:text-3xl font-black text-slate-900">অর্ডার ভেরিফিকেশনে রয়েছে</h1>
-            <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-                আপনার TrxID যাচাই করার পর ৩-১০ মিনিটের মধ্যে ভল্ট থেকে অ্যাকাউন্ট সরবরাহ করা হবে।
-            </p>
-        {{ end }}
-
-        <div class="inline-flex items-center gap-2 bg-slate-100 border border-slate-200 px-4 py-2 rounded-xl text-xs font-mono font-bold text-slate-800">
-            <span>অর্ডার ট্র্যাকিং নম্বর:</span>
-            <span class="text-[#009b4d]">{{ .Order.OrderNumber }}</span>
-        </div>
-    </div>
-
-    <!-- DELIVERED PAYLOAD VAULT CARD (If delivered) -->
-    {{ if .Order.DeliveredPayload }}
-        <div 
-            class="bg-gradient-to-br from-slate-950 via-[#0a1612] to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border-2 border-emerald-500/40 space-y-4" 
-            x-data="{ 
-                copiedKey: '', 
-                creds: [],
-                copyText(txt, key) { 
-                    navigator.clipboard.writeText(txt); 
-                    this.copiedKey = key || 'all'; 
-                    setTimeout(() => this.copiedKey = '', 2000); 
-                },
-                parseCredentials(raw) {
-                    if (!raw) return [];
-                    const sections = raw.split(/-------------------------/).map(s => s.trim()).filter(Boolean);
-                    return sections.map((sec, idx) => {
-                        let title = sections.length > 1 ? 'আইটেম #' + (idx + 1) : '';
-                        let cleanText = sec.replace(/^আইটেম #\d+:\s*/i, '').trim();
-                        let email = '', pass = '', note = '', otherLines = [];
-                        const lines = cleanText.split('\n').map(l => l.trim()).filter(Boolean);
-                        for (let i = 0; i < lines.length; i++) {
-                            const line = lines[i];
-                            if (line.toLowerCase().startsWith('note:') || line.toLowerCase().startsWith('নোট:') || line.toLowerCase().startsWith('instructions:')) {
-                                note += (note ? '\n' : '') + line.replace(/^(note|নোট|instructions):\s*/i, '');
-                            } else if (line.toLowerCase().startsWith('email:') || line.toLowerCase().startsWith('mail:') || line.toLowerCase().startsWith('user:')) {
-                                email = line.replace(/^(email|mail|user):\s*/i, '');
-                            } else if (line.toLowerCase().startsWith('pass:') || line.toLowerCase().startsWith('password:')) {
-                                pass = line.replace(/^(pass|password):\s*/i, '');
-                            } else if (!email && !pass && line.includes(':')) {
-                                const firstColon = line.indexOf(':');
-                                email = line.substring(0, firstColon).trim();
-                                pass = line.substring(firstColon + 1).trim();
-                            } else {
-                                otherLines.push(line);
-                            }
-                        }
-                        if (otherLines.length > 0) {
-                            note += (note ? '\n' : '') + otherLines.join('\n');
-                        }
-                        return { title, raw: cleanText, email, pass, note };
-                    });
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6"
+    x-data="{ 
+        copiedKey: '', 
+        creds: [],
+        copyText(txt, key) { 
+            navigator.clipboard.writeText(txt); 
+            this.copiedKey = key || 'all'; 
+            setTimeout(() => this.copiedKey = '', 2000); 
+        },
+        parseCredentials(raw) {
+            if (!raw) return [];
+            const sections = raw.split(/-------------------------/).map(s => s.trim()).filter(Boolean);
+            return sections.map((sec, idx) => {
+                let title = sections.length > 1 ? 'আইটেম #' + (idx + 1) : '';
+                let cleanText = sec.replace(/^আইটেম #\d+:\s*/i, '').trim();
+                let email = '', pass = '', note = '', otherLines = [];
+                const lines = cleanText.split('\n').map(l => l.trim()).filter(Boolean);
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    if (line.toLowerCase().startsWith('note:') || line.toLowerCase().startsWith('নোট:') || line.toLowerCase().startsWith('instructions:')) {
+                        note += (note ? '\n' : '') + line.replace(/^(note|নোট|instructions):\s*/i, '');
+                    } else if (line.toLowerCase().startsWith('email:') || line.toLowerCase().startsWith('mail:') || line.toLowerCase().startsWith('user:')) {
+                        email = line.replace(/^(email|mail|user):\s*/i, '');
+                    } else if (line.toLowerCase().startsWith('pass:') || line.toLowerCase().startsWith('password:')) {
+                        pass = line.replace(/^(pass|password):\s*/i, '');
+                    } else if (!email && !pass && line.includes(':')) {
+                        const firstColon = line.indexOf(':');
+                        email = line.substring(0, firstColon).trim();
+                        pass = line.substring(firstColon + 1).trim();
+                    } else {
+                        otherLines.push(line);
+                    }
                 }
-            }"
-            x-init="creds = parseCredentials($refs.rawPayload.innerText)"
-        >
-            <span x-ref="rawPayload" class="hidden">{{ .Order.DeliveredPayload }}</span>
+                if (otherLines.length > 0) {
+                    note += (note ? '\n' : '') + otherLines.join('\n');
+                }
+                return { title, raw: cleanText, email, pass, note, showPass: false };
+            });
+        }
+    }"
+>
 
-            <div class="flex items-center justify-between pb-3 border-b border-white/10">
-                <div class="flex items-center gap-2 text-xs font-black text-emerald-400">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-                    <i class="fa-solid fa-key"></i>
-                    <span>আপনার ডিজিটাল অ্যাকাউন্ট / লাইসেন্স কী (ID:Pass):</span>
+    <!-- UNIFIED MASTER INVOICE & DELIVERY SECTION (All in 1 Section) -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-xl overflow-hidden divide-y divide-slate-100">
+        
+        <!-- SECTION 1: Success Banner & Order Identification Header -->
+        <div class="p-6 sm:p-8 bg-gradient-to-b from-emerald-50/70 via-white to-white space-y-4 text-center sm:text-left">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <!-- Left: Success Title with Animated Pulse Icon -->
+                <div class="flex items-center gap-3.5">
+                    {{ if eq .Order.PaymentStatus "paid" }}
+                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#009b4d] text-white flex items-center justify-center text-xl sm:text-2xl shadow-lg shadow-emerald-600/30 shrink-0">
+                            <i class="fa-solid fa-check"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2 justify-center sm:justify-start">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-100/80 px-2.5 py-0.5 rounded-full">
+                                    ইনস্ট্যান্ট অটো-ডেলিভারি সম্পন্ন
+                                </span>
+                            </div>
+                            <h1 class="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">অর্ডার সফল ও সম্পন্ন হয়েছে!</h1>
+                        </div>
+                    {{ else }}
+                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl sm:text-2xl shadow-lg shadow-amber-500/30 shrink-0">
+                            <i class="fa-solid fa-clock-rotate-left fa-spin"></i>
+                        </div>
+                        <div>
+                            <span class="text-[10px] font-black uppercase tracking-wider text-amber-700 bg-amber-100/80 px-2.5 py-0.5 rounded-full">
+                                পেমেন্ট ভেরিফিকেশন চলছে
+                            </span>
+                            <h1 class="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">অর্ডার প্রসেসিংয়ে রয়েছে</h1>
+                        </div>
+                    {{ end }}
                 </div>
+
+                <!-- Right: Print Receipt Button -->
                 <button 
                     type="button" 
-                    @click="copyText($refs.rawPayload.innerText, 'all')" 
-                    class="bg-gradient-to-r from-[#009b4d] to-[#00753a] hover:from-[#008f47] hover:to-[#006230] text-white text-xs font-bold px-3.5 py-1.5 rounded-xl shadow-sm flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+                    onclick="window.print()" 
+                    class="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[#009b4d] bg-white border border-slate-200 hover:border-emerald-500 px-4 py-2.5 rounded-xl shadow-2xs hover:shadow-xs transition cursor-pointer shrink-0"
+                    title="রসিদ প্রিন্ট বা পিডিএফ সেভ করুন"
                 >
-                    <i class="fa-solid fa-copy"></i>
-                    <span x-text="copiedKey === 'all' ? 'কপি হয়েছে!' : 'সব কপি করুন'">সব কপি করুন</span>
+                    <i class="fa-solid fa-print text-emerald-600"></i>
+                    <span>রসিদ প্রিন্ট / সেভ</span>
                 </button>
             </div>
 
-            <!-- Rendered Items List -->
-            <div class="space-y-4">
-                <template x-for="(item, idx) in creds" :key="idx">
-                    <div class="space-y-3">
-                        <template x-if="item.title">
-                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold text-[10px] uppercase border border-emerald-500/30">
-                                <i class="fa-solid fa-box"></i>
-                                <span x-text="item.title"></span>
-                            </div>
-                        </template>
+            <!-- Order ID & Timestamp Bar -->
+            <div class="bg-white/90 border border-slate-200/90 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs shadow-2xs">
+                <div class="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+                    <span class="text-slate-500 font-medium">অর্ডার আইডি:</span>
+                    <div class="inline-flex items-center gap-1.5 bg-slate-100/90 px-2.5 py-1 rounded-xl border border-slate-200">
+                        <span class="font-mono font-black text-slate-900 text-xs sm:text-sm select-all">
+                            {{ .Order.OrderNumber }}
+                        </span>
+                        <button 
+                            type="button" 
+                            @click="copyText('{{ .Order.OrderNumber }}', 'ord-id')" 
+                            class="text-[10px] font-bold text-emerald-700 hover:text-emerald-800 bg-white border border-slate-200 hover:border-emerald-400 px-2 py-0.5 rounded-lg shadow-2xs transition flex items-center gap-1 cursor-pointer"
+                            title="অর্ডার নম্বর কপি করুন"
+                        >
+                            <i class="fa-regular fa-copy text-[10px]"></i>
+                            <span x-text="copiedKey === 'ord-id' ? 'কপি হয়েছে!' : 'কপি'">কপি</span>
+                        </button>
+                    </div>
+                </div>
 
-                        <!-- EMAIL & PASSWORD DISPLAY -->
-                        <template x-if="item.email">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <!-- Email Box -->
-                                <div class="bg-black/60 rounded-2xl p-3.5 border border-emerald-500/30 flex items-center justify-between gap-2.5">
-                                    <div class="min-w-0 flex items-center gap-2.5">
-                                        <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-xs">
-                                            <i class="fa-solid fa-envelope"></i>
-                                        </div>
-                                        <div class="min-w-0">
-                                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">ইমেইল / আইডি (Email):</span>
+                <div class="flex items-center gap-1.5 text-slate-500 font-medium text-[11px] sm:text-xs">
+                    <i class="fa-regular fa-calendar-check text-emerald-600"></i>
+                    <span>অর্ডার সময়:</span>
+                    <strong class="text-slate-800 font-bold">{{ .Order.CreatedAt.Format "02 Jan 2006, 03:04 PM" }}</strong>
+                </div>
+            </div>
+
+            <!-- 3-Step Visual Progress Stepper -->
+            <div class="pt-2">
+                <div class="grid grid-cols-3 gap-2 text-center text-[10px] sm:text-xs font-bold">
+                    <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 p-2 sm:p-2.5 rounded-xl flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                        <span>১. অর্ডার সাবমিট</span>
+                    </div>
+                    <div class="p-2 sm:p-2.5 rounded-xl flex items-center justify-center gap-1.5 {{ if eq .Order.PaymentStatus "paid" }}bg-emerald-50 border border-emerald-200 text-emerald-800{{ else }}bg-amber-50 border border-amber-200 text-amber-800{{ end }}">
+                        <i class="fa-solid fa-circle-check {{ if eq .Order.PaymentStatus "paid" }}text-emerald-600{{ else }}text-amber-500{{ end }}"></i>
+                        <span>২. পেমেন্ট কনফার্ম</span>
+                    </div>
+                    <div class="p-2 sm:p-2.5 rounded-xl flex items-center justify-center gap-1.5 {{ if .Order.DeliveredPayload }}bg-emerald-50 border border-emerald-200 text-emerald-800{{ else }}bg-slate-100 border border-slate-200 text-slate-500{{ end }}">
+                        <i class="fa-solid {{ if .Order.DeliveredPayload }}fa-circle-check text-emerald-600{{ else }}fa-clock text-slate-400{{ end }}"></i>
+                        <span>৩. ১ সেকেন্ডে ভল্ট ডেলিভারি</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 2: Instant Delivered Vault Credentials Box (If Available) -->
+        {{ if .Order.DeliveredPayload }}
+            <div 
+                class="p-6 sm:p-8 bg-slate-900 text-white space-y-4"
+                x-init="creds = parseCredentials($refs.rawPayload.innerText)"
+            >
+                <span x-ref="rawPayload" class="hidden">{{ .Order.DeliveredPayload }}</span>
+
+                <!-- Box Header -->
+                <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-key"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-xs sm:text-sm font-black text-emerald-400 uppercase tracking-wider">
+                                আপনার ডিজিটাল অ্যাকাউন্ট / লাইসেন্স কী (ID:Pass)
+                            </h3>
+                            <span class="text-[10px] text-slate-400 block -mt-0.5">১ সেকেন্ডে স্বয়ংক্রিয়ভাবে স্ক্রিনে ডেলিভারি হয়েছে</span>
+                        </div>
+                    </div>
+                    <button 
+                        type="button" 
+                        @click="copyText($refs.rawPayload.innerText, 'all')" 
+                        class="bg-[#009b4d] hover:bg-[#00753a] text-white text-xs font-black px-3.5 sm:px-4 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
+                    >
+                        <i class="fa-solid fa-copy"></i>
+                        <span x-text="copiedKey === 'all' ? 'সব কপি হয়েছে!' : 'সব কপি করুন'">সব কপি করুন</span>
+                    </button>
+                </div>
+
+                <!-- Credential Cards -->
+                <div class="space-y-3.5">
+                    <template x-for="(item, idx) in creds" :key="idx">
+                        <div class="space-y-3">
+                            <template x-if="item.title">
+                                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold text-[10px] uppercase border border-emerald-500/30">
+                                    <i class="fa-solid fa-box"></i>
+                                    <span x-text="item.title"></span>
+                                </div>
+                            </template>
+
+                            <!-- Email and Password Cards -->
+                            <template x-if="item.email || item.pass">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <!-- Email Box (no awkward wrapping) -->
+                                    <div class="bg-black/50 rounded-2xl p-3.5 border border-slate-700/80 hover:border-emerald-500/40 flex items-center justify-between gap-2.5 transition">
+                                        <div class="min-w-0 flex-1">
+                                            <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">ইমেইল / আইডি (Email):</span>
                                             <span class="font-mono text-xs sm:text-sm text-emerald-300 font-bold break-all select-all block mt-0.5" x-text="item.email"></span>
                                         </div>
+                                        <button 
+                                            type="button" 
+                                            @click="copyText(item.email, 'email-' + idx)" 
+                                            class="px-2.5 py-1.5 rounded-xl bg-emerald-600/30 hover:bg-[#009b4d] text-emerald-300 hover:text-white border border-emerald-500/40 text-[10px] font-bold transition flex items-center gap-1 shrink-0 cursor-pointer"
+                                        >
+                                            <i class="fa-solid fa-copy text-[10px]"></i>
+                                            <span x-text="copiedKey === ('email-' + idx) ? 'কপি!' : 'কপি'">কপি</span>
+                                        </button>
+                                    </div>
+
+                                    <!-- Password Box with Eye Toggle -->
+                                    <div class="bg-black/50 rounded-2xl p-3.5 border border-slate-700/80 hover:border-amber-500/40 flex items-center justify-between gap-2.5 transition">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center justify-between pr-2">
+                                                <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">পাসওয়ার্ড (Password):</span>
+                                                <button 
+                                                    type="button" 
+                                                    @click="item.showPass = !item.showPass" 
+                                                    class="text-[10px] text-slate-400 hover:text-amber-300 cursor-pointer"
+                                                    title="পাসওয়ার্ড দেখুন / লুকান"
+                                                >
+                                                    <i class="fa-regular" :class="item.showPass ? 'fa-eye-slash' : 'fa-eye'"></i>
+                                                </button>
+                                            </div>
+                                            <span 
+                                                class="font-mono text-xs sm:text-sm text-amber-300 font-bold break-all select-all block mt-0.5" 
+                                                x-text="item.showPass ? item.pass : '••••••••••••'"
+                                            ></span>
+                                        </div>
+                                        <button 
+                                            type="button" 
+                                            @click="copyText(item.pass, 'pass-' + idx)" 
+                                            class="px-2.5 py-1.5 rounded-xl bg-amber-600/30 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-[10px] font-bold transition flex items-center gap-1 shrink-0 cursor-pointer"
+                                        >
+                                            <i class="fa-solid fa-copy text-[10px]"></i>
+                                            <span x-text="copiedKey === ('pass-' + idx) ? 'কপি!' : 'কপি'">কপি</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <!-- Raw Fallback if License Key -->
+                            <template x-if="!item.email && !item.pass && item.raw">
+                                <div class="bg-black/50 rounded-2xl p-3.5 border border-slate-700/80 flex items-center justify-between gap-3">
+                                    <div class="min-w-0 flex-1">
+                                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">লাইসেন্স কি / কোড (License Key):</span>
+                                        <span class="font-mono text-xs sm:text-sm text-emerald-300 font-bold break-all select-all block mt-0.5" x-text="item.raw"></span>
                                     </div>
                                     <button 
                                         type="button" 
-                                        @click="copyText(item.email, 'email-' + idx)" 
+                                        @click="copyText(item.raw, 'raw-' + idx)" 
                                         class="px-3 py-1.5 rounded-xl bg-emerald-600/30 hover:bg-[#009b4d] text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer"
-                                        title="ইমেইল কপি করুন"
                                     >
                                         <i class="fa-solid fa-copy text-[11px]"></i>
-                                        <span x-text="copiedKey === ('email-' + idx) ? 'কপি হয়েছে!' : 'কপি'">কপি</span>
+                                        <span x-text="copiedKey === ('raw-' + idx) ? 'কপি!' : 'কপি'">কপি</span>
                                     </button>
                                 </div>
+                            </template>
 
-                                <!-- Password Box -->
-                                <div class="bg-black/60 rounded-2xl p-3.5 border border-amber-500/30 flex items-center justify-between gap-2.5">
-                                    <div class="min-w-0 flex items-center gap-2.5">
-                                        <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 text-xs">
-                                            <i class="fa-solid fa-key"></i>
-                                        </div>
-                                        <div class="min-w-0">
-                                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">পাসওয়ার্ড (Password):</span>
-                                            <span class="font-mono text-xs sm:text-sm text-amber-300 font-bold break-all select-all block mt-0.5" x-text="item.pass"></span>
-                                        </div>
-                                    </div>
-                                    <button 
-                                        type="button" 
-                                        @click="copyText(item.pass, 'pass-' + idx)" 
-                                        class="px-3 py-1.5 rounded-xl bg-amber-600/30 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer"
-                                        title="পাসওয়ার্ড কপি করুন"
-                                    >
-                                        <i class="fa-solid fa-copy text-[11px]"></i>
-                                        <span x-text="copiedKey === ('pass-' + idx) ? 'কপি হয়েছে!' : 'কপি'">কপি</span>
-                                    </button>
+                            <!-- Order Note / Usage Guide -->
+                            <template x-if="item.note">
+                                <div class="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 text-xs space-y-1">
+                                    <span class="text-[10px] uppercase font-bold text-emerald-400 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-circle-info"></i> ব্যবহারের নিয়ম / নোট:
+                                    </span>
+                                    <p class="font-mono text-[11px] sm:text-xs text-slate-200 leading-relaxed whitespace-pre-wrap select-all pl-4" x-text="item.note"></p>
                                 </div>
-                            </div>
-                        </template>
+                            </template>
+                        </div>
+                    </template>
+                </div>
 
-                        <!-- FALLBACK: RAW LICENSE KEY -->
-                        <template x-if="!item.email && item.raw">
-                            <div class="bg-black/60 rounded-2xl p-4 border border-emerald-500/30 flex items-center justify-between gap-3">
-                                <div class="min-w-0">
-                                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">লাইসেন্স কি / কোড (License Key):</span>
-                                    <span class="font-mono text-xs sm:text-sm text-emerald-300 font-bold break-all select-all block mt-0.5" x-text="item.raw"></span>
-                                </div>
-                                <button 
-                                    type="button" 
-                                    @click="copyText(item.raw, 'raw-' + idx)" 
-                                    class="px-3 py-1.5 rounded-xl bg-emerald-600/30 hover:bg-[#009b4d] text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer"
-                                >
-                                    <i class="fa-solid fa-copy text-[11px]"></i>
-                                    <span x-text="copiedKey === ('raw-' + idx) ? 'কপি হয়েছে!' : 'কপি'">কপি</span>
-                                </button>
-                            </div>
-                        </template>
-
-                        <!-- ORDER NOTE / INSTRUCTIONS -->
-                        <template x-if="item.note">
-                            <div class="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 text-xs space-y-1.5">
-                                <div class="flex items-center gap-2 text-emerald-400 font-bold text-xs">
-                                    <i class="fa-solid fa-clipboard-list"></i>
-                                    <span>অর্ডার ব্যবহারের নির্দেশিকা / স্পেশাল নোট (Order Note):</span>
-                                </div>
-                                <p class="font-mono text-[11px] sm:text-xs text-slate-200 leading-relaxed whitespace-pre-wrap pl-5 select-all" x-text="item.note"></p>
-                            </div>
-                        </template>
+                <div class="flex items-center gap-2 text-[11px] text-slate-400 pt-2 border-t border-white/10">
+                    <i class="fa-solid fa-shield-halved text-emerald-400 text-xs"></i>
+                    <span>অনুগ্রহ করে তথ্যটি সংরক্ষণ করুন। যেকোনো প্রয়োজনে হোয়াটসঅ্যাপে অর্ডার আইডি <strong>{{ .Order.OrderNumber }}</strong> দিয়ে যোগাযোগ করতে পারবেন।</span>
+                </div>
+            </div>
+        {{ else }}
+            <!-- Processing Notice if no delivered payload yet -->
+            <div class="p-6 sm:p-8 bg-amber-50/70 border-b border-amber-200/90 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-3 text-amber-900">
+                    <span class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-base shrink-0">
+                        <i class="fa-solid fa-clock-rotate-left fa-spin"></i>
+                    </span>
+                    <div>
+                        <h4 class="font-black text-slate-900 text-sm">পেমেন্ট ভেরিফিকেশন চলছে</h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">অ্যাডমিন আপনার TrxID কনফার্ম করার সাথে সাথেই ক্রেডেনশিয়াল ডিসপ্লে হবে এবং ট্র্যাক পেজে পাওয়া যাবে।</p>
                     </div>
-                </template>
+                </div>
+                <a 
+                    href="https://wa.me/{{ .WhatsApp }}?text=Hello%2C%20I%20have%20paid%20for%20order%20{{ .Order.OrderNumber }}" 
+                    target="_blank" 
+                    class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shrink-0"
+                >
+                    <i class="fa-brands fa-whatsapp text-xs"></i>
+                    <span>হোয়াটসঅ্যাপে জানান</span>
+                </a>
+            </div>
+        {{ end }}
+
+        <!-- SECTION 3: Complete Order Summary & Payment Invoice Details -->
+        <div class="p-6 sm:p-8 space-y-5 text-xs">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-black text-slate-900 text-sm sm:text-base flex items-center gap-2">
+                    <i class="fa-solid fa-file-invoice text-emerald-600"></i>
+                    <span>অর্ডার সামারি ও রসিদ (Invoice Details)</span>
+                </h3>
+                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">রসিদ নং: #{{ .Order.ID }}</span>
             </div>
 
-            <p class="text-slate-400 text-[11px] leading-relaxed pt-2 border-t border-white/10">
-                অনুগ্রহ করে উপরোক্ত তথ্যটি সংরক্ষণ করুন। যেকোনো লগইন সংক্রান্ত সহায়তার জন্য আমাদের হোয়াটসঅ্যাপে অর্ডার নম্বরসহ মেসেজ দিন।
-            </p>
+            <!-- Detailed Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-slate-600">
+                <!-- 01: Product & Plan -->
+                <div class="bg-slate-50 border border-slate-200/90 p-3.5 rounded-2xl space-y-1">
+                    <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">প্রোডাক্ট ও প্ল্যান:</span>
+                    <span class="font-black text-slate-900 text-xs sm:text-sm block">{{ .Order.ProductName }}</span>
+                    <span class="text-[11px] text-emerald-700 font-bold block">{{ .Order.PlanName }}</span>
+                </div>
+
+                <!-- 02: Quantity & Delivery -->
+                <div class="bg-slate-50 border border-slate-200/90 p-3.5 rounded-2xl space-y-1">
+                    <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">অর্ডার পরিমাণ:</span>
+                    <span class="font-black text-slate-900 text-xs sm:text-sm block">{{ .Order.Quantity }} টি লাইসেন্স / অ্যাকাউন্ট</span>
+                    <span class="text-[11px] font-bold {{ if eq .Order.OrderStatus "completed" }}text-emerald-700{{ else }}text-amber-600{{ end }} block">
+                        {{ if eq .Order.OrderStatus "completed" }}✓ ইনস্ট্যান্ট ডেলিভার্ড{{ else }}⏳ প্রসেসিং{{ end }}
+                    </span>
+                </div>
+
+                <!-- 03: Customer Info -->
+                <div class="bg-slate-50 border border-slate-200/90 p-3.5 rounded-2xl space-y-1">
+                    <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">গ্রাহকের তথ্য:</span>
+                    <span class="font-bold text-slate-800 text-xs block">{{ .Order.CustomerName }}</span>
+                    <span class="text-[11px] text-slate-500 font-mono block">{{ .Order.CustomerPhone }}</span>
+                </div>
+
+                <!-- 04: Payment Method -->
+                <div class="bg-slate-50 border border-slate-200/90 p-3.5 rounded-2xl space-y-1">
+                    <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">পেমেন্ট মেথড:</span>
+                    <span class="font-black text-slate-900 uppercase text-xs block">
+                        {{ if eq .Order.PaymentMethod "wallet" }}
+                            <i class="fa-solid fa-wallet text-emerald-600 mr-1"></i>ওয়ালেট ব্যালেন্স (Vault Pay)
+                        {{ else if eq .Order.PaymentMethod "bkash" }}
+                            <span class="text-pink-600 font-bold">bKash (বিকাশ)</span>
+                        {{ else if eq .Order.PaymentMethod "nagad" }}
+                            <span class="text-amber-600 font-bold">Nagad (নগদ)</span>
+                        {{ else }}
+                            {{ .Order.PaymentMethod }}
+                        {{ end }}
+                    </span>
+                    {{ if .Order.TransactionID }}
+                        <span class="text-[11px] text-slate-500 font-mono block">TrxID: {{ .Order.TransactionID }}</span>
+                    {{ end }}
+                </div>
+
+                <!-- 05: Order Time -->
+                <div class="bg-slate-50 border border-slate-200/90 p-3.5 rounded-2xl space-y-1">
+                    <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">অর্ডারের তারিখ ও সময়:</span>
+                    <span class="font-bold text-slate-800 text-xs block">{{ .Order.CreatedAt.Format "02 January 2006" }}</span>
+                    <span class="text-[11px] text-slate-500 font-mono block">{{ .Order.CreatedAt.Format "03:04:05 PM" }}</span>
+                </div>
+
+                <!-- 06: Financial Total & Coupon -->
+                <div class="bg-emerald-50/80 border border-emerald-200/90 p-3.5 rounded-2xl space-y-1">
+                    <span class="text-emerald-800 text-[10px] font-bold uppercase tracking-wider block">মোট পরিশোধিত মূল্য:</span>
+                    <span class="text-base sm:text-lg font-black text-[#009b4d] block">৳{{ printf "%.2f" .Order.TotalAmount }}</span>
+                    {{ if and .Order.CouponCode (gt .Order.DiscountAmount 0.0) }}
+                        <span class="text-[10px] text-emerald-700 font-bold block">কুপন ডিসকাউন্ট ({{ .Order.CouponCode }}): -৳{{ printf "%.0f" .Order.DiscountAmount }}</span>
+                    {{ else }}
+                        <span class="text-[10px] text-emerald-700 font-bold block">✓ সফলভাবে পরিশোধিত</span>
+                    {{ end }}
+                </div>
+            </div>
+
+            <!-- SECTION 4: Quick Action Links -->
+            <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <a 
+                        href="/" 
+                        class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[#009b4d] bg-slate-100 hover:bg-slate-200/80 px-4 py-2 rounded-xl transition"
+                    >
+                        <i class="fa-solid fa-house text-emerald-600 text-[11px]"></i>
+                        <span>হোমপেজে ফিরে যান</span>
+                    </a>
+                    <a 
+                        href="/track-order?q={{ .Order.OrderNumber }}" 
+                        class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-[#009b4d] bg-slate-100 hover:bg-slate-200/80 px-4 py-2 rounded-xl transition"
+                    >
+                        <i class="fa-solid fa-truck-fast text-emerald-600 text-[11px]"></i>
+                        <span>অর্ডার ট্র্যাক</span>
+                    </a>
+                    {{ if .User }}
+                        <a 
+                            href="/dashboard" 
+                            class="inline-flex items-center gap-1.5 text-xs font-bold text-[#009b4d] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-4 py-2 rounded-xl transition"
+                        >
+                            <i class="fa-solid fa-layer-group text-[11px]"></i>
+                            <span>আমার ড্যাশবোর্ড</span>
+                        </a>
+                    {{ end }}
+                </div>
+
+                <a 
+                    href="https://wa.me/{{ .WhatsApp }}?text=Hello%2C%20I%20need%20support%20for%20order%20{{ .Order.OrderNumber }}" 
+                    target="_blank" 
+                    class="bg-[#009b4d] hover:bg-[#00753a] text-white font-bold text-xs px-4 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 shrink-0"
+                >
+                    <i class="fa-brands fa-whatsapp text-sm"></i>
+                    <span>হোয়াটসঅ্যাপ হেল্পলাইন</span>
+                </a>
+            </div>
+
         </div>
-    {{ end }}
 
-    <!-- Order Summary Details -->
-    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4 text-xs">
-        <h3 class="font-bold text-slate-900 text-sm border-b border-slate-100 pb-2">অর্ডার সামারি (Summary):</h3>
-
-        <div class="grid grid-cols-2 gap-3 text-slate-600">
-            <div>
-                <span class="text-slate-400 block text-[11px]">প্রোডাক্ট ও প্ল্যান:</span>
-                <span class="font-bold text-slate-800">{{ .Order.ProductName }} — {{ .Order.PlanName }}</span>
-            </div>
-            <div>
-                <span class="text-slate-400 block text-[11px]">পরিমাণ (Quantity):</span>
-                <span class="font-bold text-slate-800">{{ .Order.Quantity }} টি</span>
-            </div>
-            <div>
-                <span class="text-slate-400 block text-[11px]">মোট পরিশোধিত মূল্য:</span>
-                <span class="font-black text-[#009b4d] text-sm">৳{{ printf "%.2f" .Order.TotalAmount }}</span>
-            </div>
-            <div>
-                <span class="text-slate-400 block text-[11px]">পেমেন্ট মেথড:</span>
-                <span class="font-bold text-slate-800 uppercase">{{ .Order.PaymentMethod }} {{ if .Order.TransactionID }}(Trx: {{ .Order.TransactionID }}){{ end }}</span>
-            </div>
-            <div>
-                <span class="text-slate-400 block text-[11px]">ডেলিভারি স্ট্যাটাস:</span>
-                <span class="font-bold {{ if eq .Order.OrderStatus "completed" }}text-emerald-700{{ else }}text-amber-600{{ end }} capitalize">
-                    {{ .Order.OrderStatus }}
-                </span>
-            </div>
+        <!-- SECTION 5: Trust and Warranty Footnote -->
+        <div class="p-4 bg-slate-50 text-slate-500 text-[11px] flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left font-medium">
+            <span class="flex items-center gap-1.5">
+                <i class="fa-solid fa-shield-check text-emerald-600"></i>
+                <span>১০০% পার্সোনাল রেডি অ্যাকাউন্ট • মেয়াদজুড়ে রিপ্লেসমেন্ট ওয়ারেন্টি গ্যারান্টি</span>
+            </span>
+            <span class="text-slate-400">Elevate Vault Automated Delivery</span>
         </div>
 
-        <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
-            <a href="/" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1">
-                <i class="fa-solid fa-house"></i>
-                <span>হোমপেজে ফিরে যান</span>
-            </a>
-            <a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Help%20with%20Order%20{{ .Order.OrderNumber }}" target="_blank" class="bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold px-4 py-2 rounded-xl hover:bg-emerald-100 transition flex items-center gap-1.5">
-                <i class="fa-brands fa-whatsapp text-emerald-600"></i>
-                <span>হোয়াটসঅ্যাপ হেল্পলাইন</span>
-            </a>
-        </div>
     </div>
 
 </div>

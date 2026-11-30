@@ -471,7 +471,7 @@ func OrderSuccess(c *fiber.Ctx) error {
 
 	var order models.Order
 	err := database.DB.Where("order_number = ? AND secret_token = ?", orderNumber, token).
-		Preload("ProductPlan.Product").
+		Preload("ProductPlan.Product.Category").
 		First(&order).Error
 
 	if err != nil {
