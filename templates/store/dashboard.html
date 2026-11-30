@@ -67,9 +67,93 @@
                         </div>
 
                         {{ if .DeliveredPayload }}
-                            <div class="bg-slate-900 rounded-xl p-3 text-emerald-400 font-mono text-xs break-all select-all flex items-center justify-between gap-2">
-                                <span>{{ .DeliveredPayload }}</span>
-                                <span class="text-[9px] uppercase font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">Credentials</span>
+                            <div 
+                                class="bg-slate-950 rounded-2xl p-4 border border-emerald-500/30 text-white space-y-3"
+                                x-data="{ 
+                                    copiedKey: '', 
+                                    creds: [],
+                                    copyText(txt, key) { 
+                                        navigator.clipboard.writeText(txt); 
+                                        this.copiedKey = key; 
+                                        setTimeout(() => this.copiedKey = '', 2000); 
+                                    },
+                                    parseCredentials(raw) {
+                                        if (!raw) return [];
+                                        const sections = raw.split(/-------------------------/).map(s => s.trim()).filter(Boolean);
+                                        return sections.map((sec, idx) => {
+                                            let title = sections.length > 1 ? 'আইটেম #' + (idx + 1) : '';
+                                            let cleanText = sec.replace(/^আইটেম #\d+:\s*/i, '').trim();
+                                            let email = '', pass = '', note = '', otherLines = [];
+                                            const lines = cleanText.split('\n').map(l => l.trim()).filter(Boolean);
+                                            for (let i = 0; i < lines.length; i++) {
+                                                const line = lines[i];
+                                                if (line.toLowerCase().startsWith('note:') || line.toLowerCase().startsWith('নোট:')) {
+                                                    note += (note ? '\n' : '') + line.replace(/^(note|নোট):\s*/i, '');
+                                                } else if (line.toLowerCase().startsWith('email:') || line.toLowerCase().startsWith('mail:')) {
+                                                    email = line.replace(/^(email|mail):\s*/i, '');
+                                                } else if (line.toLowerCase().startsWith('pass:') || line.toLowerCase().startsWith('password:')) {
+                                                    pass = line.replace(/^(pass|password):\s*/i, '');
+                                                } else if (!email && !pass && line.includes(':')) {
+                                                    const firstColon = line.indexOf(':');
+                                                    email = line.substring(0, firstColon).trim();
+                                                    pass = line.substring(firstColon + 1).trim();
+                                                } else {
+                                                    otherLines.push(line);
+                                                }
+                                            }
+                                            if (otherLines.length > 0) {
+                                                note += (note ? '\n' : '') + otherLines.join('\n');
+                                            }
+                                            return { title, raw: cleanText, email, pass, note };
+                                        });
+                                    }
+                                }"
+                                x-init="creds = parseCredentials($refs.rawPayload.innerText)"
+                            >
+                                <span x-ref="rawPayload" class="hidden">{{ .DeliveredPayload }}</span>
+                                <div class="flex items-center justify-between text-xs font-bold text-emerald-400">
+                                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-key"></i> ক্রেডেনশিয়াল</span>
+                                    <button type="button" @click="copyText($refs.rawPayload.innerText, 'all-{{ .ID }}')" class="text-[11px] bg-emerald-600/30 hover:bg-[#009b4d] text-emerald-300 hover:text-white px-2.5 py-1 rounded-lg border border-emerald-500/40 transition cursor-pointer">
+                                        <span x-text="copiedKey === 'all-{{ .ID }}' ? 'কপি হয়েছে!' : 'সব কপি'">সব কপি</span>
+                                    </button>
+                                </div>
+                                <template x-for="(item, idx) in creds" :key="idx">
+                                    <div class="space-y-2 text-xs">
+                                        <template x-if="item.email">
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                <div class="bg-black/50 p-2.5 rounded-xl border border-emerald-500/20 flex items-center justify-between gap-2">
+                                                    <div class="min-w-0">
+                                                        <span class="text-[9px] text-slate-400 block font-bold uppercase">ইমেইল:</span>
+                                                        <span class="font-mono text-emerald-300 text-xs font-bold truncate block select-all" x-text="item.email"></span>
+                                                    </div>
+                                                    <button type="button" @click="copyText(item.email, 'email-' + idx)" class="text-[10px] text-emerald-400 hover:underline shrink-0">
+                                                        <span x-text="copiedKey === ('email-' + idx) ? 'কপি!' : 'কপি'"></span>
+                                                    </button>
+                                                </div>
+                                                <div class="bg-black/50 p-2.5 rounded-xl border border-amber-500/20 flex items-center justify-between gap-2">
+                                                    <div class="min-w-0">
+                                                        <span class="text-[9px] text-slate-400 block font-bold uppercase">পাসওয়ার্ড:</span>
+                                                        <span class="font-mono text-amber-300 text-xs font-bold truncate block select-all" x-text="item.pass"></span>
+                                                    </div>
+                                                    <button type="button" @click="copyText(item.pass, 'pass-' + idx)" class="text-[10px] text-amber-400 hover:underline shrink-0">
+                                                        <span x-text="copiedKey === ('pass-' + idx) ? 'কপি!' : 'কপি'"></span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </template>
+                                        <template x-if="!item.email && item.raw">
+                                            <div class="bg-black/50 p-2.5 rounded-xl border border-emerald-500/20 font-mono text-emerald-300 text-xs select-all">
+                                                <span x-text="item.raw"></span>
+                                            </div>
+                                        </template>
+                                        <template x-if="item.note">
+                                            <div class="bg-emerald-950/30 p-2.5 rounded-xl border border-emerald-500/20 text-[11px] text-slate-300">
+                                                <span class="font-bold text-emerald-400 block mb-0.5">নোট:</span>
+                                                <span class="font-mono select-all whitespace-pre-wrap" x-text="item.note"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
                             </div>
                         {{ end }}
                     </div>

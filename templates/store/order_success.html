@@ -29,31 +29,160 @@
 
     <!-- DELIVERED PAYLOAD VAULT CARD (If delivered) -->
     {{ if .Order.DeliveredPayload }}
-        <div class="bg-gradient-to-br from-emerald-950 via-slate-900 to-emerald-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-emerald-800 space-y-4" x-data="{ copied: false }">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+        <div 
+            class="bg-gradient-to-br from-slate-950 via-[#0a1612] to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border-2 border-emerald-500/40 space-y-4" 
+            x-data="{ 
+                copiedKey: '', 
+                creds: [],
+                copyText(txt, key) { 
+                    navigator.clipboard.writeText(txt); 
+                    this.copiedKey = key || 'all'; 
+                    setTimeout(() => this.copiedKey = '', 2000); 
+                },
+                parseCredentials(raw) {
+                    if (!raw) return [];
+                    const sections = raw.split(/-------------------------/).map(s => s.trim()).filter(Boolean);
+                    return sections.map((sec, idx) => {
+                        let title = sections.length > 1 ? 'আইটেম #' + (idx + 1) : '';
+                        let cleanText = sec.replace(/^আইটেম #\d+:\s*/i, '').trim();
+                        let email = '', pass = '', note = '', otherLines = [];
+                        const lines = cleanText.split('\n').map(l => l.trim()).filter(Boolean);
+                        for (let i = 0; i < lines.length; i++) {
+                            const line = lines[i];
+                            if (line.toLowerCase().startsWith('note:') || line.toLowerCase().startsWith('নোট:') || line.toLowerCase().startsWith('instructions:')) {
+                                note += (note ? '\n' : '') + line.replace(/^(note|নোট|instructions):\s*/i, '');
+                            } else if (line.toLowerCase().startsWith('email:') || line.toLowerCase().startsWith('mail:') || line.toLowerCase().startsWith('user:')) {
+                                email = line.replace(/^(email|mail|user):\s*/i, '');
+                            } else if (line.toLowerCase().startsWith('pass:') || line.toLowerCase().startsWith('password:')) {
+                                pass = line.replace(/^(pass|password):\s*/i, '');
+                            } else if (!email && !pass && line.includes(':')) {
+                                const firstColon = line.indexOf(':');
+                                email = line.substring(0, firstColon).trim();
+                                pass = line.substring(firstColon + 1).trim();
+                            } else {
+                                otherLines.push(line);
+                            }
+                        }
+                        if (otherLines.length > 0) {
+                            note += (note ? '\n' : '') + otherLines.join('\n');
+                        }
+                        return { title, raw: cleanText, email, pass, note };
+                    });
+                }
+            }"
+            x-init="creds = parseCredentials($refs.rawPayload.innerText)"
+        >
+            <span x-ref="rawPayload" class="hidden">{{ .Order.DeliveredPayload }}</span>
+
+            <div class="flex items-center justify-between pb-3 border-b border-white/10">
+                <div class="flex items-center gap-2 text-xs font-black text-emerald-400">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
                     <i class="fa-solid fa-key"></i>
                     <span>আপনার ডিজিটাল অ্যাকাউন্ট / লাইসেন্স কী (ID:Pass):</span>
-                </span>
-                <span class="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded border border-emerald-400/30">
-                    ইনস্ট্যান্ট ডেলিভারি
-                </span>
-            </div>
-
-            <!-- Credentials Box -->
-            <div class="bg-black/60 rounded-2xl p-4 border border-emerald-500/30 font-mono text-xs sm:text-sm text-emerald-300 break-all select-all flex items-center justify-between gap-4">
-                <span id="credentialPayload">{{ .Order.DeliveredPayload }}</span>
+                </div>
                 <button 
                     type="button" 
-                    @click="navigator.clipboard.writeText(document.getElementById('credentialPayload').innerText); copied = true; setTimeout(() => copied = false, 2500)" 
-                    class="bg-[#009b4d] hover:bg-[#00753a] text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition flex items-center gap-1.5"
+                    @click="copyText($refs.rawPayload.innerText, 'all')" 
+                    class="bg-gradient-to-r from-[#009b4d] to-[#00753a] hover:from-[#008f47] hover:to-[#006230] text-white text-xs font-bold px-3.5 py-1.5 rounded-xl shadow-sm flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
                 >
                     <i class="fa-solid fa-copy"></i>
-                    <span x-text="copied ? 'কপি হয়েছে!' : 'কপি করুন'"></span>
+                    <span x-text="copiedKey === 'all' ? 'কপি হয়েছে!' : 'সব কপি করুন'">সব কপি করুন</span>
                 </button>
             </div>
 
-            <p class="text-slate-400 text-[11px] leading-relaxed">
+            <!-- Rendered Items List -->
+            <div class="space-y-4">
+                <template x-for="(item, idx) in creds" :key="idx">
+                    <div class="space-y-3">
+                        <template x-if="item.title">
+                            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold text-[10px] uppercase border border-emerald-500/30">
+                                <i class="fa-solid fa-box"></i>
+                                <span x-text="item.title"></span>
+                            </div>
+                        </template>
+
+                        <!-- EMAIL & PASSWORD DISPLAY -->
+                        <template x-if="item.email">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <!-- Email Box -->
+                                <div class="bg-black/60 rounded-2xl p-3.5 border border-emerald-500/30 flex items-center justify-between gap-2.5">
+                                    <div class="min-w-0 flex items-center gap-2.5">
+                                        <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 text-xs">
+                                            <i class="fa-solid fa-envelope"></i>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">ইমেইল / আইডি (Email):</span>
+                                            <span class="font-mono text-xs sm:text-sm text-emerald-300 font-bold break-all select-all block mt-0.5" x-text="item.email"></span>
+                                        </div>
+                                    </div>
+                                    <button 
+                                        type="button" 
+                                        @click="copyText(item.email, 'email-' + idx)" 
+                                        class="px-3 py-1.5 rounded-xl bg-emerald-600/30 hover:bg-[#009b4d] text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer"
+                                        title="ইমেইল কপি করুন"
+                                    >
+                                        <i class="fa-solid fa-copy text-[11px]"></i>
+                                        <span x-text="copiedKey === ('email-' + idx) ? 'কপি হয়েছে!' : 'কপি'">কপি</span>
+                                    </button>
+                                </div>
+
+                                <!-- Password Box -->
+                                <div class="bg-black/60 rounded-2xl p-3.5 border border-amber-500/30 flex items-center justify-between gap-2.5">
+                                    <div class="min-w-0 flex items-center gap-2.5">
+                                        <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 text-xs">
+                                            <i class="fa-solid fa-key"></i>
+                                        </div>
+                                        <div class="min-w-0">
+                                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">পাসওয়ার্ড (Password):</span>
+                                            <span class="font-mono text-xs sm:text-sm text-amber-300 font-bold break-all select-all block mt-0.5" x-text="item.pass"></span>
+                                        </div>
+                                    </div>
+                                    <button 
+                                        type="button" 
+                                        @click="copyText(item.pass, 'pass-' + idx)" 
+                                        class="px-3 py-1.5 rounded-xl bg-amber-600/30 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/40 text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer"
+                                        title="পাসওয়ার্ড কপি করুন"
+                                    >
+                                        <i class="fa-solid fa-copy text-[11px]"></i>
+                                        <span x-text="copiedKey === ('pass-' + idx) ? 'কপি হয়েছে!' : 'কপি'">কপি</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- FALLBACK: RAW LICENSE KEY -->
+                        <template x-if="!item.email && item.raw">
+                            <div class="bg-black/60 rounded-2xl p-4 border border-emerald-500/30 flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">লাইসেন্স কি / কোড (License Key):</span>
+                                    <span class="font-mono text-xs sm:text-sm text-emerald-300 font-bold break-all select-all block mt-0.5" x-text="item.raw"></span>
+                                </div>
+                                <button 
+                                    type="button" 
+                                    @click="copyText(item.raw, 'raw-' + idx)" 
+                                    class="px-3 py-1.5 rounded-xl bg-emerald-600/30 hover:bg-[#009b4d] text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-bold transition flex items-center gap-1 shrink-0 cursor-pointer"
+                                >
+                                    <i class="fa-solid fa-copy text-[11px]"></i>
+                                    <span x-text="copiedKey === ('raw-' + idx) ? 'কপি হয়েছে!' : 'কপি'">কপি</span>
+                                </button>
+                            </div>
+                        </template>
+
+                        <!-- ORDER NOTE / INSTRUCTIONS -->
+                        <template x-if="item.note">
+                            <div class="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 text-xs space-y-1.5">
+                                <div class="flex items-center gap-2 text-emerald-400 font-bold text-xs">
+                                    <i class="fa-solid fa-clipboard-list"></i>
+                                    <span>অর্ডার ব্যবহারের নির্দেশিকা / স্পেশাল নোট (Order Note):</span>
+                                </div>
+                                <p class="font-mono text-[11px] sm:text-xs text-slate-200 leading-relaxed whitespace-pre-wrap pl-5 select-all" x-text="item.note"></p>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+
+            <p class="text-slate-400 text-[11px] leading-relaxed pt-2 border-t border-white/10">
                 অনুগ্রহ করে উপরোক্ত তথ্যটি সংরক্ষণ করুন। যেকোনো লগইন সংক্রান্ত সহায়তার জন্য আমাদের হোয়াটসঅ্যাপে অর্ডার নম্বরসহ মেসেজ দিন।
             </p>
         </div>
