@@ -24,6 +24,18 @@ func GetCurrentUser(c *fiber.Ctx) *models.User {
 	if err := database.DB.First(&user, id).Error; err != nil {
 		return nil
 	}
+	if user.IsSuspended {
+		c.ClearCookie("vault_user_id")
+		return nil
+	}
+	// Update LastSeenAt asynchronously or with quick throttle
+	now := time.Now()
+	if user.LastSeenAt == nil || now.Sub(*user.LastSeenAt) > 2*time.Minute {
+		user.LastSeenAt = &now
+		go func(uid uint, t time.Time) {
+			database.DB.Model(&models.User{}).Where("id = ?", uid).Update("last_seen_at", t)
+		}(user.ID, now)
+	}
 	return &user
 }
 
@@ -70,6 +82,14 @@ func LoginSubmit(c *fiber.Ctx) error {
 
 	if !database.CheckPassword(password, user.Password) {
 		return c.Redirect(fmt.Sprintf("/login?redirect=%s&error=ইমেইল+বা+পাসওয়ার্ড+সঠিক+নয়", redirectURL))
+	}
+
+	if user.IsSuspended {
+		reason := user.SuspendedReason
+		if reason == "" {
+			reason = "নিয়ম লঙ্ঘনের কারণে অ্যাকাউন্ট স্থগিত করা হয়েছে।"
+		}
+		return c.Redirect(fmt.Sprintf("/login?error=আপনার+অ্যাকাউন্টটি+সাসপেন্ড+করা+হয়েছে+(কারণ:+%s)", strings.ReplaceAll(reason, " ", "+")))
 	}
 
 	c.Cookie(&fiber.Cookie{

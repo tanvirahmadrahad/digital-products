@@ -7,17 +7,30 @@ import (
 )
 
 type User struct {
-	ID            uint      `gorm:"primaryKey" json:"id"`
-	Name          string    `gorm:"size:100;not null" json:"name"`
-	Email         string    `gorm:"size:150;uniqueIndex;not null" json:"email"`
-	Phone         string    `gorm:"size:30" json:"phone"`
-	Password      string    `gorm:"size:255;not null" json:"-"`
-	Role          string    `gorm:"size:30;default:'customer'" json:"role"` // admin, reseller, customer
-	WalletBalance float64   `gorm:"type:decimal(12,2);default:0.00" json:"wallet_balance"`
-	ApiKey        string    `gorm:"size:100;uniqueIndex" json:"api_key"`
-	ReferralCode  string    `gorm:"size:50" json:"referral_code"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID              uint       `gorm:"primaryKey" json:"id"`
+	Name            string     `gorm:"size:100;not null" json:"name"`
+	Email           string     `gorm:"size:150;uniqueIndex;not null" json:"email"`
+	Phone           string     `gorm:"size:30" json:"phone"`
+	Password        string     `gorm:"size:255;not null" json:"-"`
+	Role            string     `gorm:"size:30;default:'customer'" json:"role"` // admin, reseller, customer
+	WalletBalance   float64    `gorm:"type:decimal(12,2);default:0.00" json:"wallet_balance"`
+	ApiKey          string     `gorm:"size:100;uniqueIndex" json:"api_key"`
+	ReferralCode    string     `gorm:"size:50" json:"referral_code"`
+	Flags           string     `gorm:"size:100;default:'Verified'" json:"flags"` // e.g. "VerifiedGoogle", "Verified", "VIP", "Reseller"
+	IsSuspended     bool       `gorm:"default:false;index" json:"is_suspended"`
+	SuspendedReason string     `gorm:"size:255" json:"suspended_reason"`
+	SuspendedAt     *time.Time `json:"suspended_at"`
+	LastSeenAt      *time.Time `json:"last_seen_at"`
+	DiscountPercent float64    `gorm:"type:decimal(5,2);default:0.00" json:"discount_percent"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+
+	// Virtual fields for Admin View
+	TotalPaid         float64 `gorm:"-" json:"total_paid"`
+	LastPaidText      string  `gorm:"-" json:"last_paid_text"`
+	ActiveOrdersCount int64   `gorm:"-" json:"active_orders_count"`
+	LastSeenText      string  `gorm:"-" json:"last_seen_text"`
+	JoinedText        string  `gorm:"-" json:"joined_text"`
 }
 
 type Category struct {
@@ -61,6 +74,7 @@ type ProductPlan struct {
 	RegularPrice     float64   `gorm:"type:decimal(10,2);default:0.00" json:"regular_price"`
 	SalePrice        float64   `gorm:"type:decimal(10,2);not null" json:"sale_price"`
 	ResellerPrice    float64   `gorm:"type:decimal(10,2);default:0.00" json:"reseller_price"`
+	AllowPreorder    bool      `gorm:"default:true" json:"allow_preorder"`
 	SortOrder        int       `gorm:"default:0" json:"sort_order"`
 	IsActive         bool      `gorm:"default:true" json:"is_active"`
 	Stocks           []Stock   `gorm:"foreignKey:ProductPlanID" json:"stocks,omitempty"`
@@ -107,6 +121,8 @@ type Order struct {
 	PaymentStatus    string    `gorm:"size:30;default:'pending'" json:"payment_status"` // pending, paid, failed
 	OrderStatus      string    `gorm:"size:30;default:'processing'" json:"order_status"` // completed, processing, cancelled
 	DeliveredPayload string    `gorm:"type:text" json:"delivered_payload"` // ID:Pass or instructions shown to user
+	IsPreorder       bool      `gorm:"default:false;index" json:"is_preorder"`
+	PreorderNote     string    `gorm:"size:255" json:"preorder_note"`
 	SecretToken      string    `gorm:"size:80;uniqueIndex" json:"secret_token"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
@@ -180,4 +196,15 @@ type WarrantyClaim struct {
 	ReplacementPayload string    `gorm:"type:text" json:"replacement_payload"`
 	CreatedAt          time.Time `json:"created_at"`
 	UpdatedAt          time.Time `json:"updated_at"`
+}
+
+type SMSWebhookLog struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	Sender    string    `gorm:"size:80" json:"sender"`
+	RawSMS    string    `gorm:"type:text;not null" json:"raw_sms"`
+	ParsedTrx string    `gorm:"size:100" json:"parsed_trx"`
+	ParsedAmt float64   `gorm:"type:decimal(10,2)" json:"parsed_amt"`
+	Matched   bool      `gorm:"default:false" json:"matched"`
+	MatchNote string    `gorm:"size:255" json:"match_note"`
+	CreatedAt time.Time `json:"created_at"`
 }

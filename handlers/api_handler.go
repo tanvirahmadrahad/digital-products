@@ -7,11 +7,15 @@ import (
 
 	"elevate-digital-vault/database"
 	"elevate-digital-vault/models"
+	"elevate-digital-vault/services"
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 )
 
 func ApiAuthMiddleware(c *fiber.Ctx) error {
+	if strings.Contains(c.Path(), "sms-webhook") || strings.Contains(c.Path(), "sms/webhook") {
+		return c.Next()
+	}
 	apiKey := c.Get("X-API-KEY")
 	if apiKey == "" {
 		authHeader := c.Get("Authorization")
@@ -262,4 +266,165 @@ func ApiGetOrder(c *fiber.Ctx) error {
 		"credentials":       order.DeliveredPayload,
 		"created_at":        order.CreatedAt.Format(time.RFC3339),
 	})
+}
+
+// SMSForwarderInput maps JSON from Android SMS Forwarder / MacroDroid
+type SMSForwarderInput struct {
+	From      string `json:"from"`
+	Sender    string `json:"sender"`
+	Message   string `json:"message"`
+	Text      string `json:"text"`
+	Secret    string `json:"secret"`
+	Timestamp int64  `json:"timestamp"`
+}
+
+// HandleSMSWebhook processes incoming SMS notifications from Android phone
+func HandleSMSWebhook(c *fiber.Ctx) error {
+	var input SMSForwarderInput
+	if err := c.BodyParser(&input); err != nil {
+		input.Sender = c.FormValue("sender", c.FormValue("from"))
+		input.Message = c.FormValue("message", c.FormValue("text"))
+		input.Secret = c.FormValue("secret")
+	}
+
+	sender := input.Sender
+	if sender == "" {
+		sender = input.From
+	}
+	message := input.Message
+	if message == "" {
+		message = input.Text
+	}
+
+	secretKey := database.GetSetting("sms_gateway_secret", "")
+	providedSecret := input.Secret
+	if providedSecret == "" {
+		providedSecret = c.Get("X-Webhook-Secret")
+	}
+	if secretKey != "" && providedSecret != secretKey {
+		return c.Status(401).JSON(fiber.Map{
+			"ok":      false,
+			"code":    "UNAUTHORIZED",
+			"message": "Invalid SMS gateway webhook secret",
+		})
+	}
+
+	if message == "" {
+		return c.Status(400).JSON(fiber.Map{"ok": false, "code": "EMPTY_MESSAGE"})
+	}
+
+	parsed := services.ParseIncomingSMS(sender, message)
+
+	logEntry := models.SMSWebhookLog{
+		Sender:    sender,
+		RawSMS:    message,
+		ParsedTrx: parsed.TrxID,
+		ParsedAmt: parsed.Amount,
+		Matched:   false,
+	}
+
+	if parsed.IsValid {
+		trxUpper := strings.ToUpper(parsed.TrxID)
+
+		// 1. Check pending Order
+		var order models.Order
+		if err := database.DB.Preload("ProductPlan.Product").Where("UPPER(transaction_id) = ? AND payment_status = ?", trxUpper, "pending").First(&order).Error; err == nil {
+			if order.TotalAmount <= parsed.Amount+1.0 {
+				tx := database.DB.Begin()
+				order.PaymentStatus = "paid"
+
+				if order.ProductPlan.Product.DeliveryType == "auto" && order.DeliveredPayload == "" {
+					var stock models.Stock
+					if err := tx.Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).Order("id asc").First(&stock).Error; err == nil {
+						now := time.Now()
+						stock.IsSold = true
+						stock.SoldAt = &now
+						stock.OrderNumber = order.OrderNumber
+						tx.Save(&stock)
+
+						order.DeliveredPayload = stock.ItemContent
+						order.OrderStatus = "completed"
+					}
+				} else {
+					order.OrderStatus = "completed"
+				}
+
+				tx.Save(&order)
+				tx.Commit()
+
+				logEntry.Matched = true
+				logEntry.MatchNote = fmt.Sprintf("Matched Order #%s (%s)", order.OrderNumber, order.ProductName)
+				services.SendTelegramAlert(fmt.Sprintf("✅ Auto-matched SMS! Order #%s (৳%.2f) auto-approved via %s (TrxID: %s)", order.OrderNumber, parsed.Amount, parsed.Provider, parsed.TrxID))
+			}
+		}
+
+		// 2. Check pending Wallet Deposit
+		if !logEntry.Matched {
+			var wTx models.WalletTransaction
+			if err := database.DB.Where("UPPER(trx_id) = ? AND status = ?", trxUpper, "pending").First(&wTx).Error; err == nil {
+				tx := database.DB.Begin()
+				wTx.Status = "approved"
+				wTx.Note = fmt.Sprintf("%s (Auto-approved via SMS Gateway)", wTx.Note)
+				tx.Save(&wTx)
+
+				tx.Model(&models.User{}).Where("id = ?", wTx.UserID).Update("wallet_balance", gorm.Expr("wallet_balance + ?", wTx.Amount))
+				tx.Commit()
+
+				logEntry.Matched = true
+				logEntry.MatchNote = fmt.Sprintf("Matched Wallet Deposit #%d for User %d (৳%.2f)", wTx.ID, wTx.UserID, wTx.Amount)
+				services.SendTelegramAlert(fmt.Sprintf("💰 Auto-matched SMS! Deposit for User %d (৳%.2f) auto-credited via %s (TrxID: %s)", wTx.UserID, wTx.Amount, parsed.Provider, parsed.TrxID))
+			}
+		}
+	}
+
+	database.DB.Create(&logEntry)
+
+	return c.JSON(fiber.Map{
+		"ok":         true,
+		"status":     "processed",
+		"provider":   parsed.Provider,
+		"trx_id":     parsed.TrxID,
+		"amount":     parsed.Amount,
+		"matched":    logEntry.Matched,
+		"match_note": logEntry.MatchNote,
+	})
+}
+
+// TempMailPage renders disposable temp mail UI
+func TempMailPage(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+	admin := GetAdminUser(c)
+
+	initialEmail := services.GenerateRandomTempMail()
+	inbox := services.FetchTempMailInbox(initialEmail, 10)
+
+	return c.Render("store/temp_mail", fiber.Map{
+		"Title":        "টেম্প মেইল ও ওটিপি ভেরিফায়ার (Disposable Temp Mail & Live OTP)",
+		"User":         user,
+		"Admin":        admin,
+		"InitialEmail": initialEmail,
+		"Inbox":        inbox,
+		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
+		"WhatsApp":     database.GetSetting("whatsapp_number", "8801700000000"),
+	}, "layouts/main")
+}
+
+// ApiGenerateTempMail generates random email
+func ApiGenerateTempMail(c *fiber.Ctx) error {
+	newEmail := services.GenerateRandomTempMail()
+	return c.JSON(fiber.Map{
+		"ok":    true,
+		"email": newEmail,
+	})
+}
+
+// ApiGetTempMailInbox fetches latest emails and extracts OTP
+func ApiGetTempMailInbox(c *fiber.Ctx) error {
+	email := strings.TrimSpace(c.Query("email"))
+	if email == "" {
+		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "Email is required"})
+	}
+
+	inbox := services.FetchTempMailInbox(email, 15)
+	return c.JSON(inbox)
 }

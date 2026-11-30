@@ -51,6 +51,7 @@ func InitDB() *gorm.DB {
 		&models.Coupon{},
 		&models.RedeemCode{},
 		&models.WarrantyClaim{},
+		&models.SMSWebhookLog{},
 	)
 	if err != nil {
 		log.Fatalf("Failed to auto-migrate database: %v", err)
@@ -146,6 +147,44 @@ func SeedData() {
 			WalletBalance: 1540.00,
 			ApiKey:        "bmd_live_reseller_key_tawwpdyqPFrzH2LjJEw58X7ZBBOTIskw",
 			ReferralCode:  "VAULT-PRO-88",
+		})
+	}
+
+	var rabbi models.User
+	if err := DB.Where("email = ?", "oprabbi31@gmail.com").First(&rabbi).Error; err != nil {
+		twoHoursAgo := time.Now().Add(-2 * time.Hour)
+		hashedPass := HashPassword("password123")
+		newUser := models.User{
+			Name:          "Op Rabbi",
+			Email:         "oprabbi31@gmail.com",
+			Phone:         "01712345678",
+			Password:      hashedPass,
+			Role:          "customer",
+			WalletBalance: 0.00,
+			Flags:         "VerifiedGoogle",
+			IsSuspended:   false,
+			LastSeenAt:    &twoHoursAgo,
+			CreatedAt:     twoHoursAgo,
+		}
+		DB.Create(&newUser)
+
+		// Create 1 order for ৳180.00 placed 2 hours ago
+		DB.Create(&models.Order{
+			OrderNumber:      "EDV-1900-SRV",
+			UserID:           &newUser.ID,
+			CustomerName:     "Op Rabbi",
+			CustomerEmail:    "oprabbi31@gmail.com",
+			CustomerPhone:    "01712345678",
+			ProductName:      "Express VPN (1 Month Personal)",
+			PlanName:         "30 Days / 1 Month",
+			Quantity:         1,
+			TotalAmount:      180.00,
+			PaymentMethod:    "bkash",
+			PaymentStatus:    "paid",
+			OrderStatus:      "completed",
+			DeliveredPayload: "op_rabbi_express@vault.net : RabbiPass199#",
+			SecretToken:      "secret_rabbi_1900",
+			CreatedAt:        twoHoursAgo,
 		})
 	}
 

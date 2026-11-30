@@ -142,6 +142,32 @@
                 </div>
             </div>
 
+            <!-- Zero-Bot Android SMS Gateway (Self-Hosted Free Webhook) -->
+            <div class="pt-4 border-t border-slate-100 space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h4 class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-mobile-screen-button text-purple-600 text-sm"></i>
+                            <span>Android SMS Gateway Webhook (Zero-Bot MFS Forwarder)</span>
+                        </h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">অ্যান্ড্রয়েড ফোনে SMS Forwarder দিয়ে বিকাশ/নগদ/রকেট এসএমএস আসলে ট্রানজ্যাকশন আইডি ও টাকা মিলিয়ে স্বয়ংক্রিয় অর্ডার ও ডিপোজিট অ্যাপ্রুভ</p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">এসএমএস ফরওয়ার্ডার ওয়েবহুক URL (Webhook Endpoint):</label>
+                        <input type="text" readonly value="/api/v1/sms-webhook" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-mono text-purple-700 font-bold outline-none select-all">
+                        <span class="text-[10px] text-slate-400 block mt-1">অ্যান্ড্রয়েড SMS Forwarder অথবা MacroDroid অ্যাপে Webhook URL হিসেবে এই এন্ডপয়েন্টটি ব্যবহার করুন।</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Webhook Secret Key (Optional Security):</label>
+                        <input type="text" name="sms_gateway_secret" value="{{ index .Settings "sms_gateway_secret" }}" placeholder="যেমন: my_secret_token_123" class="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-800 outline-none">
+                    </div>
+                </div>
+            </div>
+
             <div class="pt-4">
                 <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-7 py-3 rounded-2xl font-bold text-xs sm:text-sm shadow-md transition">
                     সেটিংস সংরক্ষণ করুন

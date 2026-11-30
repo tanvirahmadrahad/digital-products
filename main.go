@@ -143,8 +143,30 @@ func main() {
 	app.Post("/admin/orders/approve/:id", handlers.AdminApproveOrder)
 	app.Get("/admin/reseller", handlers.AdminReseller)
 	app.Post("/admin/reseller/price/:id", handlers.AdminUpdateResellerPrice)
+	// Admin Users Management (Zero-Bot & Pterodactyl features)
 	app.Get("/admin/users", handlers.AdminUsers)
 	app.Post("/admin/users/update/:id", handlers.AdminUpdateUserBalance)
+	app.Post("/admin/users/suspend/:id", handlers.AdminSuspendUser)
+	app.Post("/admin/users/unsuspend/:id", handlers.AdminUnsuspendUser)
+	app.Post("/admin/users/add-balance/:id", handlers.AdminAddUserBalance)
+	app.Post("/admin/users/remove-balance/:id", handlers.AdminRemoveUserBalance)
+	app.Post("/admin/users/reset-password/:id", handlers.AdminResetUserPassword)
+	app.Post("/admin/users/discount/:id", handlers.AdminSetUserDiscount)
+	app.Post("/admin/users/delete/:id", handlers.AdminDeleteUser)
+
+	// Admin Backup Download
+	app.Get("/admin/backup/download", handlers.AdminDownloadBackup)
+
+	// Android SMS Gateway Webhook
+	app.Post("/api/v1/sms-webhook", handlers.HandleSMSWebhook)
+	app.Post("/api/v1/sms/webhook", handlers.HandleSMSWebhook)
+	app.Get("/api/v1/sms-webhook", handlers.HandleSMSWebhook)
+
+	// Temp Mail & Live OTP Extractor Tools
+	app.Get("/tools/temp-mail", handlers.TempMailPage)
+	app.Post("/api/tools/temp-mail/generate", handlers.ApiGenerateTempMail)
+	app.Get("/api/tools/temp-mail/inbox", handlers.ApiGetTempMailInbox)
+
 	app.Get("/admin/settings", handlers.AdminSettings)
 	app.Post("/admin/settings", handlers.AdminSettings)
 	app.Post("/admin/settings/test-telegram", handlers.AdminTestTelegram)

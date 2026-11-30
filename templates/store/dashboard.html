@@ -270,8 +270,8 @@
                                         {{ if eq .PaymentStatus "paid" }}<i class="fa-solid fa-check mr-1 text-[9px]"></i>পরিশোধিত{{ else }}পেন্ডিং{{ end }}
                                     </span>
                                     <!-- Order Status -->
-                                    <span class="text-[10px] font-black px-2.5 py-1 rounded-full {{ if eq .OrderStatus "completed" }}bg-emerald-100 text-emerald-800 border border-emerald-300{{ else }}bg-amber-100 text-amber-800 border border-amber-300{{ end }}">
-                                        {{ if eq .OrderStatus "completed" }}<i class="fa-solid fa-bolt mr-1 text-amber-500"></i>ডেলিভার্ড{{ else }}<i class="fa-solid fa-clock-rotate-left mr-1"></i>প্রসেসিং{{ end }}
+                                    <span class="text-[10px] font-black px-2.5 py-1 rounded-full {{ if eq .OrderStatus "completed" }}bg-emerald-100 text-emerald-800 border border-emerald-300{{ else if eq .OrderStatus "preorder" }}bg-purple-100 text-purple-800 border border-purple-300{{ else }}bg-amber-100 text-amber-800 border border-amber-300{{ end }}">
+                                        {{ if eq .OrderStatus "completed" }}<i class="fa-solid fa-bolt mr-1 text-amber-500"></i>ডেলিভার্ড{{ else if eq .OrderStatus "preorder" }}<i class="fa-solid fa-hourglass-half mr-1 text-purple-600"></i>প্রি-অর্ডার (অটো ডেলিভারি কিউ){{ else }}<i class="fa-solid fa-clock-rotate-left mr-1"></i>প্রসেসিং{{ end }}
                                     </span>
                                 </div>
 
@@ -283,6 +283,17 @@
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Pre-Order Status Notice -->
+                        {{ if eq .OrderStatus "preorder" }}
+                            <div class="bg-purple-50/90 border border-purple-200 rounded-2xl p-4 text-xs space-y-1.5">
+                                <div class="flex items-center gap-2 text-purple-900 font-black">
+                                    <i class="fa-solid fa-hourglass-half text-purple-600"></i>
+                                    <span>প্রি-অর্ডার কিউতে সংরক্ষিত রয়েছে</span>
+                                </div>
+                                <p class="text-[11px] text-purple-700 font-medium">এই প্ল্যানটি বর্তমানে স্টক-আউট ছিল। অ্যাডমিন প্যানেলে নতুন স্টক আপলোড হওয়ামাত্রই আপনার অ্যাকাউন্টে স্বয়ংক্রিয়ভাবে আইডি-পাসওয়ার্ড ডেলিভারি হয়ে যাবে।</p>
+                            </div>
+                        {{ end }}
 
                         <!-- Credentials Box (Clean, Luxury Dark Card with Eye Toggle & Format) -->
                         {{ if .DeliveredPayload }}

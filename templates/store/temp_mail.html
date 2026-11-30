@@ -1,0 +1,260 @@
+<div class="max-w-5xl mx-auto px-4 py-8 space-y-6" x-data="{
+    email: '{{ .InitialEmail }}',
+    mailList: [],
+    latestOTP: '{{ .Inbox.LatestOTP }}',
+    count: {{ .Inbox.Count }},
+    loading: false,
+    autoRefresh: true,
+    copied: false,
+    otpCopied: false,
+    activeMail: null,
+    timer: null,
+
+    init() {
+        this.fetchInbox();
+        this.startAutoRefresh();
+    },
+
+    startAutoRefresh() {
+        if (this.timer) clearInterval(this.timer);
+        this.timer = setInterval(() => {
+            if (this.autoRefresh) {
+                this.fetchInbox(true);
+            }
+        }, 3500);
+    },
+
+    copyEmail() {
+        navigator.clipboard.writeText(this.email);
+        this.copied = true;
+        setTimeout(() => this.copied = false, 2000);
+    },
+
+    copyOTP(otp) {
+        if (!otp) return;
+        navigator.clipboard.writeText(otp);
+        this.otpCopied = true;
+        setTimeout(() => this.otpCopied = false, 2000);
+    },
+
+    async generateNew() {
+        this.loading = true;
+        try {
+            const res = await fetch('/api/tools/temp-mail/generate', { method: 'POST' });
+            const data = await res.json();
+            if (data.ok && data.email) {
+                this.email = data.email;
+                this.mailList = [];
+                this.latestOTP = '';
+                this.count = 0;
+                this.fetchInbox();
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            this.loading = false;
+        }
+    },
+
+    async fetchInbox(silent = false) {
+        if (!silent) this.loading = true;
+        try {
+            const res = await fetch('/api/tools/temp-mail/inbox?email=' + encodeURIComponent(this.email));
+            const data = await res.json();
+            if (data.success) {
+                this.mailList = data.mail_list || [];
+                this.count = data.count || 0;
+                if (data.latest_otp) {
+                    this.latestOTP = data.latest_otp;
+                }
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            if (!silent) this.loading = false;
+        }
+    }
+}">
+
+    <!-- Breadcrumb & Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
+        <div>
+            <div class="flex items-center gap-2 text-xs font-bold text-slate-500 mb-1">
+                <a href="/" class="hover:text-emerald-600">হোমপেজ</a>
+                <span>/</span>
+                <span class="text-slate-800">ফ্রি টুলস</span>
+            </div>
+            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+                <i class="fa-solid fa-envelope-open-text text-emerald-600"></i>
+                <span>টেম্প মেইল ও ওটিপি এক্সট্রাক্টর (Disposable Mail & Live OTP)</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">যেকোনো ভিপিএন, সোশ্যাল ও ওয়েব সার্ভিসের ভেরিফিকেশন ওটিপি (OTP) সরাসরি স্ক্রিনে লাইভ দেখার টুল</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <a href="https://wa.me/{{ .WhatsApp }}" target="_blank" class="px-3 py-1.5 rounded-xl border border-emerald-300 text-emerald-700 bg-emerald-50 text-xs font-bold hover:bg-emerald-100 transition flex items-center gap-1.5">
+                <i class="fa-brands fa-whatsapp text-sm"></i>
+                <span>হেল্পলাইন</span>
+            </a>
+            {{ if .Admin }}
+                <a href="/admin/users" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span>এডমিন প্যানেল</span>
+                </a>
+            {{ end }}
+        </div>
+    </div>
+
+    <!-- Email Generator Box -->
+    <div class="bg-gradient-to-br from-slate-900 to-slate-800 rounded-3xl p-6 text-white shadow-xl shadow-slate-900/10 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span class="text-xs font-black tracking-wider uppercase text-emerald-400 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span>আপনার সক্রিয় ডিসপোজেবল ইমেইল এড্রেস</span>
+            </span>
+            <div class="flex items-center gap-2">
+                <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer font-bold select-none">
+                    <input type="checkbox" x-model="autoRefresh" class="rounded text-emerald-500 focus:ring-0">
+                    <span>লাইভ অটো-রিফ্রেশ</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div class="relative flex-1">
+                <i class="fa-solid fa-at absolute left-4 top-3.5 text-slate-400 text-sm"></i>
+                <input 
+                    type="text" 
+                    readonly 
+                    :value="email" 
+                    class="w-full bg-slate-800/90 border border-slate-700 rounded-2xl pl-11 pr-4 py-3 text-sm font-black text-amber-300 font-mono outline-none select-all"
+                >
+            </div>
+            <button 
+                type="button" 
+                @click="copyEmail()" 
+                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black px-5 py-3 rounded-2xl text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/30"
+            >
+                <i class="fa-solid" :class="copied ? 'fa-check text-green-950' : 'fa-copy'"></i>
+                <span x-text="copied ? 'কপি হয়েছে!' : 'মেইল কপি করুন'"></span>
+            </button>
+            <button 
+                type="button" 
+                @click="generateNew()" 
+                :disabled="loading"
+                class="bg-slate-700 hover:bg-slate-600 text-white font-bold px-4 py-3 rounded-2xl text-xs transition flex items-center justify-center gap-2"
+                title="নতুন ইমেইল তৈরি করুন"
+            >
+                <i class="fa-solid fa-arrows-rotate" :class="{ 'animate-spin': loading }"></i>
+                <span>নতুন মেইল</span>
+            </button>
+            <button 
+                type="button" 
+                @click="fetchInbox()" 
+                :disabled="loading"
+                class="bg-slate-700 hover:bg-slate-600 text-white font-bold px-4 py-3 rounded-2xl text-xs transition flex items-center justify-center gap-2"
+                title="ইনবক্স রিফ্রেশ"
+            >
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>রিফ্রেশ</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Live OTP Banner Card (If OTP Extracted) -->
+    <div x-show="latestOTP" x-cloak class="bg-gradient-to-r from-emerald-500 to-teal-600 rounded-3xl p-6 text-white shadow-xl shadow-emerald-600/20 flex flex-col md:flex-row items-center justify-between gap-4 animate-bounce-subtle">
+        <div class="flex items-center gap-4 text-center md:text-left">
+            <div class="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-3xl font-black shrink-0">
+                <i class="fa-solid fa-shield-halved text-amber-300"></i>
+            </div>
+            <div>
+                <span class="text-xs font-black uppercase tracking-wider text-emerald-100 block">লেটেস্ট ভেরিফিকেশন ওটিপি কোড (Live Detected OTP):</span>
+                <span class="text-3xl sm:text-4xl font-black tracking-widest font-mono text-white select-all block mt-0.5" x-text="latestOTP"></span>
+            </div>
+        </div>
+        <button 
+            type="button" 
+            @click="copyOTP(latestOTP)" 
+            class="bg-white text-emerald-900 hover:bg-slate-100 font-black px-6 py-3.5 rounded-2xl text-xs shadow-lg transition flex items-center gap-2 shrink-0"
+        >
+            <i class="fa-solid" :class="otpCopied ? 'fa-check text-emerald-600' : 'fa-copy'"></i>
+            <span x-text="otpCopied ? 'ওটিপি কপি হয়েছে!' : 'ওটিপি কোড কপি করুন'"></span>
+        </button>
+    </div>
+
+    <!-- Inbox Messages Section -->
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden space-y-0">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-inbox text-emerald-600"></i>
+                <h2 class="text-sm font-black text-slate-800">ইনকামিং মেসেজ ও ভেরিফিকেশন ইনবক্স</h2>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600" x-text="count + ' টি মেইল'"></span>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-slate-400 font-bold">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>স্বয়ংক্রিয়ভাবে ইনবক্স চেক হচ্ছে</span>
+            </div>
+        </div>
+
+        <!-- Empty state -->
+        <div x-show="mailList.length === 0" class="p-12 text-center text-slate-400 space-y-3">
+            <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-xl">
+                <i class="fa-regular fa-envelope"></i>
+            </div>
+            <p class="text-xs font-bold text-slate-600">এখনো কোনো ইমেইল আসেনি।</p>
+            <p class="text-[11px] text-slate-400 max-w-sm mx-auto">উপরের ইমেইল এড্রেসটি কপি করে যেকোনো সাইটে পেস্ট করুন। ওটিপি অথবা কনফার্মেশন কোড পাঠানো হলে এখানে সরাসরি প্রদর্শিত হবে।</p>
+        </div>
+
+        <!-- Mail List -->
+        <div x-show="mailList.length > 0" class="divide-y divide-slate-100">
+            <template x-for="mail in mailList" :key="mail.mail_id">
+                <div class="p-5 hover:bg-slate-50 transition cursor-pointer" @click="activeMail = (activeMail === mail.mail_id ? null : mail.mail_id)">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                                <i class="fa-solid fa-envelope"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-xs font-black text-slate-900" x-text="mail.from"></span>
+                                    <template x-if="mail.otp">
+                                        <span class="text-[11px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md flex items-center gap-1">
+                                            <i class="fa-solid fa-key text-[9px]"></i>
+                                            <span>OTP: <span x-text="mail.otp" class="font-mono"></span></span>
+                                        </span>
+                                    </template>
+                                </div>
+                                <span class="text-xs font-bold text-slate-700 block mt-1" x-text="mail.subject"></span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 self-end sm:self-center">
+                            <span class="text-[11px] text-slate-400 font-medium" x-text="mail.date"></span>
+                            <template x-if="mail.otp">
+                                <button 
+                                    type="button" 
+                                    @click.stop="copyOTP(mail.otp)" 
+                                    class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1"
+                                >
+                                    <i class="fa-solid fa-copy text-[10px]"></i>
+                                    <span>কপি ওটিপি</span>
+                                </button>
+                            </template>
+                            <i class="fa-solid text-slate-400 text-xs transition" :class="activeMail === mail.mail_id ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                        </div>
+                    </div>
+
+                    <!-- Expanded Mail Content -->
+                    <div x-show="activeMail === mail.mail_id" x-collapse class="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-700 bg-slate-50/70 p-4 rounded-2xl space-y-2">
+                        <div class="flex items-center justify-between text-[11px] text-slate-500 font-bold">
+                            <span>প্রেরক: <span x-text="mail.from" class="text-slate-800"></span></span>
+                            <span>তারিখ: <span x-text="mail.date" class="text-slate-800"></span></span>
+                        </div>
+                        <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 font-mono text-[11px] whitespace-pre-wrap select-all text-slate-800" x-text="mail.text || mail.subject"></div>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+</div>

@@ -317,10 +317,13 @@ func CreateOrder(c *fiber.Ctx) error {
 		quantity = q
 	}
 
-	// Validate available stock limit: cannot order more than available stock
+	// Validate available stock limit: allow pre-order if stock is 0
 	var availableStockCount int64
 	database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).Count(&availableStockCount)
-	if availableStockCount > 0 && int64(quantity) > availableStockCount {
+	isPreorder := false
+	if availableStockCount == 0 {
+		isPreorder = true
+	} else if int64(quantity) > availableStockCount {
 		return c.Status(400).SendString(fmt.Sprintf("দুঃখিত! এই প্ল্যানে মাত্র %d টি স্টক মজুদ রয়েছে। আপনি সর্বোচ্চ %d টি নির্বাচন করতে পারবেন।", availableStockCount, availableStockCount))
 	}
 
@@ -334,7 +337,7 @@ func CreateOrder(c *fiber.Ctx) error {
 	}
 	totalAmount := unitPrice * float64(quantity)
 
-	// Coupon code discount application
+	// User-specific VIP discount or Coupon code discount
 	couponCode := strings.ToUpper(strings.TrimSpace(c.FormValue("coupon_code")))
 	var discountAmount float64 = 0
 	var validCoupon *models.Coupon
@@ -363,6 +366,15 @@ func CreateOrder(c *fiber.Ctx) error {
 					}
 				}
 			}
+		}
+	} else if user != nil && user.DiscountPercent > 0 {
+		// Auto apply user-specific discount
+		userDiscount := totalAmount * (user.DiscountPercent / 100.0)
+		discountAmount = userDiscount
+		couponCode = fmt.Sprintf("VIP-%.0f%%", user.DiscountPercent)
+		totalAmount = totalAmount - discountAmount
+		if totalAmount < 0 {
+			totalAmount = 0
 		}
 	}
 
@@ -449,6 +461,12 @@ func CreateOrder(c *fiber.Ctx) error {
 				order.DeliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
 			}
 		}
+	}
+
+	if isPreorder {
+		order.IsPreorder = true
+		order.OrderStatus = "preorder"
+		order.PreorderNote = "স্টক শূন্য। নতুন স্টক যুক্ত হওয়ামাত্র স্বয়ংক্রিয়ভাবে ডেলিভারি হবে।"
 	}
 
 	if err := tx.Create(&order).Error; err != nil {

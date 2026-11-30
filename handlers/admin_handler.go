@@ -3,6 +3,7 @@ package handlers
 import (
 	"crypto/rand"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -238,7 +239,34 @@ func AdminAddStock(c *fiber.Ctx) error {
 		count++
 	}
 
-	return c.Redirect(fmt.Sprintf("/admin/stock-vault?plan_id=%d&success=সফলভাবে+%dটি+স্টক+ভল্টে+যোগ+করা+হয়েছে!", planID, count))
+	// Auto-fulfill pending pre-orders on this plan!
+	var pendingPreorders []models.Order
+	database.DB.Where("product_plan_id = ? AND order_status = 'preorder'", planID).Order("id asc").Find(&pendingPreorders)
+	var fulfilledPreordersCount int
+	for i := range pendingPreorders {
+		po := &pendingPreorders[i]
+		var availStock models.Stock
+		if err := database.DB.Where("product_plan_id = ? AND is_sold = ?", planID, false).Order("id asc").First(&availStock).Error; err == nil {
+			nowTime := time.Now()
+			availStock.IsSold = true
+			availStock.SoldAt = &nowTime
+			availStock.OrderNumber = po.OrderNumber
+			database.DB.Save(&availStock)
+
+			po.DeliveredPayload = availStock.ItemContent
+			po.OrderStatus = "completed"
+			po.PaymentStatus = "paid"
+			database.DB.Save(po)
+			fulfilledPreordersCount++
+		}
+	}
+
+	successMsg := fmt.Sprintf("সফলভাবে %dটি স্টক ভল্টে যোগ করা হয়েছে!", count)
+	if fulfilledPreordersCount > 0 {
+		successMsg += fmt.Sprintf(" সাথে %dটি প্রি-অর্ডার স্বয়ংক্রিয়ভাবে ডেলিভারি সম্পন্ন হয়েছে!", fulfilledPreordersCount)
+	}
+
+	return c.Redirect(fmt.Sprintf("/admin/stock-vault?plan_id=%d&success=%s", planID, successMsg))
 }
 
 // AdminDeleteStock removes an unsold stock entry
@@ -267,10 +295,14 @@ func AdminOrders(c *fiber.Ctx) error {
 	}
 
 	statusFilter := c.Query("status", "all")
+	userIDFilter := c.Query("user_id")
 	ordersQuery := database.DB.Preload("ProductPlan.Product").Preload("User")
 
 	if statusFilter != "all" {
 		ordersQuery = ordersQuery.Where("order_status = ?", statusFilter)
+	}
+	if userIDFilter != "" {
+		ordersQuery = ordersQuery.Where("user_id = ?", userIDFilter)
 	}
 
 	var orders []models.Order
@@ -281,6 +313,7 @@ func AdminOrders(c *fiber.Ctx) error {
 		"Admin":        admin,
 		"Orders":       orders,
 		"StatusFilter": statusFilter,
+		"UserIDFilter": userIDFilter,
 		"Success":      c.Query("success"),
 	}, "layouts/admin")
 }
@@ -325,25 +358,371 @@ func AdminApproveOrder(c *fiber.Ctx) error {
 	return c.Redirect("/admin/orders?success=অর্ডার+অনুমোদিত+এবং+স্টক+ডেলিভার+হয়েছে")
 }
 
-// AdminUsers lists registered users and manages balances
+// FormatTimeAgo formats a time into a human-readable relative string
+func FormatTimeAgo(t time.Time) string {
+	diff := time.Since(t)
+	if diff < time.Minute {
+		return "just now"
+	} else if diff < time.Hour {
+		mins := int(diff.Minutes())
+		if mins <= 1 {
+			return "1 min ago"
+		}
+		return fmt.Sprintf("%d mins ago", mins)
+	} else if diff < 24*time.Hour {
+		hours := int(diff.Hours())
+		if hours <= 1 {
+			return "1 hour ago"
+		}
+		return fmt.Sprintf("%d hours ago", hours)
+	} else if diff < 30*24*time.Hour {
+		days := int(diff.Hours() / 24)
+		if days <= 1 {
+			return "1 day ago"
+		}
+		return fmt.Sprintf("%d days ago", days)
+	}
+	return t.Format("Jan 02, 2006")
+}
+
+// AdminUsers lists registered users with full zero-bot/pterodactyl metrics
 func AdminUsers(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
 		return c.Redirect("/admin/login")
 	}
 
+	search := strings.TrimSpace(c.Query("q"))
+	roleFilter := strings.TrimSpace(c.Query("role"))
+	statusFilter := strings.TrimSpace(c.Query("status"))
+
+	query := database.DB.Model(&models.User{})
+	if search != "" {
+		like := "%" + search + "%"
+		query = query.Where("name LIKE ? OR email LIKE ? OR phone LIKE ?", like, like, like)
+	}
+	if roleFilter != "" && roleFilter != "all" {
+		query = query.Where("role = ?", roleFilter)
+	}
+	if statusFilter == "active" {
+		query = query.Where("is_suspended = ?", false)
+	} else if statusFilter == "suspended" {
+		query = query.Where("is_suspended = ?", true)
+	}
+
 	var users []models.User
-	database.DB.Order("id desc").Find(&users)
+	query.Order("id desc").Find(&users)
+
+	var totalWalletSum float64
+	var totalUsersCount int64
+	var activeUsersCount, suspendedUsersCount int64
+	var totalPlatformPaid float64
+
+	database.DB.Model(&models.User{}).Count(&totalUsersCount)
+	database.DB.Model(&models.User{}).Select("COALESCE(SUM(wallet_balance), 0)").Scan(&totalWalletSum)
+	database.DB.Model(&models.Order{}).Where("payment_status = ?", "paid").Select("COALESCE(SUM(total_amount), 0)").Scan(&totalPlatformPaid)
+	database.DB.Model(&models.User{}).Where("is_suspended = ?", false).Count(&activeUsersCount)
+	database.DB.Model(&models.User{}).Where("is_suspended = ?", true).Count(&suspendedUsersCount)
+
+	for i := range users {
+		u := &users[i]
+		// 1. Total Paid & Last Paid Time
+		var paidSum float64
+		database.DB.Model(&models.Order{}).Where("user_id = ? AND payment_status = ?", u.ID, "paid").Select("COALESCE(SUM(total_amount), 0)").Scan(&paidSum)
+		u.TotalPaid = paidSum
+
+		var lastPaidOrder models.Order
+		if err := database.DB.Where("user_id = ? AND payment_status = ?", u.ID, "paid").Order("created_at desc").First(&lastPaidOrder).Error; err == nil {
+			u.LastPaidText = "last " + FormatTimeAgo(lastPaidOrder.CreatedAt)
+		} else {
+			u.LastPaidText = "—"
+		}
+
+		// 2. Active Orders / Servers Count
+		var orderCount int64
+		database.DB.Model(&models.Order{}).Where("user_id = ?", u.ID).Count(&orderCount)
+		u.ActiveOrdersCount = orderCount
+
+		// 3. LastSeenText
+		if u.LastSeenAt != nil {
+			if time.Since(*u.LastSeenAt) < 5*time.Minute {
+				u.LastSeenText = "seen just now"
+			} else {
+				u.LastSeenText = "seen " + FormatTimeAgo(*u.LastSeenAt)
+			}
+		} else {
+			u.LastSeenText = "seen " + FormatTimeAgo(u.CreatedAt)
+		}
+
+		// 4. JoinedText
+		u.JoinedText = fmt.Sprintf("%s (%s)", u.CreatedAt.Format("Jan 02, 2006"), FormatTimeAgo(u.CreatedAt))
+
+		// 5. Flags
+		if u.Flags == "" {
+			if strings.HasSuffix(strings.ToLower(u.Email), "@gmail.com") {
+				u.Flags = "VerifiedGoogle"
+			} else {
+				u.Flags = "Verified"
+			}
+		}
+	}
 
 	return c.Render("admin/users", fiber.Map{
-		"Title":   "User Management — Elevate Admin",
-		"Admin":   admin,
-		"Users":   users,
-		"Success": c.Query("success"),
+		"Title":               "Users & Client Management — Elevate Admin",
+		"Admin":               admin,
+		"Users":               users,
+		"TotalUsersCount":     totalUsersCount,
+		"ActiveUsersCount":    activeUsersCount,
+		"SuspendedUsersCount": suspendedUsersCount,
+		"TotalWalletSum":      totalWalletSum,
+		"TotalPlatformPaid":   totalPlatformPaid,
+		"Search":              search,
+		"RoleFilter":          roleFilter,
+		"StatusFilter":        statusFilter,
+		"Success":             c.Query("success"),
+		"Error":               c.Query("error"),
 	}, "layouts/admin")
 }
 
-// AdminUpdateUserBalance adds/sets user wallet balance
+// AdminSuspendUser suspends account with a reason note
+func AdminSuspendUser(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	userID := c.Params("id")
+	reason := strings.TrimSpace(c.FormValue("reason"))
+	if reason == "" {
+		reason = "অ্যাকাউন্ট নিয়ম লঙ্ঘনের কারণে সাময়িক স্থগিত করা হয়েছে।"
+	}
+
+	var user models.User
+	if err := database.DB.First(&user, userID).Error; err != nil {
+		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
+	}
+
+	if user.Role == "admin" && user.ID == admin.ID {
+		return c.Redirect("/admin/users?error=নিজের+এডমিন+আইডি+সাসপেন্ড+করা+সম্ভব+নয়")
+	}
+
+	now := time.Now()
+	user.IsSuspended = true
+	user.SuspendedReason = reason
+	user.SuspendedAt = &now
+	database.DB.Save(&user)
+
+	return c.Redirect(fmt.Sprintf("/admin/users?success=ইউজার+%s-কে+সাসপেন্ড+করা+হয়েছে।+নোট:+%s", user.Name, reason))
+}
+
+// AdminUnsuspendUser removes suspension with an unsuspend note
+func AdminUnsuspendUser(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	userID := c.Params("id")
+	note := strings.TrimSpace(c.FormValue("note"))
+
+	var user models.User
+	if err := database.DB.First(&user, userID).Error; err != nil {
+		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
+	}
+
+	user.IsSuspended = false
+	user.SuspendedReason = ""
+	user.SuspendedAt = nil
+	database.DB.Save(&user)
+
+	msg := fmt.Sprintf("ইউজার %s-এর সাসপেনশন সফলভাবে প্রত্যাহার করা হয়েছে।", user.Name)
+	if note != "" {
+		msg += " নোট: " + note
+	}
+	return c.Redirect("/admin/users?success=" + msg)
+}
+
+// AdminAddUserBalance adds funds to user wallet with mandatory audit note
+func AdminAddUserBalance(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	userID := c.Params("id")
+	amountStr := strings.TrimSpace(c.FormValue("amount"))
+	note := strings.TrimSpace(c.FormValue("note"))
+	if note == "" {
+		note = "এডমিন কর্তৃক ম্যানুয়াল ব্যালেন্স ক্রেডিট"
+	}
+
+	amount, err := strconv.ParseFloat(amountStr, 64)
+	if err != nil || amount <= 0 {
+		return c.Redirect("/admin/users?error=সঠিক+টাকার+পরিমাণ+দিন")
+	}
+
+	var user models.User
+	if err := database.DB.First(&user, userID).Error; err != nil {
+		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
+	}
+
+	tx := database.DB.Begin()
+	user.WalletBalance += amount
+	if err := tx.Save(&user).Error; err != nil {
+		tx.Rollback()
+		return c.Redirect("/admin/users?error=ব্যালেন্স+যোগ+ব্যর্থ+হয়েছে")
+	}
+
+	tx.Create(&models.WalletTransaction{
+		UserID: user.ID,
+		Type:   "deposit",
+		Amount: amount,
+		Status: "approved",
+		TrxID:  fmt.Sprintf("ADM-%d", time.Now().Unix()),
+		Note:   fmt.Sprintf("[Admin Add] %s (by %s)", note, admin.Name),
+	})
+	tx.Commit()
+
+	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+ওয়ালেটে+৳%.2f+যোগ+করা+হয়েছে।+(নোট:+%s)", user.Name, amount, note))
+}
+
+// AdminRemoveUserBalance deducts funds from user wallet with mandatory audit note
+func AdminRemoveUserBalance(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	userID := c.Params("id")
+	amountStr := strings.TrimSpace(c.FormValue("amount"))
+	note := strings.TrimSpace(c.FormValue("note"))
+	if note == "" {
+		note = "এডমিন কর্তৃক ব্যালেন্স সমন্বয় / চার্জব্যাক"
+	}
+
+	amount, err := strconv.ParseFloat(amountStr, 64)
+	if err != nil || amount <= 0 {
+		return c.Redirect("/admin/users?error=সঠিক+টাকার+পরিমাণ+দিন")
+	}
+
+	var user models.User
+	if err := database.DB.First(&user, userID).Error; err != nil {
+		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
+	}
+
+	if user.WalletBalance < amount {
+		amount = user.WalletBalance
+	}
+
+	tx := database.DB.Begin()
+	user.WalletBalance -= amount
+	if err := tx.Save(&user).Error; err != nil {
+		tx.Rollback()
+		return c.Redirect("/admin/users?error=ব্যালেন্স+কাটা+ব্যর্থ+হয়েছে")
+	}
+
+	tx.Create(&models.WalletTransaction{
+		UserID: user.ID,
+		Type:   "deduct",
+		Amount: amount,
+		Status: "approved",
+		TrxID:  fmt.Sprintf("ADMDED-%d", time.Now().Unix()),
+		Note:   fmt.Sprintf("[Admin Deduct] %s (by %s)", note, admin.Name),
+	})
+	tx.Commit()
+
+	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+ওয়ালেট+থেকে+৳%.2f+কেটে+নেওয়া+হয়েছে।+(নোট:+%s)", user.Name, amount, note))
+}
+
+// AdminResetUserPassword sets or auto-generates a new password for the user
+func AdminResetUserPassword(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	userID := c.Params("id")
+	newPassword := strings.TrimSpace(c.FormValue("new_password"))
+	if newPassword == "" {
+		newPassword = fmt.Sprintf("Vault%s#%d", strings.ToUpper(randomToken(3)), time.Now().Unix()%1000)
+	}
+
+	var user models.User
+	if err := database.DB.First(&user, userID).Error; err != nil {
+		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
+	}
+
+	user.Password = database.HashPassword(newPassword)
+	database.DB.Save(&user)
+
+	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+নতুন+পাসওয়ার্ড:+%s+(কপি+করে+ইউজারকে+দিন)", user.Name, newPassword))
+}
+
+// AdminSetUserDiscount sets a user-specific VIP/Wholesale discount percentage
+func AdminSetUserDiscount(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	userID := c.Params("id")
+	discountStr := strings.TrimSpace(c.FormValue("discount_percent"))
+	role := strings.TrimSpace(c.FormValue("role"))
+	flags := strings.TrimSpace(c.FormValue("flags"))
+
+	var user models.User
+	if err := database.DB.First(&user, userID).Error; err != nil {
+		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
+	}
+
+	if discountStr != "" {
+		if d, err := strconv.ParseFloat(discountStr, 64); err == nil && d >= 0 && d <= 100 {
+			user.DiscountPercent = d
+		}
+	}
+	if role != "" {
+		user.Role = role
+	}
+	if flags != "" {
+		user.Flags = flags
+	}
+
+	database.DB.Save(&user)
+	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+রোল+ও+ডিসকাউন্ট+তথ্য+আপডেট+হয়েছে", user.Name))
+}
+
+// AdminDeleteUser removes user account safely
+func AdminDeleteUser(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	userID := c.Params("id")
+	var user models.User
+	if err := database.DB.First(&user, userID).Error; err != nil {
+		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
+	}
+
+	if user.Role == "admin" && user.ID == admin.ID {
+		return c.Redirect("/admin/users?error=নিজের+এডমিন+অ্যাকাউন্ট+ডিলিট+করা+যাবে+না")
+	}
+
+	database.DB.Delete(&user)
+	return c.Redirect(fmt.Sprintf("/admin/users?success=ইউজার+%s-এর+অ্যাকাউন্ট+সফলভাবে+মুছে+ফেলা+হয়েছে", user.Name))
+}
+
+// AdminDownloadBackup downloads the sqlite database file
+func AdminDownloadBackup(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	dbFile := "elevate_vault.db"
+	if _, err := os.Stat(dbFile); os.IsNotExist(err) {
+		return c.Status(404).SendString("ডাটাবেজ ফাইল পাওয়া যায়নি।")
+	}
+
+	filename := fmt.Sprintf("elevate_vault_backup_%s.db", time.Now().Format("2006-01-02_150405"))
+	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
+	return c.SendFile(dbFile)
+}
+
+// AdminUpdateUserBalance adds/sets user wallet balance (legacy compat)
 func AdminUpdateUserBalance(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {

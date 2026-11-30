@@ -1,69 +1,582 @@
-<div class="space-y-6">
+<div class="space-y-6" x-data="{
+    activeModal: null,
+    selectedUser: null,
+    openSuspendModal(u) { this.selectedUser = u; this.activeModal = 'suspend'; },
+    openUnsuspendModal(u) { this.selectedUser = u; this.activeModal = 'unsuspend'; },
+    openAddBalanceModal(u) { this.selectedUser = u; this.activeModal = 'addBalance'; },
+    openRemoveBalanceModal(u) { this.selectedUser = u; this.activeModal = 'removeBalance'; },
+    openResetPasswordModal(u) { this.selectedUser = u; this.activeModal = 'resetPassword'; },
+    openDiscountModal(u) { this.selectedUser = u; this.activeModal = 'discount'; },
+    openDeleteModal(u) { this.selectedUser = u; this.activeModal = 'delete'; },
+    closeModal() { this.activeModal = null; this.selectedUser = null; }
+}">
 
-    <div class="flex items-center justify-between">
+    <!-- Page Header & Action Bar -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
-                <i class="fa-solid fa-users text-emerald-600"></i>
-                <span>ইউজার ও ওয়ালেট ব্যালেন্স (Users & Wallets)</span>
+                <i class="fa-solid fa-users-gear text-emerald-600"></i>
+                <span>ইউজার ও ক্লায়েন্ট ম্যানেজমেন্ট (Zero-Bot Client Engine)</span>
             </h1>
-            <p class="text-xs text-slate-500 mt-0.5">কাস্টমার ও রিসেলারদের ব্যালেন্স রিচার্জ ও ভূমিকা নিয়ন্ত্রণ</p>
+            <p class="text-xs text-slate-500 mt-1 font-medium">কাস্টমার, রিসেলার এবং ইউজারদের ওয়ালেট ব্যালেন্স, সাসপেনশন, পাসওয়ার্ড রিসেট ও পারচেজ কন্ট্রোল</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <a href="/admin/backup/download" class="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm">
+                <i class="fa-solid fa-download text-amber-400"></i>
+                <span>ডাটাবেজ ব্যাকআপ (.db)</span>
+            </a>
+            <a href="/tools/temp-mail" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-sm shadow-emerald-600/30">
+                <i class="fa-solid fa-envelope-open-text"></i>
+                <span>টেম্প মেইল ও ওটিপি টুল</span>
+            </a>
         </div>
     </div>
 
+    <!-- Feedback Alerts -->
     {{ if .Success }}
         <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
-            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <i class="fa-solid fa-circle-check text-emerald-600 text-sm"></i>
             <span>{{ .Success }}</span>
         </div>
     {{ end }}
 
+    {{ if .Error }}
+        <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-red-600 text-sm"></i>
+            <span>{{ .Error }}</span>
+        </div>
+    {{ end }}
+
+    <!-- Metric Summary Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg font-bold">
+                <i class="fa-solid fa-users"></i>
+            </div>
+            <div>
+                <span class="text-[11px] font-bold text-slate-500 block uppercase tracking-wider">মোট রেজিস্টার্ড ইউজার</span>
+                <span class="text-xl font-black text-slate-900">{{ .TotalUsersCount }} জন</span>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg font-bold">
+                <i class="fa-solid fa-wallet"></i>
+            </div>
+            <div>
+                <span class="text-[11px] font-bold text-slate-500 block uppercase tracking-wider">ইউজার ওয়ালেট রিজার্ভ</span>
+                <span class="text-xl font-black text-emerald-600">৳{{ printf "%.2f" .TotalWalletSum }}</span>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-lg font-bold">
+                <i class="fa-solid fa-receipt"></i>
+            </div>
+            <div>
+                <span class="text-[11px] font-bold text-slate-500 block uppercase tracking-wider">মোট পেইড রেভিনিউ</span>
+                <span class="text-xl font-black text-slate-900">৳{{ printf "%.2f" .TotalPlatformPaid }}</span>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg font-bold">
+                <i class="fa-solid fa-user-shield"></i>
+            </div>
+            <div>
+                <span class="text-[11px] font-bold text-slate-500 block uppercase tracking-wider">সক্রিয় বনাম সাসপেন্ডেড</span>
+                <span class="text-sm font-black text-slate-800">
+                    <span class="text-emerald-600">{{ .ActiveUsersCount }} সক্রিয়</span> / 
+                    <span class="text-red-500">{{ .SuspendedUsersCount }} সাসপেন্ড</span>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter & Search Bar -->
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
+        <form method="GET" action="/admin/users" class="flex flex-1 items-center gap-2 w-full">
+            <div class="relative flex-1">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+                <input 
+                    type="text" 
+                    name="q" 
+                    value="{{ .Search }}" 
+                    placeholder="নাম, ইমেইল অথবা ফোন নম্বর দিয়ে ইউজার খুঁজুন..." 
+                    class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-emerald-500 transition"
+                >
+            </div>
+
+            <select name="role" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none">
+                <option value="all" {{ if eq .RoleFilter "all" }}selected{{ end }}>সব রোল (All Roles)</option>
+                <option value="customer" {{ if eq .RoleFilter "customer" }}selected{{ end }}>Client (কাস্টমার)</option>
+                <option value="reseller" {{ if eq .RoleFilter "reseller" }}selected{{ end }}>Reseller (রিসেলার)</option>
+                <option value="admin" {{ if eq .RoleFilter "admin" }}selected{{ end }}>Admin (এডমিন)</option>
+            </select>
+
+            <select name="status" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none">
+                <option value="all" {{ if eq .StatusFilter "all" }}selected{{ end }}>সব স্ট্যাটাস</option>
+                <option value="active" {{ if eq .StatusFilter "active" }}selected{{ end }}>সক্রিয় (Active)</option>
+                <option value="suspended" {{ if eq .StatusFilter "suspended" }}selected{{ end }}>স্থগিত (Suspended)</option>
+            </select>
+
+            <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition">
+                ফিল্টার
+            </button>
+            {{ if or .Search (ne .RoleFilter "") (ne .StatusFilter "") }}
+                <a href="/admin/users" class="text-slate-500 hover:text-red-500 text-xs font-bold p-2">ক্লিয়ার</a>
+            {{ end }}
+        </form>
+    </div>
+
+    <!-- Users Table (Matching User/Role/Wallet/Paid/Servers/Flags/Status/Joined/Actions) -->
     <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200">
+            <table class="w-full text-left text-xs whitespace-nowrap">
+                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200 text-[10px]">
                     <tr>
-                        <th class="p-4">ইউজার</th>
-                        <th class="p-4">ভূমিকা (Role)</th>
-                        <th class="p-4">বর্তমান ওয়ালেট ব্যালেন্স</th>
-                        <th class="p-4">API Key</th>
-                        <th class="p-4">ব্যালেন্স ও রোল আপডেট</th>
+                        <th class="py-3.5 px-3">User</th>
+                        <th class="py-3.5 px-2.5">Role</th>
+                        <th class="py-3.5 px-2.5">Wallet</th>
+                        <th class="py-3.5 px-2.5">Paid</th>
+                        <th class="py-3.5 px-2 text-center">Servers</th>
+                        <th class="py-3.5 px-2">Flags</th>
+                        <th class="py-3.5 px-2.5">Status</th>
+                        <th class="py-3.5 px-2.5">Joined</th>
+                        <th class="py-3.5 px-3 text-right">Actions</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 font-medium">
+                <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
                     {{ range .Users }}
-                        <tr class="hover:bg-slate-50/70 transition">
-                            <td class="p-4">
-                                <span class="font-bold text-slate-800 block text-sm">{{ .Name }}</span>
-                                <span class="text-slate-500 text-[11px]">{{ .Email }} • {{ .Phone }}</span>
+                        <tr class="hover:bg-slate-50/80 transition {{ if .IsSuspended }}bg-red-50/30{{ end }}">
+                            <!-- 1. User Column -->
+                            <td class="py-3.5 px-3">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs uppercase shadow-sm shrink-0">
+                                        {{ printf "%.1s" .Name }}
+                                    </div>
+                                    <div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="font-bold text-slate-900 text-xs sm:text-sm">{{ .Name }}</span>
+                                            {{ if eq .Flags "VerifiedGoogle" }}
+                                                <span class="inline-flex items-center gap-0.5 text-[9px] font-bold text-blue-600 bg-blue-50 border border-blue-200/80 px-1 py-0.5 rounded" title="Google Verified Account">
+                                                    <i class="fa-brands fa-google text-[8px]"></i>
+                                                    <span>VerifiedGoogle</span>
+                                                </span>
+                                            {{ else }}
+                                                <span class="inline-flex items-center gap-0.5 text-[9px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200/80 px-1 py-0.5 rounded">
+                                                    <i class="fa-solid fa-circle-check text-[8px]"></i>
+                                                    <span>Verified</span>
+                                                </span>
+                                            {{ end }}
+                                        </div>
+                                        <span class="text-slate-500 text-[11px] block">{{ .Email }}</span>
+                                    </div>
+                                </div>
                             </td>
-                            <td class="p-4">
-                                <span class="text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase tracking-wider {{ if eq .Role "admin" }}bg-red-50 text-red-700 border border-red-200{{ else if eq .Role "reseller" }}bg-purple-50 text-purple-700 border border-purple-200{{ else }}bg-slate-100 text-slate-700{{ end }}">
-                                    {{ .Role }}
-                                </span>
+
+                            <!-- 2. Role Column -->
+                            <td class="py-3.5 px-2.5">
+                                {{ if eq .Role "admin" }}
+                                    <span class="text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-red-50 text-red-700 border border-red-200">
+                                        Admin
+                                    </span>
+                                {{ else if eq .Role "reseller" }}
+                                    <span class="text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-200">
+                                        Reseller
+                                    </span>
+                                {{ else }}
+                                    <span class="text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
+                                        Client
+                                    </span>
+                                {{ end }}
+                                {{ if gt .DiscountPercent 0.0 }}
+                                    <span class="block text-[8px] font-bold text-emerald-600 mt-0.5">VIP -{{ printf "%.0f" .DiscountPercent }}% Off</span>
+                                {{ end }}
                             </td>
-                            <td class="p-4">
-                                <span class="text-base font-black text-[#009b4d]">৳{{ printf "%.2f" .WalletBalance }}</span>
+
+                            <!-- 3. Wallet Column -->
+                            <td class="py-3.5 px-2.5">
+                                <span class="text-xs sm:text-sm font-black text-emerald-600 block">৳{{ printf "%.2f" .WalletBalance }}</span>
                             </td>
-                            <td class="p-4 font-mono text-[10px] text-slate-500 select-all max-w-xs truncate">
-                                {{ if .ApiKey }}{{ .ApiKey }}{{ else }}—{{ end }}
+
+                            <!-- 4. Paid Column -->
+                            <td class="py-3.5 px-2.5">
+                                <span class="text-xs sm:text-sm font-black text-slate-900 block">৳{{ printf "%.2f" .TotalPaid }}</span>
+                                <span class="text-[9px] text-slate-400 block font-semibold">{{ .LastPaidText }}</span>
                             </td>
-                            <td class="p-4">
-                                <form action="/admin/users/update/{{ .ID }}" method="POST" class="flex items-center gap-2">
-                                    <input type="number" step="10" name="amount" value="{{ printf "%.0f" .WalletBalance }}" class="w-24 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold outline-none" title="ব্যালেন্স এডিট করুন">
-                                    <select name="role" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold outline-none">
-                                        <option value="customer" {{ if eq .Role "customer" }}selected{{ end }}>Customer</option>
-                                        <option value="reseller" {{ if eq .Role "reseller" }}selected{{ end }}>Reseller</option>
-                                        <option value="admin" {{ if eq .Role "admin" }}selected{{ end }}>Admin</option>
-                                    </select>
-                                    <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1 rounded-lg text-xs font-bold transition">
-                                        সেভ
+
+                            <!-- 5. Servers / Orders Column -->
+                            <td class="py-3.5 px-2 text-center">
+                                <a 
+                                    href="/admin/orders?user_id={{ .ID }}" 
+                                    class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg text-xs font-black bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition shadow-xs"
+                                    title="এই ইউজারের অর্ডার ও সার্ভিসসমূহ দেখুন"
+                                >
+                                    [{{ .ActiveOrdersCount }}]
+                                </a>
+                            </td>
+
+                            <!-- 6. Flags Column -->
+                            <td class="py-3.5 px-2 font-mono text-[10px] text-slate-500">
+                                {{ if .Flags }}
+                                    <span class="text-slate-600 font-bold">{{ .Flags }}</span>
+                                {{ else }}
+                                    <span class="text-slate-300">—</span>
+                                {{ end }}
+                            </td>
+
+                            <!-- 7. Status Column -->
+                            <td class="py-3.5 px-2.5">
+                                {{ if .IsSuspended }}
+                                    <span class="inline-flex items-center gap-1 text-[9px] font-black bg-red-100 text-red-800 px-2 py-0.5 rounded border border-red-200">
+                                        <i class="fa-solid fa-ban text-[8px]"></i>
+                                        <span>Suspended</span>
+                                    </span>
+                                    {{ if .SuspendedReason }}
+                                        <span class="text-[9px] text-red-500 block font-medium max-w-[130px] truncate mt-0.5" title="{{ .SuspendedReason }}">
+                                            নোট: {{ .SuspendedReason }}
+                                        </span>
+                                    {{ end }}
+                                {{ else }}
+                                    <span class="inline-flex items-center gap-1 text-[9px] font-black bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                        <span>Active</span>
+                                    </span>
+                                    <span class="text-[9px] text-slate-400 block font-semibold mt-0.5">{{ .LastSeenText }}</span>
+                                {{ end }}
+                            </td>
+
+                            <!-- 8. Joined Column -->
+                            <td class="py-3.5 px-2.5">
+                                <span class="text-[11px] font-bold text-slate-800 block">{{ .JoinedText }}</span>
+                            </td>
+
+                            <!-- 9. Actions Column (Full Suite: Suspend/Unsuspend, Add/Rmv Bal, Pass Reset, Delete) -->
+                            <td class="py-3.5 px-3 text-right">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <!-- Add Balance -->
+                                    <button 
+                                        type="button" 
+                                        @click="openAddBalanceModal({ id: '{{ .ID }}', name: '{{ .Name }}', balance: '{{ printf "%.2f" .WalletBalance }}' })" 
+                                        class="p-1.5 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition flex items-center gap-1"
+                                        title="ব্যালেন্স যোগ করুন (Add Balance with note)"
+                                    >
+                                        <i class="fa-solid fa-plus text-[10px]"></i>
+                                        <span>Add</span>
                                     </button>
-                                </form>
+
+                                    <!-- Remove Balance -->
+                                    <button 
+                                        type="button" 
+                                        @click="openRemoveBalanceModal({ id: '{{ .ID }}', name: '{{ .Name }}', balance: '{{ printf "%.2f" .WalletBalance }}' })" 
+                                        class="p-1.5 px-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-bold transition flex items-center gap-1"
+                                        title="ব্যালেন্স কেটে নিন (Remove Balance with note)"
+                                    >
+                                        <i class="fa-solid fa-minus text-[10px]"></i>
+                                        <span>Rmv</span>
+                                    </button>
+
+                                    <!-- Suspend / Unsuspend -->
+                                    {{ if .IsSuspended }}
+                                        <button 
+                                            type="button" 
+                                            @click="openUnsuspendModal({ id: '{{ .ID }}', name: '{{ .Name }}' })" 
+                                            class="p-1.5 px-2 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 rounded-lg text-xs font-bold transition flex items-center gap-1"
+                                            title="সাসপেনশন প্রত্যাহার করুন (Unsuspend with note)"
+                                        >
+                                            <i class="fa-solid fa-unlock text-[10px]"></i>
+                                            <span>Unsuspend</span>
+                                        </button>
+                                    {{ else }}
+                                        <button 
+                                            type="button" 
+                                            @click="openSuspendModal({ id: '{{ .ID }}', name: '{{ .Name }}' })" 
+                                            class="p-1.5 px-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-bold transition flex items-center gap-1"
+                                            title="অ্যাকাউন্ট সাসপেন্ড করুন (Suspend with note)"
+                                        >
+                                            <i class="fa-solid fa-ban text-[10px]"></i>
+                                            <span>Suspend</span>
+                                        </button>
+                                    {{ end }}
+
+                                    <!-- More Actions (Password Reset, Discount, Delete) -->
+                                    <div class="relative" x-data="{ open: false }">
+                                        <button @click="open = !open" class="p-1.5 px-2 text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition text-xs font-bold">
+                                            <i class="fa-solid fa-ellipsis-vertical"></i>
+                                        </button>
+                                        <div 
+                                            x-show="open" 
+                                            @click.away="open = false" 
+                                            x-cloak 
+                                            class="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-200 z-30 py-1.5 text-left text-xs font-bold divide-y divide-slate-100"
+                                        >
+                                            <div class="py-1">
+                                                <button 
+                                                    type="button" 
+                                                    @click="open = false; openResetPasswordModal({ id: '{{ .ID }}', name: '{{ .Name }}' })" 
+                                                    class="w-full text-left px-3.5 py-2 text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                                >
+                                                    <i class="fa-solid fa-key text-blue-500 w-4"></i>
+                                                    <span>পাসওয়ার্ড রিসেট</span>
+                                                </button>
+                                                <button 
+                                                    type="button" 
+                                                    @click="open = false; openDiscountModal({ id: '{{ .ID }}', name: '{{ .Name }}', role: '{{ .Role }}', discount: '{{ printf "%.0f" .DiscountPercent }}', flags: '{{ .Flags }}' })" 
+                                                    class="w-full text-left px-3.5 py-2 text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                                >
+                                                    <i class="fa-solid fa-percent text-purple-500 w-4"></i>
+                                                    <span>VIP ছাড় ও রোল সেটিংস</span>
+                                                </button>
+                                            </div>
+                                            <div class="py-1">
+                                                <button 
+                                                    type="button" 
+                                                    @click="open = false; openDeleteModal({ id: '{{ .ID }}', name: '{{ .Name }}', email: '{{ .Email }}' })" 
+                                                    class="w-full text-left px-3.5 py-2 text-red-600 hover:bg-red-50 flex items-center gap-2"
+                                                >
+                                                    <i class="fa-solid fa-trash-can w-4"></i>
+                                                    <span>অ্যাকাউন্ট ডিলিট</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </td>
+                        </tr>
+                    {{ else }}
+                        <tr>
+                            <td colspan="9" class="p-8 text-center text-slate-400">
+                                <i class="fa-solid fa-user-slash text-3xl mb-2 block"></i>
+                                <span>কোনো ইউজার পাওয়া যায়নি।</span>
                             </td>
                         </tr>
                     {{ end }}
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- ==================== ACTION MODALS ==================== -->
+
+    <!-- 1. Suspend Modal ("sus not") -->
+    <div x-show="activeModal === 'suspend'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div @click.away="closeModal()" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5 text-red-600">
+                    <div class="w-9 h-9 rounded-xl bg-red-50 flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-user-lock"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">ইউজার সাসপেন্ড করুন</h3>
+                        <span class="text-[11px] text-slate-500 font-bold" x-text="selectedUser ? selectedUser.name : ''"></span>
+                    </div>
+                </div>
+                <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form :action="'/admin/users/suspend/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">সাসপেন্ডের কারণ (Suspend Note):</label>
+                    <textarea name="reason" required rows="3" placeholder="যেমন: পলিসি লঙ্ঘন, ফ্রড ট্রানজ্যাকশন, অথবা পেমেন্ট চার্জব্যাক..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:border-red-500"></textarea>
+                    <span class="text-[10px] text-slate-400 font-medium block mt-1">ইউজার লগইন করার সময় এই কারণটি দেখতে পাবেন এবং লগইন আটকে দেওয়া হবে।</span>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">বাতিল</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-500 shadow-sm shadow-red-600/30">সাসপেন্ড নিশ্চিত করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Unsuspend Modal ("unsus not") -->
+    <div x-show="activeModal === 'unsuspend'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div @click.away="closeModal()" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5 text-teal-600">
+                    <div class="w-9 h-9 rounded-xl bg-teal-50 flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-unlock"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">সাসপেনশন প্রত্যাহার করুন</h3>
+                        <span class="text-[11px] text-slate-500 font-bold" x-text="selectedUser ? selectedUser.name : ''"></span>
+                    </div>
+                </div>
+                <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form :action="'/admin/users/unsuspend/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">আনসাসপেন্ডের নোট (Unsuspend Note):</label>
+                    <input type="text" name="note" placeholder="যেমন: কাস্টমার সাপোর্ট সমাধান হয়েছে..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-teal-500">
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">বাতিল</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-500 shadow-sm shadow-teal-600/30">আনসাসপেন্ড সম্পন্ন করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Add Balance Modal ("add balanace note") -->
+    <div x-show="activeModal === 'addBalance'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div @click.away="closeModal()" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5 text-emerald-600">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-wallet"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">ওয়ালেটে ব্যালেন্স যোগ করুন</h3>
+                        <span class="text-[11px] text-slate-500 font-bold" x-text="selectedUser ? (selectedUser.name + ' • বর্তমান: ৳' + selectedUser.balance) : ''"></span>
+                    </div>
+                </div>
+                <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form :action="'/admin/users/add-balance/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">টাকার পরিমাণ (Amount ৳):</label>
+                    <input type="number" step="0.5" name="amount" required placeholder="যেমন: 100" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-black text-emerald-600 outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">টাকা জমার কারণ / ক্রেডিট নোট (Add Note):</label>
+                    <input type="text" name="note" required placeholder="যেমন: বিকাশ ডিপোজিট TrxID 9K284J, অফার বোনাস..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-emerald-500">
+                    <span class="text-[10px] text-slate-400 font-medium block mt-1">এটি ট্রানজ্যাকশন হিস্ট্রি লেজারে স্থায়ীভাবে সেভ থাকবে।</span>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">বাতিল</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-sm shadow-emerald-600/30">ব্যালেন্স ক্রেডিট করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Remove Balance Modal ("rmv balanace note") -->
+    <div x-show="activeModal === 'removeBalance'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div @click.away="closeModal()" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5 text-amber-600">
+                    <div class="w-9 h-9 rounded-xl bg-amber-50 flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-money-bill-transfer"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">ওয়ালেট থেকে ব্যালেন্স কেটে নিন</h3>
+                        <span class="text-[11px] text-slate-500 font-bold" x-text="selectedUser ? (selectedUser.name + ' • বর্তমান: ৳' + selectedUser.balance) : ''"></span>
+                    </div>
+                </div>
+                <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form :action="'/admin/users/remove-balance/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">কাটার পরিমাণ (Amount ৳):</label>
+                    <input type="number" step="0.5" name="amount" required placeholder="যেমন: 50" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-black text-amber-600 outline-none focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">টাকা কাটার কারণ / ডেবিট নোট (Remove Note):</label>
+                    <input type="text" name="note" required placeholder="যেমন: ভুল ডিপোজিট প্রত্যাহার, চার্জব্যাক, অ্যাকাউন্ট ব্যালেন্স সংশোধন..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-amber-500">
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">বাতিল</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 shadow-sm shadow-amber-600/30">ব্যালেন্স ডেবিট নিশ্চিত করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. Password Reset Modal ("password resete") -->
+    <div x-show="activeModal === 'resetPassword'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div @click.away="closeModal()" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5 text-blue-600">
+                    <div class="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-key"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">ইউজার পাসওয়ার্ড রিসেট</h3>
+                        <span class="text-[11px] text-slate-500 font-bold" x-text="selectedUser ? selectedUser.name : ''"></span>
+                    </div>
+                </div>
+                <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form :action="'/admin/users/reset-password/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">নতুন পাসওয়ার্ড (New Password):</label>
+                    <div class="relative">
+                        <input type="text" name="new_password" id="reset_pw_input" placeholder="খালি রাখলে স্বয়ংক্রিয় পাসওয়ার্ড তৈরি হবে..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 font-mono">
+                    </div>
+                    <span class="text-[10px] text-slate-400 font-medium block mt-1">পাসওয়ার্ড সেভ হলে উপরে গ্রিন বক্সে পাসওয়ার্ডটি দেখাবে যাতে কপি করে গ্রাহককে দিতে পারেন।</span>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">বাতিল</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-sm shadow-blue-600/30">পাসওয়ার্ড পরিবর্তন করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. Role & VIP Discount Settings Modal -->
+    <div x-show="activeModal === 'discount'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div @click.away="closeModal()" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5 text-purple-600">
+                    <div class="w-9 h-9 rounded-xl bg-purple-50 flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-tags"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">VIP ছাড় ও রোল সেটিংস</h3>
+                        <span class="text-[11px] text-slate-500 font-bold" x-text="selectedUser ? selectedUser.name : ''"></span>
+                    </div>
+                </div>
+                <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form :action="'/admin/users/discount/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">ভূমিকা (Role):</label>
+                    <select name="role" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none">
+                        <option value="customer" :selected="selectedUser && selectedUser.role === 'customer'">Client (সাধারণ কাস্টমার)</option>
+                        <option value="reseller" :selected="selectedUser && selectedUser.role === 'reseller'">Reseller (পাইকারি রিসেলার)</option>
+                        <option value="admin" :selected="selectedUser && selectedUser.role === 'admin'">Admin (এডমিন এক্সেস)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">কাস্টমার স্পেশাল VIP ডিসকাউন্ট (%):</label>
+                    <input type="number" step="1" min="0" max="100" name="discount_percent" :value="selectedUser ? selectedUser.discount : '0'" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-purple-700 outline-none focus:border-purple-500">
+                    <span class="text-[10px] text-slate-400 font-medium block mt-1">এই ইউজার যখনই যেকোনো পণ্য অর্ডার করবেন, স্বয়ংক্রিয়ভাবে এত শতাংশ ছাড় পাবেন।</span>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">অ্যাকাউন্ট ফ্ল্যাগ (Flags):</label>
+                    <input type="text" name="flags" :value="selectedUser ? selectedUser.flags : ''" placeholder="VerifiedGoogle, VIP, Wholesaler..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none">
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">বাতিল</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 shadow-sm shadow-purple-600/30">সেভ করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 7. Account Delete Modal ("account delete") -->
+    <div x-show="activeModal === 'delete'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div @click.away="closeModal()" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5 text-red-600">
+                    <div class="w-9 h-9 rounded-xl bg-red-50 flex items-center justify-center font-bold">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">অ্যাকাউন্ট ডিলিট নিশ্চিতকরণ</h3>
+                    </div>
+                </div>
+                <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="text-xs text-slate-600 space-y-2">
+                <p>আপনি কি নিশ্চিতভাবে <span class="font-bold text-slate-900" x-text="selectedUser ? selectedUser.name : ''"></span> (<span class="text-slate-500 font-mono text-[11px]" x-text="selectedUser ? selectedUser.email : ''"></span>)-এর অ্যাকাউন্ট ও ডাটাবেজ রেকর্ড ডিলিট করতে চান?</p>
+                <p class="text-red-500 font-bold text-[11px]">⚠️ এই প্রক্রিয়াটি ফিরিয়ে আনা সম্ভব নয়।</p>
+            </div>
+            <form :action="'/admin/users/delete/' + (selectedUser ? selectedUser.id : '')" method="POST" class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" @click="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">বাতিল</button>
+                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-500 shadow-sm shadow-red-600/30">হ্যাঁ, অ্যাকাউন্ট ডিলিট করুন</button>
+            </form>
         </div>
     </div>
 

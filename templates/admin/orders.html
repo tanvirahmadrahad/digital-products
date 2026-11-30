@@ -9,18 +9,31 @@
             <p class="text-xs text-slate-500 mt-0.5">সকল কাস্টমার অর্ডার, ম্যানুয়াল পেমেন্ট অনুমোদন ও হিস্ট্রি</p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
             <a href="/admin/orders?status=all" class="px-3 py-1.5 rounded-xl text-xs font-bold {{ if eq .StatusFilter "all" }}bg-[#009b4d] text-white{{ else }}bg-white border border-slate-200 text-slate-700{{ end }}">
                 সব
             </a>
             <a href="/admin/orders?status=processing" class="px-3 py-1.5 rounded-xl text-xs font-bold {{ if eq .StatusFilter "processing" }}bg-[#009b4d] text-white{{ else }}bg-white border border-slate-200 text-slate-700{{ end }}">
                 পেন্ডিং
             </a>
+            <a href="/admin/orders?status=preorder" class="px-3 py-1.5 rounded-xl text-xs font-bold {{ if eq .StatusFilter "preorder" }}bg-purple-600 text-white{{ else }}bg-white border border-slate-200 text-purple-700 hover:bg-purple-50{{ end }}">
+                <i class="fa-solid fa-clock-rotate-left mr-1"></i> প্রি-অর্ডার
+            </a>
             <a href="/admin/orders?status=completed" class="px-3 py-1.5 rounded-xl text-xs font-bold {{ if eq .StatusFilter "completed" }}bg-[#009b4d] text-white{{ else }}bg-white border border-slate-200 text-slate-700{{ end }}">
                 কমপ্লিট
             </a>
         </div>
     </div>
+
+    {{ if .UserIDFilter }}
+        <div class="bg-blue-50 border border-blue-200 text-blue-900 px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-filter text-blue-600"></i>
+                <span>ইউজার ID #{{ .UserIDFilter }}-এর নির্দিষ্ট অর্ডারসমূহ ফিল্টার করা হয়েছে।</span>
+            </div>
+            <a href="/admin/orders" class="text-blue-700 hover:underline">সব অর্ডার দেখুন</a>
+        </div>
+    {{ end }}
 
     {{ if .Success }}
         <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
@@ -67,9 +80,19 @@
                                 {{ end }}
                             </td>
                             <td class="p-4">
-                                <span class="text-[10px] font-bold px-2 py-0.5 rounded capitalize {{ if eq .OrderStatus "completed" }}bg-emerald-100 text-emerald-800{{ else }}bg-amber-100 text-amber-800{{ end }}">
-                                    {{ .OrderStatus }}
-                                </span>
+                                {{ if eq .OrderStatus "preorder" }}
+                                    <span class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-purple-100 text-purple-800 border border-purple-200">
+                                        Pre-Order
+                                    </span>
+                                {{ else if eq .OrderStatus "completed" }}
+                                    <span class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                        Completed
+                                    </span>
+                                {{ else }}
+                                    <span class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-200">
+                                        {{ .OrderStatus }}
+                                    </span>
+                                {{ end }}
                             </td>
                             <td class="p-4 max-w-xs truncate font-mono text-[11px] text-slate-600 select-all">
                                 {{ if .DeliveredPayload }}
