@@ -12,22 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <!-- Tailwind CSS (CDN) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        emerald: {
-                            brand: '#009b4d',
-                            brandHover: '#00753a'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    <!-- Precompiled Tailwind CSS (instant load, zero runtime JS compilation) -->
+    <link rel="stylesheet" href="/static/css/app.css">
 
     <style>
         body {
@@ -929,7 +915,9 @@
                             price: item.price,
                             thumbnail: item.thumbnail,
                             slug: item.slug,
-                            quantity: item.quantity || 1
+                            quantity: item.quantity || 1,
+                            smm_qty: item.smm_qty || 0,
+                            smm_link: item.smm_link || ''
                         });
                     }
                     this.saveCart();
@@ -1002,7 +990,12 @@
                     this.cartCheckoutLoading = true;
 
                     const payload = {
-                        items: this.cartItems.map(i => ({ plan_id: i.plan_id, quantity: i.quantity || 1 })),
+                        items: this.cartItems.map(i => ({
+                            plan_id: i.plan_id,
+                            quantity: i.quantity || 1,
+                            smm_qty: i.smm_qty || 0,
+                            smm_link: i.smm_link || ''
+                        })),
                         coupon_code: this.cartCouponApplied ? this.cartCouponCode : ''
                     };
 

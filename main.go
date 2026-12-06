@@ -11,6 +11,7 @@ import (
 	"elevate-digital-vault/database"
 	"elevate-digital-vault/handlers"
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/compress"
 	"github.com/gofiber/fiber/v2/middleware/filesystem"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
@@ -50,15 +51,27 @@ func main() {
 	})
 
 	app.Use(recover.New())
-	app.Use(logger.New())
+	app.Use(compress.New(compress.Config{
+		Level: compress.LevelBestSpeed,
+	}))
+	if os.Getenv("VERCEL") != "1" {
+		app.Use(logger.New())
+	}
 
-	// Static Assets
+	// Static Assets with aggressive Edge & Browser Caching (1 year immutable)
+	app.Use("/static", func(c *fiber.Ctx) error {
+		c.Set("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable")
+		return c.Next()
+	})
 	if pubSub, err := fs.Sub(publicFS, "public"); err == nil {
 		app.Use("/static", filesystem.New(filesystem.Config{
-			Root: http.FS(pubSub),
+			Root:   http.FS(pubSub),
+			MaxAge: 31536000,
 		}))
 	} else {
-		app.Static("/static", "./public")
+		app.Static("/static", "./public", fiber.Static{
+			MaxAge: 31536000,
+		})
 	}
 
 	// --- Storefront Routes ---

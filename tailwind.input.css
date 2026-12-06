@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+[x-cloak] {
+  display: none !important;
+}
+
+.bg-emerald-brand {
+  background-color: #009b4d;
+}
+.bg-emerald-brand:hover {
+  background-color: #00753a;
+}
+.text-emerald-brand {
+  color: #009b4d;
+}
+.border-emerald-brand {
+  border-color: #009b4d;
+}

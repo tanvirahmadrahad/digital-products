@@ -88,10 +88,14 @@ func AdminDashboard(c *fiber.Ctx) error {
 	// Low stock plans (unsold stock <= 2)
 	var allPlans []models.ProductPlan
 	database.DB.Preload("Product").Where("is_active = ?", true).Find(&allPlans)
+	dashPlanIDs := make([]uint, 0, len(allPlans))
+	for _, p := range allPlans {
+		dashPlanIDs = append(dashPlanIDs, p.ID)
+	}
+	dashAvailMap, _ := database.GetStockCountsByPlanIDs(dashPlanIDs)
 	var lowStockPlans []models.ProductPlan
 	for _, p := range allPlans {
-		var count int64
-		database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", p.ID, false).Count(&count)
+		count := dashAvailMap[p.ID]
 		p.AvailableStockCount = count
 		if count <= 2 {
 			lowStockPlans = append(lowStockPlans, p)
@@ -147,12 +151,14 @@ func AdminStockVault(c *fiber.Ctx) error {
 	plansQuery.Order("product_id asc, sort_order asc").Find(&plans)
 
 	// Calculate stock counts for each plan in the list
+	vaultPlanIDs := make([]uint, 0, len(plans))
 	for i := range plans {
-		var available, total int64
-		database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", plans[i].ID, false).Count(&available)
-		database.DB.Model(&models.Stock{}).Where("product_plan_id = ?", plans[i].ID).Count(&total)
-		plans[i].AvailableStockCount = available
-		plans[i].TotalStockCount = total
+		vaultPlanIDs = append(vaultPlanIDs, plans[i].ID)
+	}
+	availMap, totalMap := database.GetStockCountsByPlanIDs(vaultPlanIDs)
+	for i := range plans {
+		plans[i].AvailableStockCount = availMap[plans[i].ID]
+		plans[i].TotalStockCount = totalMap[plans[i].ID]
 	}
 
 	// 2. Select active plan to inspect
@@ -223,22 +229,25 @@ func AdminAddStock(c *fiber.Ctx) error {
 
 	// Split by newline for bulk insert
 	lines := strings.Split(contentRaw, "\n")
-	var count int
 	now := time.Now()
+	var stocksToCreate []models.Stock
 
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
 			continue
 		}
-		stock := models.Stock{
+		stocksToCreate = append(stocksToCreate, models.Stock{
 			ProductPlanID: uint(planID),
 			ItemContent:   trimmed,
 			IsSold:        false,
 			CreatedAt:     now,
-		}
-		database.DB.Create(&stock)
-		count++
+		})
+	}
+
+	count := len(stocksToCreate)
+	if count > 0 {
+		database.DB.CreateInBatches(&stocksToCreate, 100)
 	}
 
 	// Auto-fulfill pending pre-orders on this plan!
@@ -247,21 +256,40 @@ func AdminAddStock(c *fiber.Ctx) error {
 	var fulfilledPreordersCount int
 	for i := range pendingPreorders {
 		po := &pendingPreorders[i]
-		var availStock models.Stock
-		if err := database.DB.Where("product_plan_id = ? AND is_sold = ?", planID, false).Order("id asc").First(&availStock).Error; err == nil {
+		reqQty := po.Quantity
+		if reqQty <= 0 {
+			reqQty = 1
+		}
+		tx := database.DB.Begin()
+		var availStocks []models.Stock
+		tx.Where("product_plan_id = ? AND is_sold = ?", planID, false).Order("id asc").Limit(reqQty).Find(&availStocks)
+		if len(availStocks) == reqQty {
 			nowTime := time.Now()
-			availStock.IsSold = true
-			availStock.SoldAt = &nowTime
-			availStock.OrderNumber = po.OrderNumber
-			database.DB.Save(&availStock)
+			var payloads []string
+			stockIDs := make([]uint, 0, len(availStocks))
+			for j := range availStocks {
+				stockIDs = append(stockIDs, availStocks[j].ID)
+				payloads = append(payloads, availStocks[j].ItemContent)
+			}
+			tx.Model(&models.Stock{}).Where("id IN ?", stockIDs).Updates(map[string]interface{}{
+				"is_sold":      true,
+				"sold_at":      &nowTime,
+				"order_number": po.OrderNumber,
+			})
 
-			po.DeliveredPayload = availStock.ItemContent
+			po.DeliveredPayload = strings.Join(payloads, "\n")
 			po.OrderStatus = "completed"
 			po.PaymentStatus = "paid"
-			database.DB.Save(po)
+			tx.Save(po)
+			tx.Commit()
+			sendOrderEmailIfPossible(*po)
 			fulfilledPreordersCount++
+		} else {
+			tx.Rollback()
 		}
 	}
+
+	InvalidateStoreCache()
 
 	successMsg := fmt.Sprintf("সফলভাবে %dটি স্টক ভল্টে যোগ করা হয়েছে!", count)
 	if fulfilledPreordersCount > 0 {
@@ -283,6 +311,7 @@ func AdminDeleteStock(c *fiber.Ctx) error {
 	if err := database.DB.First(&stock, stockID).Error; err == nil {
 		if !stock.IsSold {
 			database.DB.Delete(&stock)
+			InvalidateStoreCache()
 		}
 	}
 
@@ -308,7 +337,7 @@ func AdminOrders(c *fiber.Ctx) error {
 	}
 
 	var orders []models.Order
-	ordersQuery.Order("id desc").Find(&orders)
+	ordersQuery.Order("id desc").Limit(250).Find(&orders)
 
 	return c.Render("admin/orders", fiber.Map{
 		"Title":        "Order Management — Elevate Admin",
@@ -338,16 +367,28 @@ func AdminApproveOrder(c *fiber.Ctx) error {
 
 	// If auto delivery, assign available stock if not already assigned
 	if order.DeliveredPayload == "" && order.ProductPlan.Product.DeliveryType == "auto" {
-		var stock models.Stock
-		if err := tx.Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).
-			Order("id asc").First(&stock).Error; err == nil {
+		reqQty := order.Quantity
+		if reqQty <= 0 {
+			reqQty = 1
+		}
+		var stocks []models.Stock
+		tx.Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).
+			Order("id asc").Limit(reqQty).Find(&stocks)
+		if len(stocks) > 0 {
 			now := time.Now()
-			stock.IsSold = true
-			stock.SoldAt = &now
-			stock.OrderNumber = order.OrderNumber
-			tx.Save(&stock)
+			var payloads []string
+			stockIDs := make([]uint, 0, len(stocks))
+			for i := range stocks {
+				stockIDs = append(stockIDs, stocks[i].ID)
+				payloads = append(payloads, stocks[i].ItemContent)
+			}
+			tx.Model(&models.Stock{}).Where("id IN ?", stockIDs).Updates(map[string]interface{}{
+				"is_sold":      true,
+				"sold_at":      &now,
+				"order_number": order.OrderNumber,
+			})
 
-			order.DeliveredPayload = stock.ItemContent
+			order.DeliveredPayload = strings.Join(payloads, "\n")
 			order.OrderStatus = "completed"
 		}
 	} else {
@@ -356,6 +397,9 @@ func AdminApproveOrder(c *fiber.Ctx) error {
 
 	tx.Save(&order)
 	tx.Commit()
+
+	InvalidateStoreCache()
+	sendOrderEmailIfPossible(order)
 
 	return c.Redirect("/admin/orders?success=অর্ডার+অনুমোদিত+এবং+স্টক+ডেলিভার+হয়েছে")
 }
@@ -400,8 +444,8 @@ func AdminUsers(c *fiber.Ctx) error {
 
 	query := database.DB.Model(&models.User{})
 	if search != "" {
-		like := "%" + search + "%"
-		query = query.Where("name LIKE ? OR email LIKE ? OR phone LIKE ?", like, like, like)
+		like := "%" + strings.ToLower(search) + "%"
+		query = query.Where("LOWER(name) LIKE ? OR LOWER(email) LIKE ? OR LOWER(phone) LIKE ?", like, like, like)
 	}
 	if roleFilter != "" && roleFilter != "all" {
 		query = query.Where("role = ?", roleFilter)
@@ -413,7 +457,7 @@ func AdminUsers(c *fiber.Ctx) error {
 	}
 
 	var users []models.User
-	query.Order("id desc").Find(&users)
+	query.Order("id desc").Limit(250).Find(&users)
 
 	var totalWalletSum float64
 	var totalUsersCount int64
@@ -426,24 +470,63 @@ func AdminUsers(c *fiber.Ctx) error {
 	database.DB.Model(&models.User{}).Where("is_suspended = ?", false).Count(&activeUsersCount)
 	database.DB.Model(&models.User{}).Where("is_suspended = ?", true).Count(&suspendedUsersCount)
 
+	// Batched aggregates (eliminates 3*N N+1 queries)
+	userIDs := make([]uint, 0, len(users))
+	for i := range users {
+		userIDs = append(userIDs, users[i].ID)
+	}
+	paidMap := make(map[uint]float64, len(userIDs))
+	orderCountMap := make(map[uint]int64, len(userIDs))
+	lastPaidMap := make(map[uint]time.Time, len(userIDs))
+	if len(userIDs) > 0 {
+		type paidAggRow struct {
+			UserID    uint    `gorm:"column:user_id"`
+			TotalPaid float64 `gorm:"column:total_paid"`
+		}
+		var paidRows []paidAggRow
+		database.DB.Model(&models.Order{}).
+			Select("user_id, COALESCE(SUM(total_amount), 0) as total_paid").
+			Where("user_id IN ? AND payment_status = ?", userIDs, "paid").
+			Group("user_id").
+			Scan(&paidRows)
+		for _, r := range paidRows {
+			paidMap[r.UserID] = r.TotalPaid
+		}
+
+		type countAggRow struct {
+			UserID uint  `gorm:"column:user_id"`
+			Cnt    int64 `gorm:"column:cnt"`
+		}
+		var countRows []countAggRow
+		database.DB.Model(&models.Order{}).
+			Select("user_id, COUNT(*) as cnt").
+			Where("user_id IN ?", userIDs).
+			Group("user_id").
+			Scan(&countRows)
+		for _, r := range countRows {
+			orderCountMap[r.UserID] = r.Cnt
+		}
+
+		var latestPaidOrders []models.Order
+		database.DB.Select("user_id, created_at").
+			Where("id IN (?)", database.DB.Model(&models.Order{}).Select("MAX(id)").Where("user_id IN ? AND payment_status = ?", userIDs, "paid").Group("user_id")).
+			Find(&latestPaidOrders)
+		for _, lo := range latestPaidOrders {
+			if lo.UserID != nil {
+				lastPaidMap[*lo.UserID] = lo.CreatedAt
+			}
+		}
+	}
+
 	for i := range users {
 		u := &users[i]
-		// 1. Total Paid & Last Paid Time
-		var paidSum float64
-		database.DB.Model(&models.Order{}).Where("user_id = ? AND payment_status = ?", u.ID, "paid").Select("COALESCE(SUM(total_amount), 0)").Scan(&paidSum)
-		u.TotalPaid = paidSum
-
-		var lastPaidOrder models.Order
-		if err := database.DB.Where("user_id = ? AND payment_status = ?", u.ID, "paid").Order("created_at desc").First(&lastPaidOrder).Error; err == nil {
-			u.LastPaidText = "last " + FormatTimeAgo(lastPaidOrder.CreatedAt)
+		u.TotalPaid = paidMap[u.ID]
+		if lastT, ok := lastPaidMap[u.ID]; ok {
+			u.LastPaidText = "last " + FormatTimeAgo(lastT)
 		} else {
 			u.LastPaidText = "—"
 		}
-
-		// 2. Active Orders / Servers Count
-		var orderCount int64
-		database.DB.Model(&models.Order{}).Where("user_id = ?", u.ID).Count(&orderCount)
-		u.ActiveOrdersCount = orderCount
+		u.ActiveOrdersCount = orderCountMap[u.ID]
 
 		// 3. LastSeenText
 		if u.LastSeenAt != nil {
@@ -512,6 +595,7 @@ func AdminSuspendUser(c *fiber.Ctx) error {
 	user.SuspendedReason = reason
 	user.SuspendedAt = &now
 	database.DB.Save(&user)
+	InvalidateUserCache(user.ID)
 
 	return c.Redirect(fmt.Sprintf("/admin/users?success=ইউজার+%s-কে+সাসপেন্ড+করা+হয়েছে।+নোট:+%s", user.Name, reason))
 }
@@ -534,6 +618,7 @@ func AdminUnsuspendUser(c *fiber.Ctx) error {
 	user.SuspendedReason = ""
 	user.SuspendedAt = nil
 	database.DB.Save(&user)
+	InvalidateUserCache(user.ID)
 
 	msg := fmt.Sprintf("ইউজার %s-এর সাসপেনশন সফলভাবে প্রত্যাহার করা হয়েছে।", user.Name)
 	if note != "" {
@@ -581,6 +666,18 @@ func AdminAddUserBalance(c *fiber.Ctx) error {
 		Note:   fmt.Sprintf("[Admin Add] %s (by %s)", note, admin.Name),
 	})
 	tx.Commit()
+	InvalidateUserCache(user.ID)
+
+	if user.Email != "" {
+		services.DispatchEmail(user.Email, "ওয়ালেট ব্যালেন্স যুক্ত হয়েছে — Elevate Vault", fmt.Sprintf(`
+			<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+				<h2 style="color:#009b4d;">আপনার ওয়ালেটে ব্যালেন্স যুক্ত হয়েছে!</h2>
+				<p>হ্যালো %s, আপনার একাউন্টে <strong>৳%.2f</strong> টাকা যুক্ত করা হয়েছে।</p>
+				<p>নোট: %s</p>
+				<p>বর্তমান ব্যালেন্স: <strong>৳%.2f</strong></p>
+			</div>
+		`, user.Name, amount, note, user.WalletBalance))
+	}
 
 	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+ওয়ালেটে+৳%.2f+যোগ+করা+হয়েছে।+(নোট:+%s)", user.Name, amount, note))
 }
@@ -628,6 +725,7 @@ func AdminRemoveUserBalance(c *fiber.Ctx) error {
 		Note:   fmt.Sprintf("[Admin Deduct] %s (by %s)", note, admin.Name),
 	})
 	tx.Commit()
+	InvalidateUserCache(user.ID)
 
 	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+ওয়ালেট+থেকে+৳%.2f+কেটে+নেওয়া+হয়েছে।+(নোট:+%s)", user.Name, amount, note))
 }
@@ -651,6 +749,7 @@ func AdminResetUserPassword(c *fiber.Ctx) error {
 
 	user.Password = database.HashPassword(newPassword)
 	database.DB.Save(&user)
+	InvalidateUserCache(user.ID)
 
 	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+নতুন+পাসওয়ার্ড:+%s+(কপি+করে+ইউজারকে+দিন)", user.Name, newPassword))
 }
@@ -684,6 +783,7 @@ func AdminSetUserDiscount(c *fiber.Ctx) error {
 	}
 
 	database.DB.Save(&user)
+	InvalidateUserCache(user.ID)
 	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+রোল+ও+ডিসকাউন্ট+তথ্য+আপডেট+হয়েছে", user.Name))
 }
 
@@ -704,6 +804,7 @@ func AdminDeleteUser(c *fiber.Ctx) error {
 	}
 
 	database.DB.Delete(&user)
+	InvalidateUserCache(user.ID)
 	return c.Redirect(fmt.Sprintf("/admin/users?success=ইউজার+%s-এর+অ্যাকাউন্ট+সফলভাবে+মুছে+ফেলা+হয়েছে", user.Name))
 }
 
@@ -750,6 +851,7 @@ func AdminUpdateUserBalance(c *fiber.Ctx) error {
 	}
 
 	database.DB.Save(&user)
+	InvalidateUserCache(user.ID)
 	return c.Redirect("/admin/users?success=ইউজার+তথ্য+আপডেট+হয়েছে")
 }
 
@@ -785,6 +887,7 @@ func AdminSettings(c *fiber.Ctx) error {
 		database.SetSetting("smm_api_url", strings.TrimSpace(c.FormValue("smm_api_url")))
 		database.SetSetting("smm_api_key", strings.TrimSpace(c.FormValue("smm_api_key")))
 
+		InvalidateStoreCache()
 		return c.Redirect("/admin/settings?success=সেটিংস+সংরক্ষিত+হয়েছে")
 	}
 
@@ -845,6 +948,7 @@ func AdminUpdateResellerPrice(c *fiber.Ctx) error {
 	}
 
 	database.DB.Model(&models.ProductPlan{}).Where("id = ?", planID).Update("reseller_price", price)
+	InvalidateStoreCache()
 	return c.Redirect("/admin/reseller?success=রিসেলার+পাইকারি+রেট+আপডেট+হয়েছে")
 }
 
@@ -874,11 +978,16 @@ func AdminProducts(c *fiber.Ctx) error {
 		Order("category_id asc, sort_order asc").
 		Find(&products)
 
+	var prodPlanIDs []uint
 	for pIdx := range products {
 		for plIdx := range products[pIdx].Plans {
-			var avail int64
-			database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", products[pIdx].Plans[plIdx].ID, false).Count(&avail)
-			products[pIdx].Plans[plIdx].AvailableStockCount = avail
+			prodPlanIDs = append(prodPlanIDs, products[pIdx].Plans[plIdx].ID)
+		}
+	}
+	prodAvailMap, _ := database.GetStockCountsByPlanIDs(prodPlanIDs)
+	for pIdx := range products {
+		for plIdx := range products[pIdx].Plans {
+			products[pIdx].Plans[plIdx].AvailableStockCount = prodAvailMap[products[pIdx].Plans[plIdx].ID]
 		}
 	}
 
@@ -947,6 +1056,7 @@ func AdminAddProduct(c *fiber.Ctx) error {
 		return c.Redirect("/admin/products?error=প্রোডাক্ট+তৈরিতে+সমস্যা+হয়েছে+(Slug+সম্ভবত+ডুপ্লিকেট)")
 	}
 
+	InvalidateStoreCache()
 	return c.Redirect("/admin/products?success=নতুন+প্রোডাক্ট+সফলভাবে+যুক্ত+হয়েছে")
 }
 
@@ -983,6 +1093,7 @@ func AdminEditProduct(c *fiber.Ctx) error {
 	}
 
 	database.DB.Model(&models.Product{}).Where("id = ?", id).Updates(updates)
+	InvalidateStoreCache()
 	return c.Redirect("/admin/products?success=প্রোডাক্ট+সফলভাবে+আপডেট+হয়েছে")
 }
 
@@ -998,6 +1109,7 @@ func AdminToggleProduct(c *fiber.Ctx) error {
 	if err := database.DB.First(&prod, id).Error; err == nil {
 		prod.IsActive = !prod.IsActive
 		database.DB.Save(&prod)
+		InvalidateStoreCache()
 	}
 	return c.Redirect("/admin/products?success=প্রোডাক্ট+স্ট্যাটাস+পরিবর্তন+হয়েছে")
 }
@@ -1015,10 +1127,13 @@ func AdminProductPlans(c *fiber.Ctx) error {
 		return c.Redirect("/admin/products?error=প্রোডাক্ট+পাওয়া+যায়নি")
 	}
 
+	planIDs := make([]uint, 0, len(product.Plans))
 	for i := range product.Plans {
-		var avail int64
-		database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", product.Plans[i].ID, false).Count(&avail)
-		product.Plans[i].AvailableStockCount = avail
+		planIDs = append(planIDs, product.Plans[i].ID)
+	}
+	planAvailMap, _ := database.GetStockCountsByPlanIDs(planIDs)
+	for i := range product.Plans {
+		product.Plans[i].AvailableStockCount = planAvailMap[product.Plans[i].ID]
 	}
 
 	return c.Render("admin/product_plans", fiber.Map{
@@ -1071,6 +1186,7 @@ func AdminAddPlan(c *fiber.Ctx) error {
 	}
 
 	database.DB.Create(&plan)
+	InvalidateStoreCache()
 	return c.Redirect(fmt.Sprintf("/admin/products/%d/plans?success=নতুন+প্ল্যান+সফলভাবে+যুক্ত+হয়েছে", prodID))
 }
 
@@ -1102,6 +1218,7 @@ func AdminEditPlan(c *fiber.Ctx) error {
 	}
 
 	database.DB.Model(&models.ProductPlan{}).Where("id = ?", planID).Updates(updates)
+	InvalidateStoreCache()
 	return c.Redirect(fmt.Sprintf("/admin/products/%s/plans?success=প্ল্যান+আপডেট+হয়েছে", prodIDStr))
 }
 
@@ -1116,6 +1233,7 @@ func AdminDeletePlan(c *fiber.Ctx) error {
 	prodIDStr := c.FormValue("product_id")
 
 	database.DB.Model(&models.ProductPlan{}).Where("id = ?", planID).Update("is_active", false)
+	InvalidateStoreCache()
 	return c.Redirect(fmt.Sprintf("/admin/products/%s/plans?success=প্ল্যান+নিষ্ক্রিয়+করা+হয়েছে", prodIDStr))
 }
 
@@ -1172,6 +1290,7 @@ func AdminAddCoupon(c *fiber.Ctx) error {
 		return c.Redirect("/admin/coupons?error=কুপনটি+তৈরিতে+সমস্যা+হয়েছে+(সম্ভবত+কোডটি+বিদ্যমান)")
 	}
 
+	InvalidateStoreCache()
 	return c.Redirect("/admin/coupons?success=নতুন+কুপন+কোড+তৈরি+হয়েছে")
 }
 
@@ -1184,6 +1303,7 @@ func AdminDeleteCoupon(c *fiber.Ctx) error {
 
 	id := c.Params("id")
 	database.DB.Delete(&models.Coupon{}, id)
+	InvalidateStoreCache()
 	return c.Redirect("/admin/coupons?success=কুপন+ডিলিট+হয়েছে")
 }
 
@@ -1335,6 +1455,18 @@ func AdminResolveWarrantyClaim(c *fiber.Ctx) error {
 	tx.Save(&claim)
 
 	tx.Commit()
+	InvalidateStoreCache()
+
+	if claim.Order.CustomerEmail != "" {
+		services.DispatchEmail(claim.Order.CustomerEmail, fmt.Sprintf("ওয়ারেন্টি রিপ্লেসমেন্ট সম্পন্ন: অর্ডার #%s — Elevate Vault", claim.OrderNumber), fmt.Sprintf(`
+			<div style="font-family:sans-serif;max-width:560px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+				<h2 style="color:#009b4d;">আপনার রিপ্লেসমেন্ট ক্রেডেনশিয়াল প্রস্তুত!</h2>
+				<p>অর্ডার নম্বর: <strong>%s</strong></p>
+				<div style="background:#0f172a;color:#a7f3d0;padding:14px;border-radius:10px;font-family:monospace;white-space:pre-wrap;margin:14px 0;">%s</div>
+				<p style="color:#475569;font-size:13px;">নোট: %s</p>
+			</div>
+		`, claim.OrderNumber, replacementPayload, adminNote))
+	}
 
 	return c.Redirect("/admin/support?success=রিপ্লেসমেন্ট+সফলভাবে+সরবরাহ+করা+হয়েছে")
 }
@@ -1589,6 +1721,7 @@ func AdminAddBanner(c *fiber.Ctx) error {
 	}
 	if banner.Title != "" {
 		database.DB.Create(&banner)
+		InvalidateStoreCache()
 	}
 	return c.Redirect("/admin/banners?success=নতুন+ব্যানার+যোগ+করা+হয়েছে")
 }
@@ -1604,6 +1737,7 @@ func AdminToggleBanner(c *fiber.Ctx) error {
 	if err := database.DB.First(&banner, id).Error; err == nil {
 		banner.IsActive = !banner.IsActive
 		database.DB.Save(&banner)
+		InvalidateStoreCache()
 	}
 	return c.Redirect("/admin/banners?success=ব্যানার+স্ট্যাটাস+আপডেট+হয়েছে")
 }
@@ -1616,5 +1750,6 @@ func AdminDeleteBanner(c *fiber.Ctx) error {
 	}
 	id := c.Params("id")
 	database.DB.Delete(&models.PromoBanner{}, id)
+	InvalidateStoreCache()
 	return c.Redirect("/admin/banners?success=ব্যানার+ডিলিট+করা+হয়েছে")
 }

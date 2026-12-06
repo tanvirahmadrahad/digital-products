@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"elevate-digital-vault/database"
 	"elevate-digital-vault/models"
 )
+
+var telegramHTTPClient = &http.Client{Timeout: 3 * time.Second}
 
 type telegramPayload struct {
 	ChatID    string `json:"chat_id"`
@@ -20,7 +23,7 @@ type telegramPayload struct {
 
 // SendTelegramAlert sends an HTML-formatted message to the configured Telegram bot & chat
 func SendTelegramAlert(text string) {
-	go func() {
+	sendFn := func() {
 		botToken := database.GetSetting("telegram_bot_token", "")
 		chatID := database.GetSetting("telegram_chat_id", "")
 		enabled := database.GetSetting("telegram_alerts_enabled", "true")
@@ -43,14 +46,19 @@ func SendTelegramAlert(text string) {
 			return
 		}
 
-		client := &http.Client{Timeout: 8 * time.Second}
-		resp, err := client.Post(apiURL, "application/json", bytes.NewBuffer(bodyBytes))
+		resp, err := telegramHTTPClient.Post(apiURL, "application/json", bytes.NewBuffer(bodyBytes))
 		if err != nil {
 			log.Printf("[Telegram Error] request failed: %v", err)
 			return
 		}
 		defer resp.Body.Close()
-	}()
+	}
+
+	if os.Getenv("VERCEL") == "1" {
+		sendFn()
+	} else {
+		go sendFn()
+	}
 }
 
 // TestTelegramConnection tests bot credentials and sends a test ping

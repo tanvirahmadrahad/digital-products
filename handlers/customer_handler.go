@@ -157,7 +157,7 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 		user.Name, user.Email, amount, strings.ToUpper(method), senderPhone, trxID))
 
 	if user.Email != "" {
-		go services.SendResendEmail(user.Email, "ওয়ালেট ডিপোজিট রিকোয়েস্ট গৃহীত হয়েছে — Elevate Vault", fmt.Sprintf(`
+		services.DispatchEmail(user.Email, "ওয়ালেট ডিপোজিট রিকোয়েস্ট গৃহীত হয়েছে — Elevate Vault", fmt.Sprintf(`
 			<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
 				<h2 style="color:#009b4d;">ওয়ালেট ডিপোজিট রিকোয়েস্ট!</h2>
 				<p>হ্যালো %s, আপনার <strong>৳%.2f</strong> টাকার (%s) ডিপোজিট অনুরোধ জমা হয়েছে। TrxID: <strong>%s</strong></p>
@@ -285,6 +285,7 @@ func WalletRedeemSubmit(c *fiber.Ctx) error {
 	})
 
 	tx.Commit()
+	InvalidateUserCache(user.ID)
 
 	return c.Redirect(fmt.Sprintf("/wallet?success=অভিনন্দন!+৳%.0f+টাকার+গিফট+ভাউচার+সফলভাবে+ক্লেম+করা+হয়েছে।", redeem.Amount))
 }
@@ -356,6 +357,7 @@ func ClaimRedeemCodeAPI(c *fiber.Ctx) error {
 	})
 
 	tx.Commit()
+	InvalidateUserCache(user.ID)
 
 	var updatedUser models.User
 	database.DB.First(&updatedUser, user.ID)

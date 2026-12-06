@@ -70,12 +70,19 @@ func ApiGetProducts(c *fiber.Ctx) error {
 		Plans        []PlanOut `json:"plans"`
 	}
 
+	var apiPlanIDs []uint
+	for _, p := range products {
+		for _, pl := range p.Plans {
+			apiPlanIDs = append(apiPlanIDs, pl.ID)
+		}
+	}
+	apiAvailMap, _ := database.GetStockCountsByPlanIDs(apiPlanIDs)
+
 	var output []ProductOut
 	for _, p := range products {
 		var plansOut []PlanOut
 		for _, pl := range p.Plans {
-			var stockCount int64
-			database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", pl.ID, false).Count(&stockCount)
+			stockCount := apiAvailMap[pl.ID]
 			plansOut = append(plansOut, PlanOut{
 				ID:                  pl.ID,
 				Name:                pl.Name,
@@ -228,7 +235,10 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 
 	tx.Commit()
 
-	// Update local user cache
+	// Invalidate user & store cache after API purchase
+	InvalidateUserCache(user.ID)
+	InvalidateStoreCache()
+	// Update local user copy
 	user.WalletBalance -= cost
 
 	return c.JSON(fiber.Map{
@@ -334,15 +344,27 @@ func HandleSMSWebhook(c *fiber.Ctx) error {
 				order.PaymentStatus = "paid"
 
 				if order.ProductPlan.Product.DeliveryType == "auto" && order.DeliveredPayload == "" {
-					var stock models.Stock
-					if err := tx.Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).Order("id asc").First(&stock).Error; err == nil {
+					reqQty := order.Quantity
+					if reqQty <= 0 {
+						reqQty = 1
+					}
+					var stocks []models.Stock
+					tx.Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).Order("id asc").Limit(reqQty).Find(&stocks)
+					if len(stocks) > 0 {
 						now := time.Now()
-						stock.IsSold = true
-						stock.SoldAt = &now
-						stock.OrderNumber = order.OrderNumber
-						tx.Save(&stock)
+						var payloads []string
+						stockIDs := make([]uint, 0, len(stocks))
+						for i := range stocks {
+							stockIDs = append(stockIDs, stocks[i].ID)
+							payloads = append(payloads, stocks[i].ItemContent)
+						}
+						tx.Model(&models.Stock{}).Where("id IN ?", stockIDs).Updates(map[string]interface{}{
+							"is_sold":      true,
+							"sold_at":      &now,
+							"order_number": order.OrderNumber,
+						})
 
-						order.DeliveredPayload = stock.ItemContent
+						order.DeliveredPayload = strings.Join(payloads, "\n")
 						order.OrderStatus = "completed"
 					}
 				} else {
@@ -352,6 +374,8 @@ func HandleSMSWebhook(c *fiber.Ctx) error {
 				tx.Save(&order)
 				tx.Commit()
 
+				InvalidateStoreCache()
+				sendOrderEmailIfPossible(order)
 				logEntry.Matched = true
 				logEntry.MatchNote = fmt.Sprintf("Matched Order #%s (%s)", order.OrderNumber, order.ProductName)
 				services.SendTelegramAlert(fmt.Sprintf("✅ Auto-matched SMS! Order #%s (৳%.2f) auto-approved via %s (TrxID: %s)", order.OrderNumber, parsed.Amount, parsed.Provider, parsed.TrxID))
@@ -369,6 +393,17 @@ func HandleSMSWebhook(c *fiber.Ctx) error {
 
 				tx.Model(&models.User{}).Where("id = ?", wTx.UserID).Update("wallet_balance", gorm.Expr("wallet_balance + ?", wTx.Amount))
 				tx.Commit()
+
+				InvalidateUserCache(wTx.UserID)
+				var wUser models.User
+				if err := database.DB.First(&wUser, wTx.UserID).Error; err == nil && wUser.Email != "" {
+					services.DispatchEmail(wUser.Email, "ওয়ালেট ব্যালেন্স যুক্ত হয়েছে — Elevate Vault", fmt.Sprintf(`
+						<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+							<h2 style="color:#009b4d;">ডিপোজিট সফল হয়েছে!</h2>
+							<p>হ্যালো %s, আপনার <strong>৳%.2f</strong> টাকার ডিপোজিট (TrxID: <strong>%s</strong>) ভেরিফাই হয়ে ওয়ালেটে যুক্ত হয়েছে।</p>
+						</div>
+					`, wUser.Name, wTx.Amount, wTx.TrxID))
+				}
 
 				logEntry.Matched = true
 				logEntry.MatchNote = fmt.Sprintf("Matched Wallet Deposit #%d for User %d (৳%.2f)", wTx.ID, wTx.UserID, wTx.Amount)

@@ -31,11 +31,21 @@ func InitDB() *gorm.DB {
 	}
 	var err error
 	if dbURL := os.Getenv("DATABASE_URL"); dbURL != "" {
-		DB, err = gorm.Open(postgres.Open(dbURL), &gorm.Config{
-			Logger: logger.Default.LogMode(logger.Silent),
+		DB, err = gorm.Open(postgres.New(postgres.Config{
+			DSN:                  dbURL,
+			PreferSimpleProtocol: true, // Required for Neon PgBouncer transaction pooler under high concurrency
+		}), &gorm.Config{
+			Logger:                 logger.Default.LogMode(logger.Silent),
+			SkipDefaultTransaction: true,
 		})
 		if err != nil {
 			log.Fatalf("Failed to connect to Neon PostgreSQL: %v", err)
+		}
+		if sqlDB, dbErr := DB.DB(); dbErr == nil {
+			sqlDB.SetMaxIdleConns(5)
+			sqlDB.SetMaxOpenConns(25)
+			sqlDB.SetConnMaxLifetime(5 * time.Minute)
+			sqlDB.SetConnMaxIdleTime(2 * time.Minute)
 		}
 	} else {
 		dbPath := "elevate_vault.db"
@@ -49,15 +59,31 @@ func InitDB() *gorm.DB {
 		}
 
 		DB, err = gorm.Open(sqlite.Open(dbPath), &gorm.Config{
-			Logger: logger.Default.LogMode(logger.Silent),
+			Logger:                 logger.Default.LogMode(logger.Silent),
+			SkipDefaultTransaction: true,
 		})
 		if err != nil {
 			log.Fatalf("Failed to connect to database: %v", err)
 		}
 	}
 
-	// Migrate models (skip slow AutoMigrate on Vercel when using persistent Neon PostgreSQL)
-	if os.Getenv("VERCEL") != "1" || os.Getenv("DATABASE_URL") == "" {
+	// Fast boot: preload site_settings in 1 query and skip slow 150-query AutoMigrate if schema + seed already exist
+	shouldMigrate := os.Getenv("RUN_MIGRATIONS") == "1" || os.Getenv("DATABASE_URL") == ""
+	if !shouldMigrate {
+		var allSettings []models.SiteSetting
+		if findErr := DB.Find(&allSettings).Error; findErr != nil || len(allSettings) == 0 {
+			shouldMigrate = true
+		} else {
+			settingsMu.Lock()
+			for _, s := range allSettings {
+				settingsCache[s.Key] = s.Value
+			}
+			settingsLoaded = true
+			settingsMu.Unlock()
+		}
+	}
+
+	if shouldMigrate {
 		err = DB.AutoMigrate(
 			&models.User{},
 			&models.Category{},
@@ -80,9 +106,26 @@ func InitDB() *gorm.DB {
 			log.Fatalf("Failed to auto-migrate database: %v", err)
 		}
 
+		EnsureIndexes()
 		SeedData()
 	}
 	return DB
+}
+
+// EnsureIndexes creates hot-path database indexes idempotently
+func EnsureIndexes() {
+	stmts := []string{
+		"CREATE INDEX IF NOT EXISTS idx_stocks_plan_sold ON stocks (product_plan_id, is_sold)",
+		"CREATE INDEX IF NOT EXISTS idx_plans_product_active ON product_plans (product_id, is_active)",
+		"CREATE INDEX IF NOT EXISTS idx_products_active_cat ON products (is_active, category_id, sort_order)",
+		"CREATE INDEX IF NOT EXISTS idx_orders_user_status ON orders (user_id, payment_status)",
+		"CREATE INDEX IF NOT EXISTS idx_orders_trx ON orders (transaction_id)",
+		"CREATE INDEX IF NOT EXISTS idx_wtx_user_status ON wallet_transactions (user_id, status)",
+		"CREATE INDEX IF NOT EXISTS idx_users_api_key ON users (api_key)",
+	}
+	for _, s := range stmts {
+		DB.Exec(s)
+	}
 }
 
 func GetSetting(key string, defaultValue string) string {
@@ -125,6 +168,33 @@ func SetSetting(key string, value string) {
 	settingsMu.Lock()
 	settingsCache[key] = value
 	settingsMu.Unlock()
+}
+
+// GetStockCountsByPlanIDs fetches unsold and total stock counts for multiple plans in ONE SQL query
+func GetStockCountsByPlanIDs(planIDs []uint) (map[uint]int64, map[uint]int64) {
+	unsold := make(map[uint]int64)
+	total := make(map[uint]int64)
+	if len(planIDs) == 0 {
+		return unsold, total
+	}
+	type countRow struct {
+		ProductPlanID uint  `gorm:"column:product_plan_id"`
+		IsSold        bool  `gorm:"column:is_sold"`
+		Cnt           int64 `gorm:"column:cnt"`
+	}
+	var rows []countRow
+	DB.Model(&models.Stock{}).
+		Select("product_plan_id, is_sold, COUNT(*) as cnt").
+		Where("product_plan_id IN ?", planIDs).
+		Group("product_plan_id, is_sold").
+		Scan(&rows)
+	for _, r := range rows {
+		total[r.ProductPlanID] += r.Cnt
+		if !r.IsSold {
+			unsold[r.ProductPlanID] += r.Cnt
+		}
+	}
+	return unsold, total
 }
 
 func HashPassword(password string) string {
@@ -272,7 +342,7 @@ func SeedData() {
 			CategoryID:       vpnCat.ID,
 			Name:             "Surfshark VPN",
 			Slug:             "surfshark-vpn",
-			Thumbnail:        "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?auto=format&fit=crop&w=600&q=80",
+			Thumbnail:        "/static/images/products/surfshark-vpn.webp",
 			Badge:            "100% PERSONAL",
 			DeliveryType:     "auto",
 			DeliveryTimeText: "Instant (1s)",
@@ -298,7 +368,7 @@ func SeedData() {
 			CategoryID:       vpnCat.ID,
 			Name:             "Nord VPN Premium",
 			Slug:             "nord-vpn-premium",
-			Thumbnail:        "https://images.unsplash.com/photo-1563986768609-322da13575f3?auto=format&fit=crop&w=600&q=80",
+			Thumbnail:        "/static/images/products/nord-vpn.webp",
 			Badge:            "100% PERSONAL",
 			DeliveryType:     "auto",
 			DeliveryTimeText: "Instant (1s)",
@@ -324,7 +394,7 @@ func SeedData() {
 			CategoryID:       entCat.ID,
 			Name:             "Netflix Premium 4K UHD",
 			Slug:             "netflix-premium-4k-uhd",
-			Thumbnail:        "https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?auto=format&fit=crop&w=600&q=80",
+			Thumbnail:        "/static/images/products/netflix.png",
 			Badge:            "READY ACCOUNT",
 			DeliveryType:     "auto",
 			DeliveryTimeText: "Instant (1s)",
@@ -348,7 +418,7 @@ func SeedData() {
 			CategoryID:       socCat.ID,
 			Name:             "Facebook Page Growth & Stars",
 			Slug:             "facebook-page-growth-stars",
-			Thumbnail:        "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?auto=format&fit=crop&w=600&q=80",
+			Thumbnail:        "/static/images/products/facebook-growth.png",
 			Badge:            "ORGANIC",
 			DeliveryType:     "manual",
 			DeliveryTimeText: "1 - 3 Hours",
@@ -372,7 +442,7 @@ func SeedData() {
 			CategoryID:       aiCat.ID,
 			Name:             "ChatGPT Plus Subscription",
 			Slug:             "chatgpt-plus-subscription",
-			Thumbnail:        "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=600&q=80",
+			Thumbnail:        "/static/images/products/chatgpt.png",
 			Badge:            "AI PRO",
 			DeliveryType:     "auto",
 			DeliveryTimeText: "Instant (1s)",

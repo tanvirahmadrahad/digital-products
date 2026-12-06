@@ -8,8 +8,11 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
+
+var tempMailClient = &http.Client{Timeout: 5 * time.Second}
 
 var (
 	otpRegexPatterns = []*regexp.Regexp{
@@ -95,8 +98,7 @@ func FetchTempMailInbox(email string, limit int) TempMailResponse {
 	req.Header.Set("X-Requested-With", "XMLHttpRequest")
 	req.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
 
-	client := &http.Client{Timeout: 8 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := tempMailClient.Do(req)
 	if err != nil {
 		return TempMailResponse{Success: false, Email: email, Error: err.Error()}
 	}
@@ -117,30 +119,41 @@ func FetchTempMailInbox(email string, limit int) TempMailResponse {
 		return TempMailResponse{Success: false, Email: email, Error: "Invalid response from mail server"}
 	}
 
-	var latestOTP string
+	// Fetch detail text concurrently so inbox with 10+ emails loads in <1s instead of 8s
+	var wg sync.WaitGroup
 	for i := range rawData.MailList {
 		item := &rawData.MailList[i]
-		otp := ExtractOTP(item.Subject, "")
-		if otp == "" && item.MailID > 0 {
-			// Fetch detail text
-			detailURL := fmt.Sprintf("https://tempmail.plus/api/mails/%d?email=%s", item.MailID, email)
-			if dReq, dErr := http.NewRequest("GET", detailURL, nil); dErr == nil {
-				dReq.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
-				dReq.Header.Set("X-Requested-With", "XMLHttpRequest")
-				if dResp, dRespErr := client.Do(dReq); dRespErr == nil {
-					var detailData struct {
-						Text string `json:"text"`
+		item.OTP = ExtractOTP(item.Subject, "")
+		if item.MailID > 0 {
+			wg.Add(1)
+			go func(it *TempMailItem) {
+				defer wg.Done()
+				detailURL := fmt.Sprintf("https://tempmail.plus/api/mails/%d?email=%s", it.MailID, email)
+				if dReq, dErr := http.NewRequest("GET", detailURL, nil); dErr == nil {
+					dReq.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+					dReq.Header.Set("X-Requested-With", "XMLHttpRequest")
+					if dResp, dRespErr := tempMailClient.Do(dReq); dRespErr == nil {
+						var detailData struct {
+							Text string `json:"text"`
+						}
+						_ = json.NewDecoder(dResp.Body).Decode(&detailData)
+						_ = dResp.Body.Close()
+						it.Text = detailData.Text
+						if it.OTP == "" {
+							it.OTP = ExtractOTP(it.Subject, detailData.Text)
+						}
 					}
-					_ = json.NewDecoder(dResp.Body).Decode(&detailData)
-					_ = dResp.Body.Close()
-					item.Text = detailData.Text
-					otp = ExtractOTP(item.Subject, detailData.Text)
 				}
-			}
+			}(item)
 		}
-		item.OTP = otp
-		if i == 0 && otp != "" {
-			latestOTP = otp
+	}
+	wg.Wait()
+
+	var latestOTP string
+	for i := range rawData.MailList {
+		if rawData.MailList[i].OTP != "" {
+			latestOTP = rawData.MailList[i].OTP
+			break
 		}
 	}
 

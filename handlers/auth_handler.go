@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"elevate-digital-vault/database"
@@ -12,31 +13,66 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+type cachedUserEntry struct {
+	user      models.User
+	expiresAt time.Time
+}
+
+var (
+	userCacheMu sync.RWMutex
+	userCache   = make(map[uint]cachedUserEntry)
+)
+
+// InvalidateUserCache clears a user's cached session record after balance, order, or status updates
+func InvalidateUserCache(uid uint) {
+	userCacheMu.Lock()
+	delete(userCache, uid)
+	userCacheMu.Unlock()
+}
+
 func GetCurrentUser(c *fiber.Ctx) *models.User {
 	cookie := c.Cookies("vault_user_id")
 	if cookie == "" {
 		return nil
 	}
 	id, err := strconv.Atoi(cookie)
-	if err != nil {
+	if err != nil || id <= 0 {
 		return nil
 	}
+	uid := uint(id)
+
+	userCacheMu.RLock()
+	if entry, ok := userCache[uid]; ok && time.Now().Before(entry.expiresAt) {
+		userCopy := entry.user
+		userCacheMu.RUnlock()
+		if userCopy.IsSuspended {
+			c.ClearCookie("vault_user_id")
+			return nil
+		}
+		return &userCopy
+	}
+	userCacheMu.RUnlock()
+
 	var user models.User
-	if err := database.DB.First(&user, id).Error; err != nil {
+	if err := database.DB.First(&user, uid).Error; err != nil {
 		return nil
 	}
 	if user.IsSuspended {
 		c.ClearCookie("vault_user_id")
+		InvalidateUserCache(uid)
 		return nil
 	}
-	// Update LastSeenAt asynchronously or with quick throttle
+
 	now := time.Now()
-	if user.LastSeenAt == nil || now.Sub(*user.LastSeenAt) > 2*time.Minute {
+	if user.LastSeenAt == nil || now.Sub(*user.LastSeenAt) > 10*time.Minute {
 		user.LastSeenAt = &now
-		go func(uid uint, t time.Time) {
-			database.DB.Model(&models.User{}).Where("id = ?", uid).Update("last_seen_at", t)
-		}(user.ID, now)
+		database.DB.Model(&models.User{}).Where("id = ?", user.ID).Update("last_seen_at", now)
 	}
+
+	userCacheMu.Lock()
+	userCache[uid] = cachedUserEntry{user: user, expiresAt: now.Add(20 * time.Second)}
+	userCacheMu.Unlock()
+
 	return &user
 }
 
@@ -174,7 +210,7 @@ func RegisterSubmit(c *fiber.Ctx) error {
 	}
 
 	verifyURL := fmt.Sprintf("https://digital-products-sand.vercel.app/verify-email?token=%s", verifyToken)
-	go services.SendResendEmail(email, "Verify Your Email — Elevate Digital Vault", fmt.Sprintf(`
+	services.DispatchEmail(email, "Verify Your Email — Elevate Digital Vault", fmt.Sprintf(`
 		<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
 			<h2 style="color:#009b4d;">স্বাগতম %s!</h2>
 			<p>Elevate Digital Vault-এ আপনার অ্যাকাউন্টটি সক্রিয় করতে নিচের বাটনে ক্লিক করে ইমেইল ভেরিফাই করুন:</p>
@@ -199,6 +235,7 @@ func VerifyEmailHandler(c *fiber.Ctx) error {
 		"is_email_verified": true,
 		"verify_token":      "",
 	})
+	InvalidateUserCache(user.ID)
 	return c.Redirect("/login?success=ইমেইল+ভেরিফিকেশন+সফল+হয়েছে!+এখন+লগইন+করুন।")
 }
 
@@ -236,24 +273,27 @@ func ForgotPasswordSubmit(c *fiber.Ctx) error {
 		return c.Redirect("/forgot-password?error=এই+ইমেইল+বা+ফোন+নম্বরে+কোনো+অ্যাকাউন্ট+নেই")
 	}
 
-	// Generate secure token, send email via Resend, and redirect
-	resetToken := randomToken(8)
+	// Save reset token on user record & email reset link via Resend
+	resetToken := randomToken(16)
+	database.DB.Model(&user).Update("verify_token", resetToken)
+	InvalidateUserCache(user.ID)
+
 	resetURL := fmt.Sprintf("https://digital-products-sand.vercel.app/reset-password?email=%s&token=%s", user.Email, resetToken)
-	go services.SendResendEmail(user.Email, "Password Reset — Elevate Digital Vault", fmt.Sprintf(`
+	services.DispatchEmail(user.Email, "Password Reset — Elevate Digital Vault", fmt.Sprintf(`
 		<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
 			<h2 style="color:#009b4d;">পাসওয়ার্ড রিসেট অনুরোধ</h2>
 			<p>আপনার পাসওয়ার্ড পরিবর্তন করতে নিচের বাটনে ক্লিক করুন:</p>
 			<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:16px 0;">পাসওয়ার্ড রিসেট করুন</a>
 		</div>
 	`, resetURL))
-	return c.Redirect(fmt.Sprintf("/reset-password?email=%s&token=%s&success=পাসওয়ার্ড+রিসেট+লিংক+আপনার+ইমেইলে+পাঠানো+হয়েছে!", user.Email, resetToken))
+	return c.Redirect("/forgot-password?success=পাসওয়ার্ড+রিসেট+লিংক+আপনার+ইমেইলে+পাঠানো+হয়েছে!+ইনবক্স+বা+স্প্যাম+ফোল্ডার+চেক+করুন।")
 }
 
 func ResetPasswordPage(c *fiber.Ctx) error {
-	email := c.Query("email")
-	token := c.Query("token")
-	if email == "" {
-		return c.Redirect("/forgot-password")
+	email := strings.TrimSpace(c.Query("email"))
+	token := strings.TrimSpace(c.Query("token"))
+	if email == "" || token == "" {
+		return c.Redirect("/forgot-password?error=ভ্যালিড+রিসেট+লিংক+ব্যবহার+করুন")
 	}
 
 	return c.Render("store/reset_password", fiber.Map{
@@ -272,23 +312,27 @@ func ResetPasswordPage(c *fiber.Ctx) error {
 
 func ResetPasswordSubmit(c *fiber.Ctx) error {
 	email := strings.TrimSpace(c.FormValue("email"))
+	token := strings.TrimSpace(c.FormValue("token"))
 	newPassword := strings.TrimSpace(c.FormValue("password"))
 	confirmPassword := strings.TrimSpace(c.FormValue("confirm_password"))
 
 	if len(newPassword) < 6 {
-		return c.Redirect(fmt.Sprintf("/reset-password?email=%s&error=পাসওয়ার্ড+কমপক্ষে+৬+অক্ষরের+হতে+হবে", email))
+		return c.Redirect(fmt.Sprintf("/reset-password?email=%s&token=%s&error=পাসওয়ার্ড+কমপক্ষে+৬+অক্ষরের+হতে+হবে", email, token))
 	}
 	if newPassword != confirmPassword {
-		return c.Redirect(fmt.Sprintf("/reset-password?email=%s&error=পাসওয়ার্ড+দুটি+মিলছে+না", email))
+		return c.Redirect(fmt.Sprintf("/reset-password?email=%s&token=%s&error=পাসওয়ার্ড+দুটি+মিলছে+না", email, token))
 	}
 
 	var user models.User
-	if err := database.DB.Where("email = ?", email).First(&user).Error; err != nil {
-		return c.Redirect("/forgot-password?error=ইউজার+পাওয়া+যায়নি")
+	if err := database.DB.Where("email = ? AND verify_token = ? AND verify_token != ''", email, token).First(&user).Error; err != nil {
+		return c.Redirect("/forgot-password?error=রিসেট+লিংকটি+সঠিক+নয়+বা+ইতিমধ্যে+ব্যবহৃত+হয়েছে")
 	}
 
 	user.Password = database.HashPassword(newPassword)
+	user.VerifyToken = ""
+	user.IsEmailVerified = true
 	database.DB.Save(&user)
+	InvalidateUserCache(user.ID)
 
 	return c.Redirect("/login?success=আপনার+পাসওয়ার্ড+সফলভাবে+রিসেট+হয়েছে!+লগইন+করুন")
 }

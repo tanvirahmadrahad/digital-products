@@ -117,7 +117,9 @@
                     price: finalPrice,
                     thumbnail: '{{ .Product.Thumbnail }}',
                     slug: '{{ .Product.Slug }}',
-                    quantity: finalQty
+                    quantity: finalQty,
+                    smm_qty: this.isSMM ? this.quantity : 0,
+                    smm_link: this.isSMM ? this.smmLink : ''
                 }
             }));
         }

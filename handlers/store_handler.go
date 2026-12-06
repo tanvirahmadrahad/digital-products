@@ -24,11 +24,84 @@ func randomToken(n int) string {
 	return hex.EncodeToString(b)
 }
 
+// PlanJSON and ProductJSON represent cached storefront catalog entries
+type PlanJSON struct {
+	ID               uint    `json:"id"`
+	Name             string  `json:"name"`
+	Duration         string  `json:"duration"`
+	DurationCategory string  `json:"duration_category"`
+	RegularPrice     float64 `json:"regular_price"`
+	SalePrice        float64 `json:"sale_price"`
+	ResellerPrice    float64 `json:"reseller_price"`
+}
+
+type ProductJSON struct {
+	ID                      uint       `json:"id"`
+	Name                    string     `json:"name"`
+	Slug                    string     `json:"slug"`
+	CategorySlug            string     `json:"category_slug"`
+	CategoryName            string     `json:"category_name"`
+	Thumbnail               string     `json:"thumbnail"`
+	Badge                   string     `json:"badge"`
+	DeliveryType            string     `json:"delivery_type"`
+	DeliveryTimeText        string     `json:"delivery_time_text"`
+	ShortDescription        string     `json:"short_description"`
+	AccountType             string     `json:"account_type"`
+	ValidityText            string     `json:"validity_text"`
+	MinPrice                float64    `json:"min_price"`
+	MaxPrice                float64    `json:"max_price"`
+	Url                     string     `json:"url"`
+	DefaultPlanID           uint       `json:"default_plan_id"`
+	DefaultPlanName         string     `json:"default_plan_name"`
+	DefaultPlanPrice        float64    `json:"default_plan_price"`
+	DefaultPlanRegularPrice float64    `json:"default_plan_regular_price"`
+	Plans                   []PlanJSON `json:"plans"`
+}
+
+type cachedProductEntry struct {
+	product   models.Product
+	expiresAt time.Time
+}
+
 var (
 	homeCacheMu      sync.RWMutex
 	homeCacheAt      time.Time
 	homeCacheData    fiber.Map
+	homeCatalogCache []ProductJSON
+	productCacheMu   sync.RWMutex
+	productCache     = make(map[string]cachedProductEntry)
 )
+
+// InvalidateStoreCache clears homepage, search, and product detail caches on catalog/stock changes
+func InvalidateStoreCache() {
+	homeCacheMu.Lock()
+	homeCacheData = nil
+	homeCatalogCache = nil
+	homeCacheMu.Unlock()
+
+	productCacheMu.Lock()
+	productCache = make(map[string]cachedProductEntry)
+	productCacheMu.Unlock()
+}
+
+func sendOrderEmailIfPossible(order models.Order) {
+	if order.CustomerEmail == "" {
+		return
+	}
+	credBlock := ""
+	if order.DeliveredPayload != "" {
+		credBlock = fmt.Sprintf(`<div style="background:#0f172a;color:#34d399;padding:14px;border-radius:10px;font-family:monospace;white-space:pre-wrap;margin:14px 0;">%s</div>`, order.DeliveredPayload)
+	}
+	services.DispatchEmail(order.CustomerEmail, fmt.Sprintf("অর্ডার কনফার্মেশন #%s — Elevate Digital Vault", order.OrderNumber), fmt.Sprintf(`
+		<div style="font-family:sans-serif;max-width:540px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+			<h2 style="color:#009b4d;">অর্ডার কনফার্মেশন (#%s)</h2>
+			<p>হ্যালো %s, আপনার অর্ডারটি সফলভাবে গৃহীত হয়েছে।</p>
+			<p><strong>প্রোডাক্ট:</strong> %s (%s)<br><strong>পরিমাণ:</strong> %d<br><strong>মোট মূল্য:</strong> ৳%.2f<br><strong>স্ট্যাটাস:</strong> %s</p>
+			%s
+			<a href="https://digital-products-sand.vercel.app/order/invoice/%s" style="display:inline-block;background:#009b4d;color:#fff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:bold;">ইনভয়েস দেখুন</a>
+		</div>
+	`, order.OrderNumber, order.CustomerName, order.ProductName, order.PlanName, order.Quantity, order.TotalAmount, order.OrderStatus, credBlock, order.OrderNumber))
+}
 
 // HomePage renders the primary storefront with Category & Duration interactive hub
 func HomePage(c *fiber.Ctx) error {
@@ -56,39 +129,6 @@ func HomePage(c *fiber.Ctx) error {
 		}).
 		Order("sort_order asc").
 		Find(&products)
-
-	// Build catalog JSON for AlpineJS
-	type PlanJSON struct {
-		ID               uint    `json:"id"`
-		Name             string  `json:"name"`
-		Duration         string  `json:"duration"`
-		DurationCategory string  `json:"duration_category"`
-		RegularPrice     float64 `json:"regular_price"`
-		SalePrice        float64 `json:"sale_price"`
-		ResellerPrice    float64 `json:"reseller_price"`
-	}
-	type ProductJSON struct {
-		ID                      uint       `json:"id"`
-		Name                    string     `json:"name"`
-		Slug                    string     `json:"slug"`
-		CategorySlug            string     `json:"category_slug"`
-		CategoryName            string     `json:"category_name"`
-		Thumbnail               string     `json:"thumbnail"`
-		Badge                   string     `json:"badge"`
-		DeliveryType            string     `json:"delivery_type"`
-		DeliveryTimeText        string     `json:"delivery_time_text"`
-		ShortDescription        string     `json:"short_description"`
-		AccountType             string     `json:"account_type"`
-		ValidityText            string     `json:"validity_text"`
-		MinPrice                float64    `json:"min_price"`
-		MaxPrice                float64    `json:"max_price"`
-		Url                     string     `json:"url"`
-		DefaultPlanID           uint       `json:"default_plan_id"`
-		DefaultPlanName         string     `json:"default_plan_name"`
-		DefaultPlanPrice        float64    `json:"default_plan_price"`
-		DefaultPlanRegularPrice float64    `json:"default_plan_regular_price"`
-		Plans                   []PlanJSON `json:"plans"`
-	}
 
 	var catalog []ProductJSON
 	for _, p := range products {
@@ -221,6 +261,7 @@ func HomePage(c *fiber.Ctx) error {
 
 	homeCacheMu.Lock()
 	homeCacheData = baseData
+	homeCatalogCache = catalog
 	homeCacheAt = time.Now()
 	homeCacheMu.Unlock()
 
@@ -233,15 +274,42 @@ func HomePage(c *fiber.Ctx) error {
 	return c.Render("store/index", renderData, "layouts/main")
 }
 
-// SearchAPI returns instant autocomplete search results
+// SearchAPI returns instant autocomplete search results (0 DB queries when catalog is cached)
 func SearchAPI(c *fiber.Ctx) error {
-	query := strings.TrimSpace(c.Query("q"))
+	query := strings.ToLower(strings.TrimSpace(c.Query("q")))
 	if len(query) < 2 {
 		return c.JSON([]fiber.Map{})
 	}
 
+	homeCacheMu.RLock()
+	cachedCatalog := homeCatalogCache
+	homeCacheMu.RUnlock()
+
+	if len(cachedCatalog) > 0 {
+		var results []fiber.Map
+		for _, item := range cachedCatalog {
+			if strings.Contains(strings.ToLower(item.Name), query) ||
+				strings.Contains(strings.ToLower(item.ShortDescription), query) ||
+				strings.Contains(strings.ToLower(item.CategoryName), query) {
+				results = append(results, fiber.Map{
+					"id":        item.ID,
+					"name":      item.Name,
+					"category":  item.CategoryName,
+					"thumbnail": item.Thumbnail,
+					"min_price": item.MinPrice,
+					"url":       item.Url,
+				})
+				if len(results) >= 8 {
+					break
+				}
+			}
+		}
+		return c.JSON(results)
+	}
+
 	var products []models.Product
-	database.DB.Where("is_active = ? AND (name LIKE ? OR short_description LIKE ?)", true, "%"+query+"%", "%"+query+"%").
+	like := "%" + query + "%"
+	database.DB.Where("is_active = ? AND (LOWER(name) LIKE ? OR LOWER(short_description) LIKE ?)", true, like, like).
 		Preload("Category").
 		Preload("Plans").
 		Limit(8).
@@ -272,26 +340,47 @@ func SearchAPI(c *fiber.Ctx) error {
 	return c.JSON(results)
 }
 
-// ProductDetail renders the product page with available plans and stock status
+// ProductDetail renders the product page with cached metadata & batched 1-query stock counts
 func ProductDetail(c *fiber.Ctx) error {
 	slug := c.Params("slug")
-	var product models.Product
-	err := database.DB.Where("slug = ? AND is_active = ?", slug, true).
-		Preload("Category").
-		Preload("Plans", func(db *gorm.DB) *gorm.DB {
-			return db.Where("is_active = ?", true).Order("sort_order asc")
-		}).
-		First(&product).Error
 
-	if err != nil {
-		return c.Redirect("/")
+	var product models.Product
+	foundCached := false
+
+	productCacheMu.RLock()
+	if entry, ok := productCache[slug]; ok && time.Now().Before(entry.expiresAt) {
+		product = entry.product
+		// Deep copy Plans slice so stock mutation stays isolated
+		plansCopy := make([]models.ProductPlan, len(entry.product.Plans))
+		copy(plansCopy, entry.product.Plans)
+		product.Plans = plansCopy
+		foundCached = true
+	}
+	productCacheMu.RUnlock()
+
+	if !foundCached {
+		err := database.DB.Where("slug = ? AND is_active = ?", slug, true).
+			Preload("Category").
+			Preload("Plans", func(db *gorm.DB) *gorm.DB {
+				return db.Where("is_active = ?", true).Order("sort_order asc")
+			}).
+			First(&product).Error
+		if err != nil {
+			return c.Redirect("/")
+		}
+		productCacheMu.Lock()
+		productCache[slug] = cachedProductEntry{product: product, expiresAt: time.Now().Add(60 * time.Second)}
+		productCacheMu.Unlock()
 	}
 
-	// Calculate stock count for each plan
+	// Single batched GROUP BY query for all plans (replaces N+1 loop!)
+	planIDs := make([]uint, len(product.Plans))
 	for i := range product.Plans {
-		var availableCount int64
-		database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", product.Plans[i].ID, false).Count(&availableCount)
-		product.Plans[i].AvailableStockCount = availableCount
+		planIDs[i] = product.Plans[i].ID
+	}
+	unsoldMap, _ := database.GetStockCountsByPlanIDs(planIDs)
+	for i := range product.Plans {
+		product.Plans[i].AvailableStockCount = unsoldMap[product.Plans[i].ID]
 	}
 
 	user := GetCurrentUser(c)
@@ -551,12 +640,22 @@ func CreateOrder(c *fiber.Ctx) error {
 
 	tx.Commit()
 
-	// Asynchronous Telegram notifications
+	if user != nil {
+		InvalidateUserCache(user.ID)
+	}
+	InvalidateStoreCache()
+
+	// Dispatch Telegram & Order Confirmation Email via Resend
 	services.NotifyNewOrder(order)
-	var remainingStock int64
-	database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).Count(&remainingStock)
-	if remainingStock <= 2 {
-		services.NotifyLowStock(plan.Product.Name, plan.Name, remainingStock)
+	if !isSMM {
+		var remainingStock int64
+		database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).Count(&remainingStock)
+		if remainingStock <= 2 {
+			services.NotifyLowStock(plan.Product.Name, plan.Name, remainingStock)
+		}
+	}
+	if order.PaymentStatus == "paid" || order.OrderStatus == "completed" {
+		sendOrderEmailIfPossible(order)
 	}
 
 	return c.Redirect(fmt.Sprintf("/order/success?order_number=%s&token=%s", order.OrderNumber, order.SecretToken))
@@ -795,8 +894,10 @@ func CartCheckout(c *fiber.Ctx) error {
 	}
 
 	type CartItemReq struct {
-		PlanID   uint `json:"plan_id"`
-		Quantity int  `json:"quantity"`
+		PlanID  uint   `json:"plan_id"`
+		Quantity int   `json:"quantity"`
+		SMMQty  int    `json:"smm_qty"`
+		SMMLink string `json:"smm_link"`
 	}
 	type CheckoutReq struct {
 		Items      []CartItemReq `json:"items"`
@@ -816,6 +917,8 @@ func CartCheckout(c *fiber.Ctx) error {
 		Plan     models.ProductPlan
 		Quantity int
 		Subtotal float64
+		IsSMM    bool
+		SMMLink  string
 	}
 	var validatedItems []ValidatedItem
 	var rawTotal float64 = 0
@@ -825,7 +928,7 @@ func CartCheckout(c *fiber.Ctx) error {
 			it.Quantity = 1
 		}
 		var plan models.ProductPlan
-		if err := database.DB.Preload("Product").First(&plan, it.PlanID).Error; err != nil {
+		if err := database.DB.Preload("Product.Category").First(&plan, it.PlanID).Error; err != nil {
 			return c.Status(404).JSON(fiber.Map{
 				"success": false,
 				"message": fmt.Sprintf("প্ল্যান আইডি %d পাওয়া যায়নি।", it.PlanID),
@@ -836,13 +939,30 @@ func CartCheckout(c *fiber.Ctx) error {
 		if user.Role == "reseller" && plan.ResellerPrice > 0 {
 			unitPrice = plan.ResellerPrice
 		}
-		subtotal := unitPrice * float64(it.Quantity)
+
+		isSMM := plan.Product.Category.Slug == "social-service"
+		actualQty := it.Quantity
+		var subtotal float64
+		if isSMM {
+			if it.SMMQty >= 100 {
+				actualQty = it.SMMQty
+			} else if it.Quantity >= 100 {
+				actualQty = it.Quantity
+			} else {
+				actualQty = 1000
+			}
+			subtotal = (unitPrice / 1000.0) * float64(actualQty)
+		} else {
+			subtotal = unitPrice * float64(actualQty)
+		}
 		rawTotal += subtotal
 
 		validatedItems = append(validatedItems, ValidatedItem{
 			Plan:     plan,
-			Quantity: it.Quantity,
+			Quantity: actualQty,
 			Subtotal: subtotal,
+			IsSMM:    isSMM,
+			SMMLink:  strings.TrimSpace(it.SMMLink),
 		})
 	}
 
@@ -946,8 +1066,9 @@ func CartCheckout(c *fiber.Ctx) error {
 			SecretToken:    secretToken,
 		}
 
-		// Auto delivery
-		if it.Plan.Product.DeliveryType == "auto" {
+		if it.IsSMM && it.SMMLink != "" {
+			ord.DeliveredPayload = fmt.Sprintf("SMM Target Link: %s | Quantity: %d", it.SMMLink, it.Quantity)
+		} else if it.Plan.Product.DeliveryType == "auto" {
 			var stocks []models.Stock
 			if err := tx.Where("product_plan_id = ? AND is_sold = ?", it.Plan.ID, false).
 				Order("id asc").Limit(it.Quantity).Find(&stocks).Error; err == nil && len(stocks) == it.Quantity {
@@ -992,9 +1113,13 @@ func CartCheckout(c *fiber.Ctx) error {
 
 	tx.Commit()
 
-	// Asynchronous Telegram notifications for cart orders
+	InvalidateUserCache(user.ID)
+	InvalidateStoreCache()
+
+	// Dispatch Telegram & Email notifications for cart orders
 	for _, cord := range createdOrders {
 		services.NotifyNewOrder(cord)
+		sendOrderEmailIfPossible(cord)
 		var remainingStock int64
 		database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", cord.ProductPlanID, false).Count(&remainingStock)
 		if remainingStock <= 2 {
