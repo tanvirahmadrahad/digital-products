@@ -1043,5 +1043,16 @@
             }
         }
     </script>
+    <script>
+        (function() {
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('success') || url.searchParams.has('error')) {
+                url.searchParams.delete('success');
+                url.searchParams.delete('error');
+                const cleanUrl = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '') + url.hash;
+                window.history.replaceState({}, document.title, cleanUrl);
+            }
+        })();
+    </script>
 </body>
 </html>
