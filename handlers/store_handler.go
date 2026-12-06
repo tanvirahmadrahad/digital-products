@@ -594,11 +594,10 @@ func CreateOrder(c *fiber.Ctx) error {
 		})
 	}
 
-	// Auto delivery stock check
+	// Auto delivery stock check (atomic FOR UPDATE SKIP LOCKED on PostgreSQL)
 	if plan.Product.DeliveryType == "auto" {
 		var stocks []models.Stock
-		// Lock quantity rows
-		if err := tx.Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).
+		if err := withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).
 			Order("id asc").Limit(quantity).Find(&stocks).Error; err == nil && len(stocks) == quantity {
 			
 			// If payment is paid (e.g. via wallet), mark stock sold right away!
@@ -698,6 +697,13 @@ func TrackOrder(c *fiber.Ctx) error {
 			Order("created_at desc").
 			Limit(5).
 			Find(&orders)
+		// Mask sensitive credentials on public lookup unless owned by logged-in user or admin
+		for i := range orders {
+			isOwner := user != nil && (user.Role == "admin" || (orders[i].UserID != nil && *orders[i].UserID == user.ID))
+			if !isOwner && orders[i].DeliveredPayload != "" {
+				orders[i].DeliveredPayload = "🔒 ডেলিভারি ক্রেডেনশিয়াল দেখতে আপনার অ্যাকাউন্টে লগইন করে ড্যাশবোর্ড বা ইনভয়েস দেখুন।"
+			}
+		}
 	}
 
 	return c.Render("store/track_order", fiber.Map{
@@ -1070,7 +1076,7 @@ func CartCheckout(c *fiber.Ctx) error {
 			ord.DeliveredPayload = fmt.Sprintf("SMM Target Link: %s | Quantity: %d", it.SMMLink, it.Quantity)
 		} else if it.Plan.Product.DeliveryType == "auto" {
 			var stocks []models.Stock
-			if err := tx.Where("product_plan_id = ? AND is_sold = ?", it.Plan.ID, false).
+			if err := withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", it.Plan.ID, false).
 				Order("id asc").Limit(it.Quantity).Find(&stocks).Error; err == nil && len(stocks) == it.Quantity {
 				now := time.Now()
 				var payloads []string

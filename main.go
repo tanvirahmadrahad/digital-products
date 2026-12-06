@@ -8,12 +8,14 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"elevate-digital-vault/database"
 	"elevate-digital-vault/handlers"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/compress"
 	"github.com/gofiber/fiber/v2/middleware/filesystem"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/template/html/v2"
@@ -80,6 +82,55 @@ func main() {
 		app.Use(logger.New())
 	}
 
+	// Security Headers & Same-Origin CSRF Protection
+	app.Use(func(c *fiber.Ctx) error {
+		c.Set("X-Content-Type-Options", "nosniff")
+		c.Set("X-Frame-Options", "SAMEORIGIN")
+		c.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		c.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+
+		method := c.Method()
+		path := c.Path()
+		if (method == "POST" || method == "PUT" || method == "DELETE" || method == "PATCH") &&
+			!strings.HasPrefix(path, "/api/v1/") &&
+			!strings.HasPrefix(path, "/api/payment/webhook") &&
+			!strings.HasPrefix(path, "/api/v1/sms") {
+			if origin := c.Get("Origin"); origin != "" {
+				host := strings.ToLower(c.Hostname())
+				originLower := strings.ToLower(origin)
+				if !strings.Contains(originLower, "://"+host) && !strings.HasPrefix(originLower, "https://"+host) && !strings.HasPrefix(originLower, "http://"+host) {
+					return c.Status(403).SendString("Cross-origin request blocked")
+				}
+			} else if secFetch := c.Get("Sec-Fetch-Site"); secFetch == "cross-site" {
+				return c.Status(403).SendString("Cross-site request blocked")
+			}
+		}
+		return c.Next()
+	})
+
+	// Rate Limiter for auth, coupon, redeem & admin login endpoints
+	authLimiter := limiter.New(limiter.Config{
+		Max:        20,
+		Expiration: 1 * time.Minute,
+		KeyGenerator: func(c *fiber.Ctx) string {
+			if ip := c.Get("CF-Connecting-IP"); ip != "" {
+				return ip
+			}
+			if ip := c.Get("X-Forwarded-For"); ip != "" {
+				return strings.Split(ip, ",")[0]
+			}
+			return c.IP()
+		},
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(429).SendString("অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন (Too many requests)")
+		},
+	})
+
+	// Health & SEO Endpoints
+	app.Get("/health", handlers.HealthCheck)
+	app.Get("/robots.txt", handlers.RobotsTxt)
+	app.Get("/sitemap.xml", handlers.SitemapXML)
+
 	// Static Assets with aggressive Edge & Browser Caching (1 year immutable)
 	app.Use("/static", func(c *fiber.Ctx) error {
 		c.Set("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable")
@@ -99,7 +150,7 @@ func main() {
 	// --- Storefront Routes ---
 	app.Get("/", handlers.HomePage)
 	app.Get("/api/search", handlers.SearchAPI)
-	app.Post("/api/coupon/validate", handlers.ValidateCoupon)
+	app.Post("/api/coupon/validate", authLimiter, handlers.ValidateCoupon)
 	app.Get("/product/:slug", handlers.ProductDetail)
 	app.Post("/order/create", handlers.CreateOrder)
 	app.Post("/order/cart-checkout", handlers.CartCheckout)
@@ -117,15 +168,15 @@ func main() {
 
 	// --- Authentication Routes ---
 	app.Get("/login", handlers.LoginPage)
-	app.Post("/login", handlers.LoginSubmit)
+	app.Post("/login", authLimiter, handlers.LoginSubmit)
 	app.Get("/register", handlers.RegisterPage)
-	app.Post("/register", handlers.RegisterSubmit)
+	app.Post("/register", authLimiter, handlers.RegisterSubmit)
 	app.Get("/verify-email", handlers.VerifyEmailHandler)
-	app.Post("/resend-verification", handlers.ResendVerificationSubmit)
+	app.Post("/resend-verification", authLimiter, handlers.ResendVerificationSubmit)
 	app.Get("/forgot-password", handlers.ForgotPasswordPage)
-	app.Post("/forgot-password", handlers.ForgotPasswordSubmit)
+	app.Post("/forgot-password", authLimiter, handlers.ForgotPasswordSubmit)
 	app.Get("/reset-password", handlers.ResetPasswordPage)
-	app.Post("/reset-password", handlers.ResetPasswordSubmit)
+	app.Post("/reset-password", authLimiter, handlers.ResetPasswordSubmit)
 	app.Get("/logout", handlers.Logout)
 
 	// --- Customer Dashboard & Wallet Routes ---
@@ -134,8 +185,8 @@ func main() {
 	app.Post("/api/payment/webhook", handlers.PaymentWebhook)
 	app.Get("/wallet", handlers.WalletPage)
 	app.Post("/wallet/deposit", handlers.WalletDepositSubmit)
-	app.Post("/wallet/redeem", handlers.WalletRedeemSubmit)
-	app.Post("/api/redeem/claim", handlers.ClaimRedeemCodeAPI)
+	app.Post("/wallet/redeem", authLimiter, handlers.WalletRedeemSubmit)
+	app.Post("/api/redeem/claim", authLimiter, handlers.ClaimRedeemCodeAPI)
 	app.Get("/referral", handlers.ReferralPage)
 
 	// --- Developer REST API v1 ---
@@ -147,7 +198,7 @@ func main() {
 
 	// --- Admin Panel Routes ---
 	app.Get("/admin/login", handlers.AdminLoginPage)
-	app.Post("/admin/login", handlers.AdminLoginSubmit)
+	app.Post("/admin/login", authLimiter, handlers.AdminLoginSubmit)
 	app.Get("/admin", handlers.AdminDashboard)
 	app.Get("/admin/dashboard", handlers.AdminDashboard)
 	app.Get("/admin/stock-vault", handlers.AdminStockVault)

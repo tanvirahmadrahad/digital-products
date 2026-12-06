@@ -2,8 +2,8 @@ package handlers
 
 import (
 	"fmt"
+	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,18 +36,18 @@ func GetCurrentUser(c *fiber.Ctx) *models.User {
 	if cookie == "" {
 		return nil
 	}
-	id, err := strconv.Atoi(cookie)
-	if err != nil || id <= 0 {
+	uid, ok := verifySignedUserID(cookie)
+	if !ok {
+		ClearSessionCookie(c)
 		return nil
 	}
-	uid := uint(id)
 
 	userCacheMu.RLock()
 	if entry, ok := userCache[uid]; ok && time.Now().Before(entry.expiresAt) {
 		userCopy := entry.user
 		userCacheMu.RUnlock()
 		if userCopy.IsSuspended {
-			c.ClearCookie("vault_user_id")
+			ClearSessionCookie(c)
 			return nil
 		}
 		return &userCopy
@@ -59,7 +59,7 @@ func GetCurrentUser(c *fiber.Ctx) *models.User {
 		return nil
 	}
 	if user.IsSuspended {
-		c.ClearCookie("vault_user_id")
+		ClearSessionCookie(c)
 		InvalidateUserCache(uid)
 		return nil
 	}
@@ -107,7 +107,7 @@ func LoginPage(c *fiber.Ctx) error {
 }
 
 func LoginSubmit(c *fiber.Ctx) error {
-	email := strings.TrimSpace(c.FormValue("email"))
+	email := strings.ToLower(strings.TrimSpace(c.FormValue("email")))
 	password := strings.TrimSpace(c.FormValue("password"))
 	redirectURL := strings.TrimSpace(c.FormValue("redirect"))
 	if redirectURL == "" {
@@ -115,12 +115,12 @@ func LoginSubmit(c *fiber.Ctx) error {
 	}
 
 	var user models.User
-	if err := database.DB.Where("email = ?", email).First(&user).Error; err != nil {
-		return c.Redirect(fmt.Sprintf("/login?redirect=%s&error=ইমেইল+বা+পাসওয়ার্ড+সঠিক+নয়", redirectURL))
+	if err := database.DB.Where("LOWER(email) = ?", email).First(&user).Error; err != nil {
+		return c.Redirect(fmt.Sprintf("/login?redirect=%s&error=ইমেইল+বা+পাসওয়ার্ড+সঠিক+নয়", url.QueryEscape(redirectURL)))
 	}
 
 	if !database.CheckPassword(password, user.Password) {
-		return c.Redirect(fmt.Sprintf("/login?redirect=%s&error=ইমেইল+বা+পাসওয়ার্ড+সঠিক+নয়", redirectURL))
+		return c.Redirect(fmt.Sprintf("/login?redirect=%s&error=ইমেইল+বা+পাসওয়ার্ড+সঠিক+নয়", url.QueryEscape(redirectURL)))
 	}
 
 	if user.IsSuspended {
@@ -128,19 +128,14 @@ func LoginSubmit(c *fiber.Ctx) error {
 		if reason == "" {
 			reason = "নিয়ম লঙ্ঘনের কারণে অ্যাকাউন্ট স্থগিত করা হয়েছে।"
 		}
-		return c.Redirect(fmt.Sprintf("/login?error=আপনার+অ্যাকাউন্টটি+সাসপেন্ড+করা+হয়েছে+(কারণ:+%s)", strings.ReplaceAll(reason, " ", "+")))
+		return c.Redirect("/login?error=" + url.QueryEscape("আপনার অ্যাকাউন্টটি সাসপেন্ড করা হয়েছে (কারণ: "+reason+")"))
 	}
 
 	if !user.IsEmailVerified && user.Role != "admin" && !strings.Contains(user.Flags, "VerifiedGoogle") {
-		return c.Redirect("/login?error=দয়া+করে+প্রথমে+আপনার+ইমেইল+ভেরিফাই+করুন!")
+		return c.Redirect("/login?error=" + url.QueryEscape("দয়া করে প্রথমে আপনার ইমেইল ভেরিফাই করুন!"))
 	}
 
-	c.Cookie(&fiber.Cookie{
-		Name:     "vault_user_id",
-		Value:    fmt.Sprint(user.ID),
-		Expires:  time.Now().Add(7 * 24 * time.Hour),
-		HTTPOnly: true,
-	})
+	SetSessionCookie(c, user.ID, 7*24*time.Hour)
 
 	if user.Role == "admin" {
 		return c.Redirect("/admin/stock-vault")
@@ -326,12 +321,7 @@ func VerifyEmailHandler(c *fiber.Ctx) error {
 }
 
 func Logout(c *fiber.Ctx) error {
-	c.Cookie(&fiber.Cookie{
-		Name:     "vault_user_id",
-		Value:    "",
-		Expires:  time.Now().Add(-1 * time.Hour),
-		HTTPOnly: true,
-	})
+	ClearSessionCookie(c)
 	return c.Redirect("/")
 }
 
@@ -355,7 +345,7 @@ func ForgotPasswordSubmit(c *fiber.Ctx) error {
 	}
 
 	var user models.User
-	if err := database.DB.Where("email = ? OR phone = ?", identity, identity).First(&user).Error; err != nil {
+	if err := database.DB.Where("LOWER(email) = LOWER(?) OR phone = ?", identity, identity).First(&user).Error; err != nil {
 		return c.Redirect("/forgot-password?error=এই+ইমেইল+বা+ফোন+নম্বরে+কোনো+অ্যাকাউন্ট+নেই")
 	}
 
@@ -364,7 +354,7 @@ func ForgotPasswordSubmit(c *fiber.Ctx) error {
 	database.DB.Model(&user).Update("verify_token", resetToken)
 	InvalidateUserCache(user.ID)
 
-	resetURL := fmt.Sprintf("https://digital-products-sand.vercel.app/reset-password?email=%s&token=%s", user.Email, resetToken)
+	resetURL := fmt.Sprintf("%s/reset-password?email=%s&token=%s", appBaseURL(c), url.QueryEscape(user.Email), resetToken)
 	services.DispatchEmail(user.Email, "Password Reset — Elevate Digital Vault", fmt.Sprintf(`
 		<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
 			<h2 style="color:#009b4d;">পাসওয়ার্ড রিসেট অনুরোধ</h2>
@@ -423,60 +413,10 @@ func ResetPasswordSubmit(c *fiber.Ctx) error {
 	return c.Redirect("/login?success=আপনার+পাসওয়ার্ড+সফলভাবে+রিসেট+হয়েছে!+লগইন+করুন")
 }
 
-// GoogleSignInHandler allows 1-click Google Sign-in / registration
+// GoogleSignInHandler disables passwordless unverified email login for account security
 func GoogleSignInHandler(c *fiber.Ctx) error {
-	email := strings.TrimSpace(strings.ToLower(c.FormValue("email")))
-	name := strings.TrimSpace(c.FormValue("name"))
-
-	if email == "" {
-		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "Email is required"})
-	}
-	if name == "" {
-		name = strings.Split(email, "@")[0]
-	}
-
-	var user models.User
-	err := database.DB.Where("email = ?", email).First(&user).Error
-	if err != nil {
-		// Create new Google verified user
-		apiKey := "edv_live_key_" + randomToken(16)
-		user = models.User{
-			Name:          name,
-			Email:         email,
-			Password:      database.HashPassword("GoogleOAuth-" + randomToken(8)),
-			Role:          "customer",
-			Flags:         "VerifiedGoogle",
-			ApiKey:        apiKey,
-			WalletBalance: 0,
-		}
-		if err := database.DB.Create(&user).Error; err != nil {
-			return c.Status(500).JSON(fiber.Map{"ok": false, "message": "Failed to create user"})
-		}
-	} else {
-		// Existing user: ensure VerifiedGoogle flag
-		if !strings.Contains(user.Flags, "VerifiedGoogle") {
-			if user.Flags != "" {
-				user.Flags = user.Flags + ",VerifiedGoogle"
-			} else {
-				user.Flags = "VerifiedGoogle"
-			}
-			database.DB.Model(&user).Update("flags", user.Flags)
-		}
-		if user.IsSuspended {
-			return c.Status(403).JSON(fiber.Map{"ok": false, "message": "আপনার অ্যাকাউন্ট সাসপেন্ড করা হয়েছে: " + user.SuspendedReason})
-		}
-	}
-
-	// Set session cookie
-	c.Cookie(&fiber.Cookie{
-		Name:     "vault_user_id",
-		Value:    fmt.Sprintf("%d", user.ID),
-		Expires:  time.Now().Add(30 * 24 * time.Hour),
-		HTTPOnly: true,
-	})
-
-	return c.JSON(fiber.Map{
-		"ok":          true,
-		"redirect_to": "/dashboard",
+	return c.Status(403).JSON(fiber.Map{
+		"ok":      false,
+		"message": "অনুগ্রহ করে সাধারণ ইমেইল ও পাসওয়ার্ড দিয়ে লগইন অথবা রেজিস্ট্রেশন করুন।",
 	})
 }

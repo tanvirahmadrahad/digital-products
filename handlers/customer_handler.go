@@ -385,6 +385,12 @@ func OrderInvoicePage(c *fiber.Ctx) error {
 	}
 
 	user := GetCurrentUser(c)
+	token := strings.TrimSpace(c.Query("token"))
+	isOwner := user != nil && (user.Role == "admin" || (order.UserID != nil && *order.UserID == user.ID))
+	hasValidToken := token != "" && order.SecretToken != "" && token == order.SecretToken
+	if !isOwner && !hasValidToken {
+		return c.Redirect("/login?error=ইনভয়েস+দেখতে+লগইন+করুন")
+	}
 
 	return c.Render("store/invoice", fiber.Map{
 		"Title":        "অফিসিয়াল ইনভয়েস #" + order.OrderNumber + " — Elevate Vault",

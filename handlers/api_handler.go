@@ -161,10 +161,10 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 	// Begin Atomic Transaction
 	tx := database.DB.Begin()
 
-	// Check Stock
+	// Check Stock (atomic FOR UPDATE SKIP LOCKED on PostgreSQL)
 	var stock models.Stock
 	if plan.Product.DeliveryType == "auto" {
-		if err := tx.Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).
+		if err := withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).
 			Order("id asc").First(&stock).Error; err != nil {
 			tx.Rollback()
 			return c.Status(400).JSON(fiber.Map{
@@ -349,7 +349,7 @@ func HandleSMSWebhook(c *fiber.Ctx) error {
 						reqQty = 1
 					}
 					var stocks []models.Stock
-					tx.Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).Order("id asc").Limit(reqQty).Find(&stocks)
+					withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).Order("id asc").Limit(reqQty).Find(&stocks)
 					if len(stocks) > 0 {
 						now := time.Now()
 						var payloads []string
@@ -425,13 +425,16 @@ func HandleSMSWebhook(c *fiber.Ctx) error {
 	})
 }
 
-// TempMailPage renders disposable temp mail UI
+// TempMailPage renders disposable temp mail UI instantly (inbox loads async on client init)
 func TempMailPage(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 	admin := GetAdminUser(c)
 
 	initialEmail := services.GenerateRandomTempMail()
-	inbox := services.FetchTempMailInbox(initialEmail, 10)
+	inbox := services.TempMailResponse{
+		Success: true,
+		Email:   initialEmail,
+	}
 
 	return c.Render("store/temp_mail", fiber.Map{
 		"Title":        "টেম্প মেইল ও ওটিপি ভেরিফায়ার (Disposable Temp Mail & Live OTP)",

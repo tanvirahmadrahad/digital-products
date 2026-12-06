@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"crypto/rand"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -41,12 +41,7 @@ func AdminLoginSubmit(c *fiber.Ctx) error {
 		return c.Redirect("/admin/login?error=এডমিন+লগইন+ব্যর্থ+হয়েছে")
 	}
 
-	c.Cookie(&fiber.Cookie{
-		Name:     "vault_user_id",
-		Value:    fmt.Sprint(user.ID),
-		Expires:  time.Now().Add(7 * 24 * time.Hour),
-		HTTPOnly: true,
-	})
+	SetSessionCookie(c, user.ID, 7*24*time.Hour)
 
 	return c.Redirect("/admin/dashboard")
 }
@@ -262,7 +257,7 @@ func AdminAddStock(c *fiber.Ctx) error {
 		}
 		tx := database.DB.Begin()
 		var availStocks []models.Stock
-		tx.Where("product_plan_id = ? AND is_sold = ?", planID, false).Order("id asc").Limit(reqQty).Find(&availStocks)
+		withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", planID, false).Order("id asc").Limit(reqQty).Find(&availStocks)
 		if len(availStocks) == reqQty {
 			nowTime := time.Now()
 			var payloads []string
@@ -372,7 +367,7 @@ func AdminApproveOrder(c *fiber.Ctx) error {
 			reqQty = 1
 		}
 		var stocks []models.Stock
-		tx.Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).
+		withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).
 			Order("id asc").Limit(reqQty).Find(&stocks)
 		if len(stocks) > 0 {
 			now := time.Now()
@@ -751,7 +746,18 @@ func AdminResetUserPassword(c *fiber.Ctx) error {
 	database.DB.Save(&user)
 	InvalidateUserCache(user.ID)
 
-	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+নতুন+পাসওয়ার্ড:+%s+(কপি+করে+ইউজারকে+দিন)", user.Name, newPassword))
+	if user.Email != "" {
+		services.DispatchEmail(user.Email, "নতুন পাসওয়ার্ড সেট করা হয়েছে — Elevate Vault", fmt.Sprintf(`
+			<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+				<h2 style="color:#009b4d;">অ্যাডমিন কর্তৃক পাসওয়ার্ড রিসেট</h2>
+				<p>হ্যালো %s, আপনার একাউন্টের জন্য নতুন পাসওয়ার্ড সেট করা হয়েছে:</p>
+				<div style="background:#0f172a;color:#6ee7b7;padding:12px;border-radius:8px;font-family:monospace;font-size:15px;">%s</div>
+				<p style="font-size:12px;color:#64748b;margin-top:12px;">নিরাপত্তার জন্য লগইন করার পর পাসওয়ার্ড পরিবর্তন করে নেবেন।</p>
+			</div>
+		`, user.Name, newPassword))
+	}
+
+	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+নতুন+পাসওয়ার্ড+রিসেট+করা+হয়েছে+এবং+ইমেইলে+পাঠানো+হয়েছে", user.Name))
 }
 
 // AdminSetUserDiscount sets a user-specific VIP/Wholesale discount percentage
@@ -808,21 +814,52 @@ func AdminDeleteUser(c *fiber.Ctx) error {
 	return c.Redirect(fmt.Sprintf("/admin/users?success=ইউজার+%s-এর+অ্যাকাউন্ট+সফলভাবে+মুছে+ফেলা+হয়েছে", user.Name))
 }
 
-// AdminDownloadBackup downloads the sqlite database file
+// AdminDownloadBackup exports a live database snapshot (JSON) directly from the active DB
 func AdminDownloadBackup(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
 		return c.Redirect("/admin/login")
 	}
 
-	dbFile := "elevate_vault.db"
-	if _, err := os.Stat(dbFile); os.IsNotExist(err) {
-		return c.Status(404).SendString("ডাটাবেজ ফাইল পাওয়া যায়নি।")
+	var users []models.User
+	database.DB.Select("id, name, email, phone, role, wallet_balance, is_email_verified, is_suspended, discount_percent, flags, created_at").Find(&users)
+	var categories []models.Category
+	database.DB.Find(&categories)
+	var products []models.Product
+	database.DB.Preload("Plans").Find(&products)
+	var stocks []models.Stock
+	database.DB.Find(&stocks)
+	var orders []models.Order
+	database.DB.Order("id desc").Limit(5000).Find(&orders)
+	var walletTxs []models.WalletTransaction
+	database.DB.Order("id desc").Limit(5000).Find(&walletTxs)
+	var coupons []models.Coupon
+	database.DB.Find(&coupons)
+	var settings []models.SiteSetting
+	database.DB.Find(&settings)
+
+	snapshot := fiber.Map{
+		"exported_at":         time.Now().Format(time.RFC3339),
+		"exported_by":         admin.Email,
+		"users":               users,
+		"categories":          categories,
+		"products":            products,
+		"stocks":              stocks,
+		"orders":              orders,
+		"wallet_transactions": walletTxs,
+		"coupons":             coupons,
+		"site_settings":       settings,
 	}
 
-	filename := fmt.Sprintf("elevate_vault_backup_%s.db", time.Now().Format("2006-01-02_150405"))
+	payload, err := json.MarshalIndent(snapshot, "", "  ")
+	if err != nil {
+		return c.Status(500).SendString("ব্যাকআপ তৈরি করতে সমস্যা হয়েছে।")
+	}
+
+	filename := fmt.Sprintf("elevate_vault_backup_%s.json", time.Now().Format("2006-01-02_150405"))
+	c.Set("Content-Type", "application/json; charset=utf-8")
 	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
-	return c.SendFile(dbFile)
+	return c.Send(payload)
 }
 
 // AdminUpdateUserBalance adds/sets user wallet balance (legacy compat)
@@ -1431,7 +1468,7 @@ func AdminResolveWarrantyClaim(c *fiber.Ctx) error {
 
 	if autoVault && replacementPayload == "" && claim.Order.ProductPlanID > 0 {
 		var stock models.Stock
-		if err := tx.Where("product_plan_id = ? AND is_sold = ?", claim.Order.ProductPlanID, false).
+		if err := withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", claim.Order.ProductPlanID, false).
 			Order("id asc").First(&stock).Error; err == nil {
 			now := time.Now()
 			stock.IsSold = true
