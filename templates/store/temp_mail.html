@@ -41,7 +41,7 @@
 
     extractLinks(raw) {
         if (!raw) return [];
-        const matches = raw.match(/https?:\/\/[^\s\)\]\>\"']+/g) || [];
+        const matches = raw.match(/https?:\/\/[^\s\)\]\>\x22']+/g) || [];
         return [...new Set(matches)].slice(0, 5);
     },
 
@@ -49,7 +49,7 @@
         if (!raw) return '';
         return raw
             .replace(/\*{5,}|-{5,}|={5,}/g, '')
-            .replace(/\(?\s*https?:\/\/[^\s\)\]\>\"']+\s*\)?/g, '')
+            .replace(/\(?\s*https?:\/\/[^\s\)\]\>\x22']+\s*\)?/g, '')
             .replace(/\n{3,}/g, '\n\n')
             .trim();
     },
