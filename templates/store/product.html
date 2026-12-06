@@ -101,6 +101,10 @@
             this.couponMsg = '';
         },
         addToCartFromProduct() {
+            if (this.isSMM && !this.smmLink.trim()) {
+                alert('দয়া করে আপনার টার্গেট লিংক (Page / Post / Channel Link) দিন!');
+                return;
+            }
             const finalPrice = this.isSMM ? Math.round((this.selectedPrice / 1000.0) * (this.quantity || 0)) : this.selectedPrice;
             const finalQty = this.isSMM ? 1 : this.quantity;
             const finalPlanName = this.isSMM ? (this.selectedPlanName + ' (' + this.quantity + ' Qty)') : this.selectedPlanName;
@@ -208,7 +212,7 @@
 
                     <!-- Target Link Input -->
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-600 mb-1">টার্গেট লিংক (Page / Post / Channel Link):</label>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">টার্গেট লিংক (Page / Post / Channel Link) <span class="text-red-500">*</span>:</label>
                         <input type="url" x-model="smmLink" required placeholder="https://facebook.com/... অথবা https://t.me/..." class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-emerald-500">
                     </div>
 
@@ -297,7 +301,7 @@
                             <!-- If not logged in -->
                             <button 
                                 type="button" 
-                                @click="showCheckoutModal = true"
+                                @click="if (isSMM && !smmLink.trim()) { alert('দয়া করে আপনার টার্গেট লিংক দিন!'); return; } showCheckoutModal = true"
                                 class="flex-1 sm:flex-initial bg-[#009b4d] hover:bg-[#00753a] text-white px-6 sm:px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg shadow-emerald-700/20 transition-all hover:scale-105 flex items-center justify-center gap-2 cursor-pointer"
                             >
                                 <i class="fa-solid fa-arrow-right-to-bracket"></i>
@@ -314,7 +318,7 @@
 
                             <button 
                                 type="button" 
-                                @click="showCheckoutModal = true"
+                                @click="if (isSMM && !smmLink.trim()) { alert('দয়া করে আপনার টার্গেট লিংক দিন!'); return; } showCheckoutModal = true"
                                 :class="hasEnoughBalance() ? 'bg-[#009b4d] hover:bg-[#00753a] shadow-emerald-700/20' : 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'"
                                 class="flex-1 sm:flex-initial text-white px-6 sm:px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg transition-all hover:scale-105 flex items-center justify-center gap-2 cursor-pointer"
                             >
@@ -408,9 +412,9 @@
             <div x-show="detailTab === 'howto'" x-cloak class="space-y-4">
                 <h3 class="text-base sm:text-lg font-black text-slate-900">কিভাবে অর্ডার ও ব্যবহার করবেন?</h3>
                 <ol class="space-y-3 text-xs sm:text-sm text-slate-700 list-decimal list-inside">
-                    <li>উপরের বক্স থেকে আপনার পছন্দের **মেয়াদ ও প্ল্যান** এবং **পরিমাণ (Quantity)** সিলেক্ট করুন।</li>
-                    <li>**অর্ডার সম্পন্ন করুন** বাটনে ক্লিক করে বিকাশ, নগদ, রকেট অথবা আপনার ওয়ালেট ব্যালেন্স দিয়ে পেমেন্ট করুন।</li>
-                    <li>পেমেন্ট কনফার্ম হওয়ার ১ সেকেন্ডের মধ্যেই স্ক্রিনে এবং আপনার **ড্যাশবোর্ডে** লগইন আইডি ও পাসওয়ার্ড দেখতে পাবেন।</li>
+                    <li>উপরের বক্স থেকে আপনার পছন্দের <strong>মেয়াদ ও প্ল্যান</strong> এবং <strong>পরিমাণ (Quantity)</strong> সিলেক্ট করুন।</li>
+                    <li><strong>অর্ডার সম্পন্ন করুন</strong> বাটনে ক্লিক করে বিকাশ, নগদ, রকেট অথবা আপনার ওয়ালেট ব্যালেন্স দিয়ে পেমেন্ট করুন।</li>
+                    <li>পেমেন্ট কনফার্ম হওয়ার ১ সেকেন্ডের মধ্যেই স্ক্রিনে এবং আপনার <strong>ড্যাশবোর্ডে</strong> লগইন আইডি ও পাসওয়ার্ড দেখতে পাবেন।</li>
                     <li>অফিসিয়াল অ্যাপ বা ওয়েবসাইটে উক্ত আইডি ও পাসওয়ার্ড দিয়ে লগইন করে ব্যবহার শুরু করুন।</li>
                 </ol>
                 <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 font-medium">
