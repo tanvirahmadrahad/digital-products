@@ -4,7 +4,9 @@
         selectedPrice: {{ if .Product.Plans }}{{ (index .Product.Plans 0).SalePrice }}{{ else }}0{{ end }}, 
         selectedPlanName: '{{ if .Product.Plans }}{{ (index .Product.Plans 0).Name }}{{ end }}', 
         selectedStock: {{ if .Product.Plans }}{{ (index .Product.Plans 0).AvailableStockCount }}{{ else }}0{{ end }},
-        quantity: 1,
+        isSMM: {{ if eq .Product.Category.Slug "social-service" }}true{{ else }}false{{ end }},
+        smmLink: '',
+        quantity: {{ if eq .Product.Category.Slug "social-service" }}1000{{ else }}1{{ end }},
         showCheckoutModal: false,
         showManualPayment: false,
         couponCode: '',
@@ -53,6 +55,9 @@
             }
         },
         rawTotalCost() {
+            if (this.isSMM) {
+                return (this.selectedPrice / 1000.0) * (this.quantity || 0);
+            }
             return this.selectedPrice * this.quantity;
         },
         totalCost() {
@@ -185,7 +190,41 @@
                     </div>
                 </div>
 
-                <!-- Quantity Selector -->
+                <!-- Quantity Selector (SMM Custom vs Standard Stock) -->
+                {{ if eq .Product.Category.Slug "social-service" }}
+                <div class="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-link text-emerald-600"></i>
+                            <span>লিংক ও কাস্টম পরিমাণ (SMM Order):</span>
+                        </label>
+                        <span class="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                            রেট: <span x-text="'৳' + selectedPrice + ' / 1K'"></span>
+                        </span>
+                    </div>
+
+                    <!-- Target Link Input -->
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">টার্গেট লিংক (Page / Post / Channel Link):</label>
+                        <input type="url" x-model="smmLink" required placeholder="https://facebook.com/... অথবা https://t.me/..." class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-emerald-500">
+                    </div>
+
+                    <!-- Custom Quantity Input -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-[11px] font-bold text-slate-600">পরিমাণ লিখুন (Custom Quantity):</label>
+                                <span class="text-[10px] font-bold text-slate-500">Min: 100 | Max: 50,000</span>
+                            </div>
+                            <input type="number" x-model.number="quantity" min="100" max="50000" step="50" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-black text-slate-900 outline-none focus:border-emerald-500">
+                        </div>
+                        <div class="text-right sm:pt-4">
+                            <span class="text-[11px] text-slate-500 block">Per 1K মূল্য: <strong class="text-slate-700" x-text="'৳' + selectedPrice"></strong></span>
+                            <span class="text-xs font-black text-[#009b4d]" x-text="'মোট মূল্য: ৳' + totalCost()"></span>
+                        </div>
+                    </div>
+                </div>
+                {{ else }}
                 <div class="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 space-y-2.5">
                     <div class="flex items-center justify-between">
                         <label class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
@@ -230,6 +269,7 @@
                         <i class="fa-solid fa-triangle-exclamation"></i> আপনি বর্তমান স্টকের সর্বোচ্চ পরিমাণ নির্বাচন করেছেন।
                     </p>
                 </div>
+                {{ end }}
 
                 <!-- Price and Buy Action -->
                 <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -463,6 +503,7 @@
                 <form action="/order/create" method="POST" class="p-6 sm:p-8 space-y-5">
                     <input type="hidden" name="product_plan_id" :value="selectedPlanId">
                     <input type="hidden" name="quantity" :value="quantity">
+                    <input type="hidden" name="smm_link" :value="smmLink">
                     <input type="hidden" name="payment_method" value="wallet">
                     <input type="hidden" name="coupon_code" :value="couponApplied ? couponCode : ''">
                     <input type="hidden" name="customer_name" value="{{ if .User }}{{ .User.Name }}{{ end }}">
@@ -640,6 +681,7 @@
                             <form action="/order/create" method="POST" class="space-y-3">
                                 <input type="hidden" name="product_plan_id" :value="selectedPlanId">
                                 <input type="hidden" name="quantity" :value="quantity">
+                    <input type="hidden" name="smm_link" :value="smmLink">
                                 <input type="hidden" name="coupon_code" :value="couponApplied ? couponCode : ''">
                                 <input type="hidden" name="customer_name" value="{{ if .User }}{{ .User.Name }}{{ end }}">
                                 <input type="hidden" name="customer_phone" value="{{ if and .User .User.Phone }}{{ .User.Phone }}{{ end }}">

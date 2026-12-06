@@ -312,7 +312,7 @@ func CreateOrder(c *fiber.Ctx) error {
 	}
 
 	var plan models.ProductPlan
-	if err := database.DB.Preload("Product").First(&plan, planID).Error; err != nil {
+	if err := database.DB.Preload("Product.Category").First(&plan, planID).Error; err != nil {
 		return c.Status(404).SendString("প্ল্যান পাওয়া যায়নি।")
 	}
 
@@ -322,14 +322,19 @@ func CreateOrder(c *fiber.Ctx) error {
 		quantity = q
 	}
 
-	// Validate available stock limit: allow pre-order if stock is 0
-	var availableStockCount int64
-	database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).Count(&availableStockCount)
+	isSMM := plan.Product.Category.Slug == "social-service"
+	smmLink := strings.TrimSpace(c.FormValue("smm_link"))
+
+	// Validate available stock limit: allow pre-order if stock is 0 (skip for SMM API orders)
 	isPreorder := false
-	if availableStockCount == 0 {
-		isPreorder = true
-	} else if int64(quantity) > availableStockCount {
-		return c.Status(400).SendString(fmt.Sprintf("দুঃখিত! এই প্ল্যানে মাত্র %d টি স্টক মজুদ রয়েছে। আপনি সর্বোচ্চ %d টি নির্বাচন করতে পারবেন।", availableStockCount, availableStockCount))
+	if !isSMM {
+		var availableStockCount int64
+		database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).Count(&availableStockCount)
+		if availableStockCount == 0 {
+			isPreorder = true
+		} else if int64(quantity) > availableStockCount {
+			return c.Status(400).SendString(fmt.Sprintf("দুঃখিত! এই প্ল্যানে মাত্র %d টি স্টক মজুদ রয়েছে। আপনি সর্বোচ্চ %d টি নির্বাচন করতে পারবেন।", availableStockCount, availableStockCount))
+		}
 	}
 
 	orderNumber := fmt.Sprintf("EDV-%d-%s", time.Now().Unix()%1000000, strings.ToUpper(randomToken(2)))
@@ -341,6 +346,9 @@ func CreateOrder(c *fiber.Ctx) error {
 		unitPrice = plan.ResellerPrice
 	}
 	totalAmount := unitPrice * float64(quantity)
+	if isSMM {
+		totalAmount = (unitPrice / 1000.0) * float64(quantity)
+	}
 
 	// User-specific VIP discount or Coupon code discount
 	couponCode := strings.ToUpper(strings.TrimSpace(c.FormValue("coupon_code")))
@@ -439,6 +447,9 @@ func CreateOrder(c *fiber.Ctx) error {
 	if user != nil {
 		order.UserID = &user.ID
 		order.CustomerEmail = user.Email
+	}
+	if isSMM && smmLink != "" {
+		order.DeliveredPayload = fmt.Sprintf("SMM Target Link: %s | Quantity: %d", smmLink, quantity)
 	}
 
 	// Database Transaction with Atomic Stock Lock
