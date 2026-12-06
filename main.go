@@ -85,6 +85,7 @@ func main() {
 	app.Post("/login", handlers.LoginSubmit)
 	app.Get("/register", handlers.RegisterPage)
 	app.Post("/register", handlers.RegisterSubmit)
+	app.Get("/verify-email", handlers.VerifyEmailHandler)
 	app.Get("/forgot-password", handlers.ForgotPasswordPage)
 	app.Post("/forgot-password", handlers.ForgotPasswordSubmit)
 	app.Get("/reset-password", handlers.ResetPasswordPage)

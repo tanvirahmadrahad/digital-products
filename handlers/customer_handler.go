@@ -156,6 +156,16 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 দয়া করে এডমিন প্যানেল থেকে ট্রানজেকশন ভেরিফাই করে অনুমোদন করুন।`,
 		user.Name, user.Email, amount, strings.ToUpper(method), senderPhone, trxID))
 
+	if user.Email != "" {
+		go services.SendResendEmail(user.Email, "ওয়ালেট ডিপোজিট রিকোয়েস্ট গৃহীত হয়েছে — Elevate Vault", fmt.Sprintf(`
+			<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+				<h2 style="color:#009b4d;">ওয়ালেট ডিপোজিট রিকোয়েস্ট!</h2>
+				<p>হ্যালো %s, আপনার <strong>৳%.2f</strong> টাকার (%s) ডিপোজিট অনুরোধ জমা হয়েছে। TrxID: <strong>%s</strong></p>
+				<p>ভেরিফিকেশন সম্পন্ন হলেই আপনার ওয়ালেটে ব্যালেন্স যুক্ত হয়ে যাবে।</p>
+			</div>
+		`, user.Name, amount, strings.ToUpper(method), trxID))
+	}
+
 	return c.Redirect("/wallet?success=ডিপোজিট+অনুরোধ+জমা+হয়েছে!+কিছুক্ষণের+মধ্যে+ব্যালেন্স+যুক্ত+হবে।")
 }
 

@@ -50,30 +50,32 @@ func InitDB() *gorm.DB {
 		}
 	}
 
-	// Migrate models
-	err = DB.AutoMigrate(
-		&models.User{},
-		&models.Category{},
-		&models.Product{},
-		&models.ProductPlan{},
-		&models.Stock{},
-		&models.Order{},
-		&models.WalletTransaction{},
-		&models.SiteSetting{},
-		&models.LiveNotification{},
-		&models.Coupon{},
-		&models.RedeemCode{},
-		&models.WarrantyClaim{},
-		&models.SMSWebhookLog{},
-		&models.PromoBanner{},
-		&models.LiveChatMessage{},
-		&models.SecurityAlert{},
-	)
-	if err != nil {
-		log.Fatalf("Failed to auto-migrate database: %v", err)
-	}
+	// Migrate models (skip slow AutoMigrate on Vercel when using persistent Neon PostgreSQL)
+	if os.Getenv("VERCEL") != "1" || os.Getenv("DATABASE_URL") == "" {
+		err = DB.AutoMigrate(
+			&models.User{},
+			&models.Category{},
+			&models.Product{},
+			&models.ProductPlan{},
+			&models.Stock{},
+			&models.Order{},
+			&models.WalletTransaction{},
+			&models.SiteSetting{},
+			&models.LiveNotification{},
+			&models.Coupon{},
+			&models.RedeemCode{},
+			&models.WarrantyClaim{},
+			&models.SMSWebhookLog{},
+			&models.PromoBanner{},
+			&models.LiveChatMessage{},
+			&models.SecurityAlert{},
+		)
+		if err != nil {
+			log.Fatalf("Failed to auto-migrate database: %v", err)
+		}
 
-	SeedData()
+		SeedData()
+	}
 	return DB
 }
 

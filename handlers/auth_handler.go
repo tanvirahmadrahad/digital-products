@@ -8,6 +8,7 @@ import (
 
 	"elevate-digital-vault/database"
 	"elevate-digital-vault/models"
+	"elevate-digital-vault/services"
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -92,6 +93,10 @@ func LoginSubmit(c *fiber.Ctx) error {
 		return c.Redirect(fmt.Sprintf("/login?error=আপনার+অ্যাকাউন্টটি+সাসপেন্ড+করা+হয়েছে+(কারণ:+%s)", strings.ReplaceAll(reason, " ", "+")))
 	}
 
+	if !user.IsEmailVerified && user.Role != "admin" && !strings.Contains(user.Flags, "VerifiedGoogle") {
+		return c.Redirect("/login?error=দয়া+করে+প্রথমে+আপনার+ইমেইল+ভেরিফাই+করুন!")
+	}
+
 	c.Cookie(&fiber.Cookie{
 		Name:     "vault_user_id",
 		Value:    fmt.Sprint(user.ID),
@@ -150,32 +155,51 @@ func RegisterSubmit(c *fiber.Ctx) error {
 	}
 
 	apiKey := "edv_live_key_" + randomToken(16)
+	verifyToken := randomToken(16)
 	newUser := models.User{
-		Name:          name,
-		Email:         email,
-		Phone:         phone,
-		Password:      database.HashPassword(password),
-		Role:          "customer",
-		WalletBalance: 0.00,
-		ApiKey:        apiKey,
-		ReferralCode:  refCode,
+		Name:            name,
+		Email:           email,
+		Phone:           phone,
+		Password:        database.HashPassword(password),
+		Role:            "customer",
+		WalletBalance:   0.00,
+		ApiKey:          apiKey,
+		ReferralCode:    refCode,
+		IsEmailVerified: false,
+		VerifyToken:     verifyToken,
 	}
 
 	if err := database.DB.Create(&newUser).Error; err != nil {
 		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=একাউন্ট+তৈরিতে+সমস্যা+হয়েছে", redirectURL))
 	}
 
-	c.Cookie(&fiber.Cookie{
-		Name:     "vault_user_id",
-		Value:    fmt.Sprint(newUser.ID),
-		Expires:  time.Now().Add(7 * 24 * time.Hour),
-		HTTPOnly: true,
-	})
+	verifyURL := fmt.Sprintf("https://digital-products-sand.vercel.app/verify-email?token=%s", verifyToken)
+	go services.SendResendEmail(email, "Verify Your Email — Elevate Digital Vault", fmt.Sprintf(`
+		<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+			<h2 style="color:#009b4d;">স্বাগতম %s!</h2>
+			<p>Elevate Digital Vault-এ আপনার অ্যাকাউন্টটি সক্রিয় করতে নিচের বাটনে ক্লিক করে ইমেইল ভেরিফাই করুন:</p>
+			<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:16px 0;">ইমেইল ভেরিফাই করুন</a>
+			<p style="font-size:12px;color:#64748b;">অথবা লিংকটি কপি করুন: %s</p>
+		</div>
+	`, name, verifyURL, verifyURL))
 
-	if redirectURL != "" && strings.HasPrefix(redirectURL, "/") && !strings.HasPrefix(redirectURL, "//") {
-		return c.Redirect(redirectURL)
+	return c.Redirect("/login?success=অ্যাকাউন্ট+তৈরি+হয়েছে!+লগইন+করতে+আপনার+ইমেইলে+পাঠানো+লিংক+থেকে+ভেরিফাই+করুন।")
+}
+
+func VerifyEmailHandler(c *fiber.Ctx) error {
+	token := strings.TrimSpace(c.Query("token"))
+	if token == "" {
+		return c.Redirect("/login?error=ভেরিফিকেশন+টোকেন+পাওয়া+যায়নি")
 	}
-	return c.Redirect("/dashboard")
+	var user models.User
+	if err := database.DB.Where("verify_token = ?", token).First(&user).Error; err != nil {
+		return c.Redirect("/login?error=ভেরিফিকেশন+লিংকটি+সঠিক+নয়+বা+মেয়াদ+শেষ")
+	}
+	database.DB.Model(&user).Updates(map[string]interface{}{
+		"is_email_verified": true,
+		"verify_token":      "",
+	})
+	return c.Redirect("/login?success=ইমেইল+ভেরিফিকেশন+সফল+হয়েছে!+এখন+লগইন+করুন।")
 }
 
 func Logout(c *fiber.Ctx) error {
@@ -212,9 +236,17 @@ func ForgotPasswordSubmit(c *fiber.Ctx) error {
 		return c.Redirect("/forgot-password?error=এই+ইমেইল+বা+ফোন+নম্বরে+কোনো+অ্যাকাউন্ট+নেই")
 	}
 
-	// Generate secure token and redirect to reset page
+	// Generate secure token, send email via Resend, and redirect
 	resetToken := randomToken(8)
-	return c.Redirect(fmt.Sprintf("/reset-password?email=%s&token=%s&success=অ্যাকাউন্ট+যাচাই+সফল+হয়েছে!+নতুন+পাসওয়ার্ড+দিন", user.Email, resetToken))
+	resetURL := fmt.Sprintf("https://digital-products-sand.vercel.app/reset-password?email=%s&token=%s", user.Email, resetToken)
+	go services.SendResendEmail(user.Email, "Password Reset — Elevate Digital Vault", fmt.Sprintf(`
+		<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+			<h2 style="color:#009b4d;">পাসওয়ার্ড রিসেট অনুরোধ</h2>
+			<p>আপনার পাসওয়ার্ড পরিবর্তন করতে নিচের বাটনে ক্লিক করুন:</p>
+			<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:16px 0;">পাসওয়ার্ড রিসেট করুন</a>
+		</div>
+	`, resetURL))
+	return c.Redirect(fmt.Sprintf("/reset-password?email=%s&token=%s&success=পাসওয়ার্ড+রিসেট+লিংক+আপনার+ইমেইলে+পাঠানো+হয়েছে!", user.Email, resetToken))
 }
 
 func ResetPasswordPage(c *fiber.Ctx) error {

@@ -17,6 +17,8 @@ type User struct {
 	ApiKey          string     `gorm:"size:100;uniqueIndex" json:"api_key"`
 	ReferralCode    string     `gorm:"size:50" json:"referral_code"`
 	Flags           string     `gorm:"size:100;default:'Verified'" json:"flags"` // e.g. "VerifiedGoogle", "Verified", "VIP", "Reseller"
+	IsEmailVerified bool       `gorm:"default:true" json:"is_email_verified"`
+	VerifyToken     string     `gorm:"size:100;index" json:"-"`
 	IsSuspended     bool       `gorm:"default:false;index" json:"is_suspended"`
 	SuspendedReason string     `gorm:"size:255" json:"suspended_reason"`
 	SuspendedAt     *time.Time `json:"suspended_at"`
