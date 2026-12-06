@@ -1,0 +1,85 @@
+<div class="space-y-6">
+    <div>
+        <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+            <i class="fa-solid fa-images text-emerald-600"></i>
+            <span>প্রোমো ব্যানার ম্যানেজমেন্ট (Hero Carousel)</span>
+        </h1>
+        <p class="text-xs text-slate-500 mt-0.5">হোমপেজের হিরো ক্যারোসেল ব্যানার যোগ, চালু/বন্ধ এবং ডিলিট করুন</p>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+
+    <!-- Add New Banner Form -->
+    <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 class="text-sm font-black text-slate-900">নতুন প্রোমো ব্যানার যোগ করুন</h2>
+        <form action="/admin/banners/add" method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <input type="text" name="title" required placeholder="ব্যানার টাইটেল (যেমন: ঈদ মেগা অফার)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500">
+            <input type="text" name="subtitle" placeholder="সাবটাইটেল বিবরণ..." class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500 md:col-span-2">
+            <input type="text" name="badge" placeholder="ব্যাজ (যেমন: 🔥 HOT DEAL)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500">
+            <input type="text" name="discount_text" placeholder="ছাড়ের লেখা (যেমন: ৫০% ছাড়)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500">
+            <input type="text" name="button_text" placeholder="বাটন টেক্সট (যেমন: অর্ডার করুন)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500">
+            <input type="text" name="button_link" placeholder="বাটন লিংক (যেমন: #services-hub)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500">
+            <select name="bg_gradient" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500">
+                <option value="from-slate-900 via-emerald-950 to-slate-900">Emerald Dark (সবুজ)</option>
+                <option value="from-slate-900 via-blue-950 to-slate-900">Blue Dark (নীল)</option>
+                <option value="from-slate-900 via-purple-950 to-slate-900">Purple Dark (বেগুনি)</option>
+                <option value="from-slate-900 via-rose-950 to-slate-900">Rose Dark (লালচে)</option>
+            </select>
+            <div class="flex items-center gap-2">
+                <input type="number" name="sort_order" value="0" placeholder="ক্রম" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500 w-24">
+                <button type="submit" class="flex-1 bg-[#009b4d] hover:bg-[#00753a] text-white font-black py-2.5 px-4 rounded-xl transition cursor-pointer">ব্যানার যোগ করুন</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Banners List -->
+    <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200">
+                    <tr>
+                        <th class="p-4">ক্রম</th>
+                        <th class="p-4">টাইটেল ও ব্যাজ</th>
+                        <th class="p-4">বাটন ও লিংক</th>
+                        <th class="p-4">স্ট্যাটাস</th>
+                        <th class="p-4 text-right">অ্যাকশন</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {{ range .Banners }}
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="p-4 font-mono font-bold">{{ .SortOrder }}</td>
+                            <td class="p-4">
+                                <span class="font-black text-slate-900 block">{{ .Title }}</span>
+                                <span class="text-[11px] text-slate-500 block">{{ .Subtitle }}</span>
+                                <span class="text-[10px] font-bold text-emerald-700">{{ .Badge }} {{ .DiscountText }}</span>
+                            </td>
+                            <td class="p-4 font-mono text-[11px]">
+                                <span class="font-bold text-slate-800 block">{{ .ButtonText }}</span>
+                                <span class="text-slate-500">{{ .ButtonLink }}</span>
+                            </td>
+                            <td class="p-4">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black {{ if .IsActive }}bg-emerald-100 text-emerald-800{{ else }}bg-slate-100 text-slate-500{{ end }}">
+                                    {{ if .IsActive }}Active{{ else }}Hidden{{ end }}
+                                </span>
+                            </td>
+                            <td class="p-4 text-right space-x-2">
+                                <form action="/admin/banners/toggle/{{ .ID }}" method="POST" class="inline">
+                                    <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">টগল</button>
+                                </form>
+                                <form action="/admin/banners/delete/{{ .ID }}" method="POST" class="inline" onsubmit="return confirm('নিশ্চিতভাবে ডিলিট করতে চান?')">
+                                    <button type="submit" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-bold cursor-pointer">ডিলিট</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {{ end }}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

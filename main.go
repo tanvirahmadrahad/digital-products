@@ -158,6 +158,15 @@ func main() {
 	app.Get("/admin/orders/export.csv", handlers.AdminExportOrdersCSV)
 	app.Get("/admin/users/export.csv", handlers.AdminExportUsersCSV)
 
+	// Admin Live Chat, Security Alerts & Promo Banners
+	app.Get("/admin/live-chat", handlers.AdminLiveChat)
+	app.Post("/admin/live-chat/reply", handlers.AdminLiveChatReply)
+	app.Get("/admin/security-alerts", handlers.AdminSecurityAlerts)
+	app.Get("/admin/banners", handlers.AdminBanners)
+	app.Post("/admin/banners/add", handlers.AdminAddBanner)
+	app.Post("/admin/banners/toggle/:id", handlers.AdminToggleBanner)
+	app.Post("/admin/banners/delete/:id", handlers.AdminDeleteBanner)
+
 	// Admin Backup Download
 	app.Get("/admin/backup/download", handlers.AdminDownloadBackup)
 

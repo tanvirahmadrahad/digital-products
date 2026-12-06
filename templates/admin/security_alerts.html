@@ -1,0 +1,47 @@
+<div class="space-y-6">
+    <div>
+        <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+            <i class="fa-solid fa-shield-virus text-red-600"></i>
+            <span>অ্যান্টি-ফ্রড ও সিকিউরিটি অ্যালার্ট (Security Alerts)</span>
+        </h1>
+        <p class="text-xs text-slate-500 mt-0.5">ডুপ্লিকেট TrxID ব্যবহারের চেষ্টা বা সন্দেহজনক কার্যকলাপের অডিট লগ</p>
+    </div>
+
+    <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200">
+                    <tr>
+                        <th class="p-4">সময়</th>
+                        <th class="p-4">ধরন (Type)</th>
+                        <th class="p-4">আইপি ও ইউজার</th>
+                        <th class="p-4">TrxID</th>
+                        <th class="p-4">বিস্তারিত</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {{ range .Alerts }}
+                        <tr class="hover:bg-red-50/40">
+                            <td class="p-4 font-mono text-[11px] text-slate-500">{{ .CreatedAt.Format "02 Jan 2006, 03:04 PM" }}</td>
+                            <td class="p-4">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-red-100 text-red-800 border border-red-200">
+                                    {{ .ActionType }}
+                                </span>
+                            </td>
+                            <td class="p-4">
+                                <span class="font-mono font-bold text-slate-800 block">{{ .IPAddress }}</span>
+                                {{ if .UserEmail }}<span class="text-[11px] text-slate-500">{{ .UserEmail }}</span>{{ end }}
+                            </td>
+                            <td class="p-4 font-mono font-black text-red-700">{{ .TrxID }}</td>
+                            <td class="p-4 text-slate-700 font-medium">{{ .Details }}</td>
+                        </tr>
+                    {{ else }}
+                        <tr>
+                            <td colspan="5" class="p-8 text-center text-slate-400 font-bold">কোনো সিকিউরিটি অ্যালার্ট পাওয়া যায়নি। সিস্টেম সম্পূর্ণ নিরাপদ!</td>
+                        </tr>
+                    {{ end }}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

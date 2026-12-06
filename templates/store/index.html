@@ -1,7 +1,7 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-12" x-data="{ activeCategory: 'all' }">
 
     <!-- Hero Section (Dynamic Promo Banner Carousel) -->
-    <section class="relative overflow-hidden rounded-3xl shadow-xl border border-emerald-900/50"
+    <section class="relative overflow-hidden rounded-3xl shadow-xl border border-emerald-900/50 bg-slate-900"
         x-data="{
             currentSlide: 0,
             slidesCount: {{ if .Banners }}{{ len .Banners }}{{ else }}1{{ end }},
@@ -27,8 +27,8 @@
                     x-show="currentSlide === {{ $i }}"
                     {{ if gt $i 0 }}style="display: none;"{{ end }}
                     x-transition:enter="transition ease-out duration-500"
-                    x-transition:enter-start="opacity-0 translate-x-8"
-                    x-transition:enter-end="opacity-100 translate-x-0"
+                    x-transition:enter-start="opacity-0"
+                    x-transition:enter-end="opacity-100"
                     class="relative bg-gradient-to-br {{ $b.BgGradient }} text-white p-8 sm:p-14 min-h-[300px] sm:min-h-[340px] flex flex-col justify-between"
                 >
                     <!-- Ambient Glow -->

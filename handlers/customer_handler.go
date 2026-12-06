@@ -88,6 +88,7 @@ func WalletPage(c *fiber.Ctx) error {
 		"BkashNumber":  database.GetSetting("bkash_number", "01700-000000 (Personal)"),
 		"NagadNumber":  database.GetSetting("nagad_number", "01700-000000 (Personal)"),
 		"RocketNumber": database.GetSetting("rocket_number", "01700-000000-8 (Personal)"),
+		"BanglaQR":     database.GetSetting("bangla_qr_url", ""),
 		"Success":      c.Query("success"),
 		"Error":        c.Query("error"),
 	}, "layouts/main")

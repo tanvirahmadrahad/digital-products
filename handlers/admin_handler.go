@@ -769,6 +769,7 @@ func AdminSettings(c *fiber.Ctx) error {
 		database.SetSetting("bkash_number", c.FormValue("bkash_number"))
 		database.SetSetting("nagad_number", c.FormValue("nagad_number"))
 		database.SetSetting("rocket_number", c.FormValue("rocket_number"))
+		database.SetSetting("bangla_qr_url", strings.TrimSpace(c.FormValue("bangla_qr_url")))
 
 		// Telegram Bot Settings
 		database.SetSetting("telegram_bot_token", strings.TrimSpace(c.FormValue("telegram_bot_token")))
@@ -1474,4 +1475,142 @@ func AdminExportUsersCSV(c *fiber.Ctx) error {
 	c.Set("Content-Type", "text/csv; charset=utf-8")
 	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
 	return c.Send(buf.Bytes())
+}
+
+// AdminLiveChat displays all live chat sessions and messages
+func AdminLiveChat(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	var messages []models.LiveChatMessage
+	database.DB.Order("created_at desc").Limit(100).Find(&messages)
+
+	// Mark unread as read
+	database.DB.Model(&models.LiveChatMessage{}).Where("is_read = ?", false).Update("is_read", true)
+
+	return c.Render("admin/live_chat", fiber.Map{
+		"Title":    "Live Chat Inbox — Elevate Admin",
+		"Admin":    admin,
+		"Messages": messages,
+		"Success":  c.Query("success"),
+	}, "layouts/admin")
+}
+
+// AdminLiveChatReply sends an admin reply to a session
+func AdminLiveChatReply(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	sessionID := strings.TrimSpace(c.FormValue("session_id"))
+	reply := strings.TrimSpace(c.FormValue("message"))
+	if sessionID != "" && reply != "" {
+		database.DB.Create(&models.LiveChatMessage{
+			SessionID:  sessionID,
+			SenderType: "admin",
+			SenderName: admin.Name,
+			Message:    reply,
+			IsRead:     true,
+			CreatedAt:  time.Now(),
+		})
+	}
+	return c.Redirect("/admin/live-chat?success=রিপ্লাই+পাঠানো+হয়েছে")
+}
+
+// AdminSecurityAlerts displays anti-fraud security alerts
+func AdminSecurityAlerts(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	var alerts []models.SecurityAlert
+	database.DB.Order("created_at desc").Limit(100).Find(&alerts)
+
+	return c.Render("admin/security_alerts", fiber.Map{
+		"Title":  "Security & Anti-Fraud Alerts — Elevate Admin",
+		"Admin":  admin,
+		"Alerts": alerts,
+	}, "layouts/admin")
+}
+
+// AdminBanners displays promo banner management
+func AdminBanners(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	var banners []models.PromoBanner
+	database.DB.Order("sort_order asc, id desc").Find(&banners)
+
+	return c.Render("admin/banners", fiber.Map{
+		"Title":   "Promo Banners — Elevate Admin",
+		"Admin":   admin,
+		"Banners": banners,
+		"Success": c.Query("success"),
+	}, "layouts/admin")
+}
+
+// AdminAddBanner creates a new promo banner
+func AdminAddBanner(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	sortOrder, _ := strconv.Atoi(c.FormValue("sort_order"))
+	banner := models.PromoBanner{
+		Title:        strings.TrimSpace(c.FormValue("title")),
+		Subtitle:     strings.TrimSpace(c.FormValue("subtitle")),
+		Badge:        strings.TrimSpace(c.FormValue("badge")),
+		DiscountText: strings.TrimSpace(c.FormValue("discount_text")),
+		ButtonText:   strings.TrimSpace(c.FormValue("button_text")),
+		ButtonLink:   strings.TrimSpace(c.FormValue("button_link")),
+		BgGradient:   strings.TrimSpace(c.FormValue("bg_gradient")),
+		SortOrder:    sortOrder,
+		IsActive:     true,
+	}
+	if banner.ButtonText == "" {
+		banner.ButtonText = "অর্ডার করুন"
+	}
+	if banner.ButtonLink == "" {
+		banner.ButtonLink = "#services-hub"
+	}
+	if banner.BgGradient == "" {
+		banner.BgGradient = "from-slate-900 via-emerald-950 to-slate-900"
+	}
+	if banner.Title != "" {
+		database.DB.Create(&banner)
+	}
+	return c.Redirect("/admin/banners?success=নতুন+ব্যানার+যোগ+করা+হয়েছে")
+}
+
+// AdminToggleBanner toggles active status of a promo banner
+func AdminToggleBanner(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	id := c.Params("id")
+	var banner models.PromoBanner
+	if err := database.DB.First(&banner, id).Error; err == nil {
+		banner.IsActive = !banner.IsActive
+		database.DB.Save(&banner)
+	}
+	return c.Redirect("/admin/banners?success=ব্যানার+স্ট্যাটাস+আপডেট+হয়েছে")
+}
+
+// AdminDeleteBanner deletes a promo banner
+func AdminDeleteBanner(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	id := c.Params("id")
+	database.DB.Delete(&models.PromoBanner{}, id)
+	return c.Redirect("/admin/banners?success=ব্যানার+ডিলিট+করা+হয়েছে")
 }

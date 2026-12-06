@@ -1,0 +1,66 @@
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+                <i class="fa-solid fa-comments text-emerald-600"></i>
+                <span>লাইভ চ্যাট ইনবক্স (Live Chat Support)</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">কাস্টমারদের পাঠানো লাইভ চ্যাট মেসেজ দেখুন ও সরাসরি রিপ্লাই দিন</p>
+        </div>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+
+    <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200">
+                    <tr>
+                        <th class="p-4">সেশন / সময়</th>
+                        <th class="p-4">প্রেরক</th>
+                        <th class="p-4">বার্তা (Message)</th>
+                        <th class="p-4">রিপ্লাই দিন</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {{ range .Messages }}
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="p-4 font-mono text-[11px] text-slate-500">
+                                <span class="font-bold text-slate-800 block">{{ .SessionID }}</span>
+                                <span>{{ .CreatedAt.Format "02 Jan, 03:04 PM" }}</span>
+                            </td>
+                            <td class="p-4">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase {{ if eq .SenderType "admin" }}bg-emerald-100 text-emerald-800{{ else }}bg-blue-100 text-blue-800{{ end }}">
+                                    {{ .SenderType }}
+                                </span>
+                                <span class="font-bold text-slate-900 block mt-1">{{ .SenderName }}</span>
+                                {{ if .SenderPhone }}<span class="text-[11px] text-slate-500 font-mono">{{ .SenderPhone }}</span>{{ end }}
+                            </td>
+                            <td class="p-4 text-slate-800 font-medium max-w-md">{{ .Message }}</td>
+                            <td class="p-4">
+                                {{ if ne .SenderType "admin" }}
+                                    <form action="/admin/live-chat/reply" method="POST" class="flex items-center gap-2">
+                                        <input type="hidden" name="session_id" value="{{ .SessionID }}">
+                                        <input type="text" name="message" required placeholder="রিপ্লাই লিখুন..." class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs outline-none focus:border-emerald-500 w-48">
+                                        <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">পাঠান</button>
+                                    </form>
+                                {{ else }}
+                                    <span class="text-[11px] text-emerald-600 font-bold"><i class="fa-solid fa-check-double mr-1"></i>রিপ্লাই দেওয়া হয়েছে</span>
+                                {{ end }}
+                            </td>
+                        </tr>
+                    {{ else }}
+                        <tr>
+                            <td colspan="4" class="p-8 text-center text-slate-400 font-bold">এখনো কোনো লাইভ চ্যাট মেসেজ আসেনি।</td>
+                        </tr>
+                    {{ end }}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
