@@ -22,7 +22,7 @@ func SendResendEmail(toEmail, subject, htmlBody string) error {
 
 	fromEmail := os.Getenv("RESEND_FROM_EMAIL")
 	if fromEmail == "" {
-		fromEmail = "Elevate Vault <onboarding@resend.dev>"
+		fromEmail = "Elevate Vault <noreply@vpnstore.top>"
 	}
 
 	payload := map[string]interface{}{
