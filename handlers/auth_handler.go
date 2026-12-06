@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -95,6 +96,7 @@ func LoginPage(c *fiber.Ctx) error {
 	return c.Render("store/login", fiber.Map{
 		"Title":        "লগইন — Elevate Digital Vault",
 		"Error":        c.Query("error"),
+		"Success":      c.Query("success"),
 		"Redirect":     redirectURL,
 		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
 		"SiteTagline":  database.GetSetting("site_tagline", "১০০% পার্সোনাল রেডি অ্যাকাউন্ট ও আধুনিক অটোমেটেড সাবস্ক্রিপশন প্ল্যাটফর্ম"),
@@ -170,9 +172,56 @@ func RegisterPage(c *fiber.Ctx) error {
 	}, "layouts/main")
 }
 
+func isValidStrictGmail(email string) bool {
+	if !strings.HasSuffix(email, "@gmail.com") {
+		return false
+	}
+	local := strings.TrimSuffix(email, "@gmail.com")
+	if len(local) < 3 {
+		return false
+	}
+	for i := 0; i < len(local); i++ {
+		ch := local[i]
+		if !((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) {
+			return false
+		}
+	}
+	return true
+}
+
+func isValidBDPhone(phone string) bool {
+	if len(phone) != 11 || !strings.HasPrefix(phone, "01") {
+		return false
+	}
+	for i := 0; i < len(phone); i++ {
+		if phone[i] < '0' || phone[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func appBaseURL(c *fiber.Ctx) string {
+	if u := strings.TrimRight(os.Getenv("APP_URL"), "/"); u != "" {
+		return u
+	}
+	host := c.Hostname()
+	if host == "" {
+		return "https://vpnstore.top"
+	}
+	proto := c.Protocol()
+	if xf := c.Get("X-Forwarded-Proto"); xf != "" {
+		proto = xf
+	}
+	if strings.Contains(host, "vpnstore.top") || strings.Contains(host, "vercel.app") {
+		proto = "https"
+	}
+	return proto + "://" + host
+}
+
 func RegisterSubmit(c *fiber.Ctx) error {
 	name := strings.TrimSpace(c.FormValue("name"))
-	email := strings.TrimSpace(c.FormValue("email"))
+	email := strings.ToLower(strings.TrimSpace(c.FormValue("email")))
 	phone := strings.TrimSpace(c.FormValue("phone"))
 	password := strings.TrimSpace(c.FormValue("password"))
 	refCode := strings.TrimSpace(c.FormValue("referral_code"))
@@ -181,8 +230,16 @@ func RegisterSubmit(c *fiber.Ctx) error {
 		redirectURL = strings.TrimSpace(c.Query("redirect"))
 	}
 
-	if name == "" || email == "" || password == "" {
+	if name == "" || email == "" || phone == "" || password == "" {
 		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=সবগুলো+ঘর+পূরণ+করুন", redirectURL))
+	}
+
+	if !isValidStrictGmail(email) {
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=শুধুমাত্র+সঠিক+@gmail.com+দিতে+হবে+(+বা+.+বা+অন্য+চিহ্ন+গ্রহণযোগ্য+নয়)", redirectURL))
+	}
+
+	if !isValidBDPhone(phone) {
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=সঠিক+১১+ডিজিটের+মোবাইল+নম্বর+দিন+(01+দিয়ে+শুরু)", redirectURL))
 	}
 
 	var exists models.User
@@ -209,7 +266,7 @@ func RegisterSubmit(c *fiber.Ctx) error {
 		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=একাউন্ট+তৈরিতে+সমস্যা+হয়েছে", redirectURL))
 	}
 
-	verifyURL := fmt.Sprintf("https://digital-products-sand.vercel.app/verify-email?token=%s", verifyToken)
+	verifyURL := fmt.Sprintf("%s/verify-email?token=%s", appBaseURL(c), verifyToken)
 	services.DispatchEmail(email, "Verify Your Email — Elevate Digital Vault", fmt.Sprintf(`
 		<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
 			<h2 style="color:#009b4d;">স্বাগতম %s!</h2>
@@ -220,6 +277,35 @@ func RegisterSubmit(c *fiber.Ctx) error {
 	`, name, verifyURL, verifyURL))
 
 	return c.Redirect("/login?success=অ্যাকাউন্ট+তৈরি+হয়েছে!+লগইন+করতে+আপনার+ইমেইলে+পাঠানো+লিংক+থেকে+ভেরিফাই+করুন।")
+}
+
+func ResendVerificationSubmit(c *fiber.Ctx) error {
+	email := strings.ToLower(strings.TrimSpace(c.FormValue("email")))
+	if email == "" {
+		return c.Redirect("/login?error=ভেরিফিকেশন+লিংক+পাঠাতে+ইমেইল+লিখুন")
+	}
+	var user models.User
+	if err := database.DB.Where("email = ?", email).First(&user).Error; err != nil {
+		return c.Redirect("/login?error=এই+ইমেইল+দিয়ে+কোনো+অ্যাকাউন্ট+পাওয়া+যায়নি")
+	}
+	if user.IsEmailVerified {
+		return c.Redirect("/login?success=আপনার+ইমেইল+ইতিমধ্যে+ভেরিফায়েড!+এখন+লগইন+করুন।")
+	}
+	token := randomToken(16)
+	database.DB.Model(&user).Update("verify_token", token)
+	InvalidateUserCache(user.ID)
+
+	verifyURL := fmt.Sprintf("%s/verify-email?token=%s", appBaseURL(c), token)
+	services.DispatchEmail(user.Email, "Verify Your Email — Elevate Digital Vault", fmt.Sprintf(`
+		<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+			<h2 style="color:#009b4d;">ইমেইল ভেরিফিকেশন লিংক</h2>
+			<p>হ্যালো %s, নিচের বাটনে ক্লিক করে আপনার ইমেইল ভেরিফাই করুন:</p>
+			<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:16px 0;">ইমেইল ভেরিফাই করুন</a>
+			<p style="font-size:12px;color:#64748b;">অথবা লিংকটি কপি করুন: %s</p>
+		</div>
+	`, user.Name, verifyURL, verifyURL))
+
+	return c.Redirect("/login?success=নতুন+ভেরিফিকেশন+লিংক+আপনার+ইমেইলে+পাঠানো+হয়েছে!")
 }
 
 func VerifyEmailHandler(c *fiber.Ctx) error {

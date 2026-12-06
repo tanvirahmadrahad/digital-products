@@ -99,6 +99,17 @@
                         <i class="fa-solid fa-arrow-right text-xs"></i>
                     </button>
 
+                    <!-- Resend Verification Link -->
+                    <div x-data="{ openResend: false }" class="pt-1 text-center">
+                        <button type="button" @click="openResend = !openResend" class="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">
+                            ভেরিফিকেশন লিংক পাননি? রিসেন্ড করুন
+                        </button>
+                        <form x-show="openResend" x-cloak action="/resend-verification" method="POST" class="mt-2 flex gap-2">
+                            <input type="email" name="email" required placeholder="আপনার @gmail.com দিন" class="flex-1 bg-slate-50 text-slate-800 px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-[#009b4d]">
+                            <button type="submit" class="bg-slate-900 text-white px-3 py-2 rounded-xl text-xs font-bold hover:bg-slate-800 cursor-pointer shrink-0">পাঠান</button>
+                        </form>
+                    </div>
+
                     <!-- Or Sign In With Google -->
                     <div class="relative flex py-1 items-center">
                         <div class="flex-grow border-t border-slate-200"></div>
