@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"elevate-digital-vault/database"
@@ -23,8 +24,27 @@ func randomToken(n int) string {
 	return hex.EncodeToString(b)
 }
 
+var (
+	homeCacheMu      sync.RWMutex
+	homeCacheAt      time.Time
+	homeCacheData    fiber.Map
+)
+
 // HomePage renders the primary storefront with Category & Duration interactive hub
 func HomePage(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+
+	homeCacheMu.RLock()
+	if homeCacheData != nil && time.Since(homeCacheAt) < 2*time.Minute {
+		cached := make(fiber.Map, len(homeCacheData)+1)
+		for k, v := range homeCacheData {
+			cached[k] = v
+		}
+		homeCacheMu.RUnlock()
+		cached["User"] = user
+		return c.Render("store/index", cached, "layouts/main")
+	}
+	homeCacheMu.RUnlock()
 	var categories []models.Category
 	database.DB.Where("is_active = ?", true).Order("sort_order asc").Find(&categories)
 
@@ -184,9 +204,7 @@ func HomePage(c *fiber.Ctx) error {
 	var banners []models.PromoBanner
 	database.DB.Where("is_active = ?", true).Order("sort_order asc").Find(&banners)
 
-	user := GetCurrentUser(c)
-
-	return c.Render("store/index", fiber.Map{
+	baseData := fiber.Map{
 		"Title":           "Elevate Digital Vault — Instant VPN, OTT & Growth Subscriptions",
 		"Categories":      categories,
 		"Products":        products,
@@ -195,12 +213,24 @@ func HomePage(c *fiber.Ctx) error {
 		"CatalogRaw":      catalogRaw,
 		"Notifications":   notifications,
 		"Banners":         banners,
-		"User":            user,
 		"SiteName":        database.GetSetting("site_name", "Elevate Digital Vault"),
 		"SupportPhone":    database.GetSetting("support_phone", "+880 1700-000000"),
 		"SupportEmail":    database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
 		"WhatsApp":        database.GetSetting("whatsapp_number", "8801700000000"),
-	}, "layouts/main")
+	}
+
+	homeCacheMu.Lock()
+	homeCacheData = baseData
+	homeCacheAt = time.Now()
+	homeCacheMu.Unlock()
+
+	renderData := make(fiber.Map, len(baseData)+1)
+	for k, v := range baseData {
+		renderData[k] = v
+	}
+	renderData["User"] = user
+
+	return c.Render("store/index", renderData, "layouts/main")
 }
 
 // SearchAPI returns instant autocomplete search results
