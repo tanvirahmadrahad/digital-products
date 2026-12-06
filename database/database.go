@@ -9,6 +9,7 @@ import (
 	"elevate-digital-vault/models"
 	"github.com/glebarez/sqlite"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -20,21 +21,30 @@ var DB *gorm.DB
 
 func InitDB() *gorm.DB {
 	var err error
-	dbPath := "elevate_vault.db"
-	if os.Getenv("VERCEL") == "1" {
-		dbPath = "/tmp/elevate_vault.db"
-		if _, statErr := os.Stat(dbPath); os.IsNotExist(statErr) {
-			if len(embeddedDB) > 0 {
-				_ = os.WriteFile(dbPath, embeddedDB, 0644)
+	if dbURL := os.Getenv("DATABASE_URL"); dbURL != "" {
+		DB, err = gorm.Open(postgres.Open(dbURL), &gorm.Config{
+			Logger: logger.Default.LogMode(logger.Silent),
+		})
+		if err != nil {
+			log.Fatalf("Failed to connect to Neon PostgreSQL: %v", err)
+		}
+	} else {
+		dbPath := "elevate_vault.db"
+		if os.Getenv("VERCEL") == "1" {
+			dbPath = "/tmp/elevate_vault.db"
+			if _, statErr := os.Stat(dbPath); os.IsNotExist(statErr) {
+				if len(embeddedDB) > 0 {
+					_ = os.WriteFile(dbPath, embeddedDB, 0644)
+				}
 			}
 		}
-	}
 
-	DB, err = gorm.Open(sqlite.Open(dbPath), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-	})
-	if err != nil {
-		log.Fatalf("Failed to connect to database: %v", err)
+		DB, err = gorm.Open(sqlite.Open(dbPath), &gorm.Config{
+			Logger: logger.Default.LogMode(logger.Silent),
+		})
+		if err != nil {
+			log.Fatalf("Failed to connect to database: %v", err)
+		}
 	}
 
 	// Migrate models
