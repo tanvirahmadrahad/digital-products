@@ -39,6 +39,21 @@
         setTimeout(() => this.otpCopied = false, 2000);
     },
 
+    extractLinks(raw) {
+        if (!raw) return [];
+        const matches = raw.match(/https?:\/\/[^\s\)\]\>\"']+/g) || [];
+        return [...new Set(matches)].slice(0, 5);
+    },
+
+    formatMailBody(raw) {
+        if (!raw) return '';
+        return raw
+            .replace(/\*{5,}|-{5,}|={5,}/g, '')
+            .replace(/\(?\s*https?:\/\/[^\s\)\]\>\"']+\s*\)?/g, '')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+    },
+
     async generateNew() {
         this.loading = true;
         try {
@@ -237,55 +252,90 @@
             <p class="text-[11px] text-slate-400 max-w-sm mx-auto">উপরের ইমেইল এড্রেসটি কপি করে যেকোনো সাইটে পেস্ট করুন। ওটিপি অথবা কনফার্মেশন কোড পাঠানো হলে এখানে সরাসরি প্রদর্শিত হবে।</p>
         </div>
 
-        <!-- Mail List -->
-        <div x-show="mailList.length > 0" class="divide-y divide-slate-100">
-            <template x-for="mail in mailList" :key="mail.mail_id">
-                <div class="p-5 hover:bg-slate-50 transition cursor-pointer" @click="activeMail = (activeMail === mail.mail_id ? null : mail.mail_id)">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div class="flex items-start gap-3">
-                            <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
-                                <i class="fa-solid fa-envelope"></i>
+        <!-- Mail List (Clean Sender | Subject | Time Table Layout) -->
+        <div x-show="mailList.length > 0">
+            <!-- Table Header -->
+            <div class="hidden sm:grid grid-cols-12 gap-4 px-6 py-3 bg-slate-50 border-b border-slate-200/80 text-[11px] font-black uppercase tracking-wider text-slate-500">
+                <div class="col-span-4">Sender (প্রেরক)</div>
+                <div class="col-span-6">Subject (বিষয়)</div>
+                <div class="col-span-2 text-right">Time (সময়)</div>
+            </div>
+
+            <div class="divide-y divide-slate-100">
+                <template x-for="mail in mailList" :key="mail.mail_id">
+                    <div class="hover:bg-slate-50/90 transition cursor-pointer" @click="activeMail = (activeMail === mail.mail_id ? null : mail.mail_id)">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 items-center px-5 sm:px-6 py-4">
+                            <!-- Sender -->
+                            <div class="sm:col-span-4 flex items-center gap-3 min-w-0">
+                                <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center text-sm shrink-0">
+                                    <i class="fa-regular fa-envelope"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <span class="text-xs sm:text-sm font-bold text-slate-900 truncate block" x-text="mail.from"></span>
+                                </div>
                             </div>
-                            <div>
-                                <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-xs font-black text-slate-900" x-text="mail.from"></span>
-                                    <template x-if="mail.otp">
-                                        <span class="text-[11px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md flex items-center gap-1">
-                                            <i class="fa-solid fa-key text-[9px]"></i>
-                                            <span>OTP: <span x-text="mail.otp" class="font-mono"></span></span>
-                                        </span>
+
+                            <!-- Subject & Highlighted OTP Pill -->
+                            <div class="sm:col-span-6 flex items-center gap-2 flex-wrap min-w-0">
+                                <span class="text-xs sm:text-sm font-medium text-slate-800 truncate" x-text="mail.subject"></span>
+                                <template x-if="mail.otp">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-black shrink-0">
+                                        <i class="fa-solid fa-key text-[10px]"></i>
+                                        <span>OTP: <span x-text="mail.otp" class="font-mono"></span></span>
+                                    </span>
+                                </template>
+                            </div>
+
+                            <!-- Time & Quick Copy -->
+                            <div class="sm:col-span-2 flex items-center justify-between sm:justify-end gap-2">
+                                <span class="text-xs text-slate-500 font-medium" x-text="mail.date"></span>
+                                <i class="fa-solid text-slate-400 text-xs transition" :class="activeMail === mail.mail_id ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                            </div>
+                        </div>
+
+                        <!-- Expanded Mail Content (Clean & Readable + Highlighted OTP Box) -->
+                        <div x-show="activeMail === mail.mail_id" x-collapse class="px-5 sm:px-6 pb-5 pt-2 bg-slate-50/70 border-t border-slate-100 space-y-3" @click.stop>
+                            <!-- Highlighted OTP Box inside mail -->
+                            <template x-if="mail.otp">
+                                <div class="bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-400 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base shrink-0">
+                                            <i class="fa-solid fa-shield-halved"></i>
+                                        </div>
+                                        <div>
+                                            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">ভেরিফিকেশন ওটিপি কোড (OTP)</span>
+                                            <span class="text-2xl font-black font-mono tracking-widest text-slate-900 select-all" x-text="mail.otp"></span>
+                                        </div>
+                                    </div>
+                                    <button 
+                                        type="button" 
+                                        @click="copyOTP(mail.otp)" 
+                                        class="bg-[#009b4d] hover:bg-[#00753a] text-white font-black px-4 py-2.5 rounded-xl text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                                    >
+                                        <i class="fa-solid" :class="otpCopied ? 'fa-check' : 'fa-copy'"></i>
+                                        <span x-text="otpCopied ? 'কপি হয়েছে!' : 'ওটিপি কপি করুন'"></span>
+                                    </button>
+                                </div>
+                            </template>
+
+                            <!-- Extracted Action Links as Clean Buttons -->
+                            <template x-if="extractLinks(mail.text).length > 0">
+                                <div class="flex flex-wrap items-center gap-2 pt-1">
+                                    <template x-for="(lnk, lIdx) in extractLinks(mail.text)" :key="lIdx">
+                                        <a :href="lnk" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 bg-slate-900 hover:bg-[#009b4d] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition">
+                                            <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+                                            <span x-text="extractLinks(mail.text).length > 1 ? 'লিংক #' + (lIdx + 1) + ' ওপেন করুন' : 'ভেরিফিকেশন / একশন লিংক ওপেন করুন'"></span>
+                                        </a>
                                     </template>
                                 </div>
-                                <span class="text-xs font-bold text-slate-700 block mt-1" x-text="mail.subject"></span>
-                            </div>
-                        </div>
-
-                        <div class="flex items-center gap-3 self-end sm:self-center">
-                            <span class="text-[11px] text-slate-400 font-medium" x-text="mail.date"></span>
-                            <template x-if="mail.otp">
-                                <button 
-                                    type="button" 
-                                    @click.stop="copyOTP(mail.otp)" 
-                                    class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1"
-                                >
-                                    <i class="fa-solid fa-copy text-[10px]"></i>
-                                    <span>কপি ওটিপি</span>
-                                </button>
                             </template>
-                            <i class="fa-solid text-slate-400 text-xs transition" :class="activeMail === mail.mail_id ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
-                        </div>
-                    </div>
 
-                    <!-- Expanded Mail Content -->
-                    <div x-show="activeMail === mail.mail_id" x-collapse class="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-700 bg-slate-50/70 p-4 rounded-2xl space-y-2">
-                        <div class="flex items-center justify-between text-[11px] text-slate-500 font-bold">
-                            <span>প্রেরক: <span x-text="mail.from" class="text-slate-800"></span></span>
-                            <span>তারিখ: <span x-text="mail.date" class="text-slate-800"></span></span>
+                            <!-- Clean Formatted Body -->
+                            <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 text-xs sm:text-sm leading-relaxed text-slate-700 whitespace-pre-line select-text" x-text="formatMailBody(mail.text || mail.subject)"></div>
                         </div>
-                        <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 font-mono text-[11px] whitespace-pre-wrap select-all text-slate-800" x-text="mail.text || mail.subject"></div>
                     </div>
-                </div>
-            </template>
+                </template>
+            </div>
         </div>
     </div>
 
