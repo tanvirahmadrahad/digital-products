@@ -271,7 +271,21 @@ func RegisterSubmit(c *fiber.Ctx) error {
 		</div>
 	`, name, verifyURL, verifyURL))
 
-	return c.Redirect("/login?success=অ্যাকাউন্ট+তৈরি+হয়েছে!+লগইন+করতে+আপনার+ইমেইলে+পাঠানো+লিংক+থেকে+ভেরিফাই+করুন।")
+	return c.Redirect("/verify-pending?email=" + url.QueryEscape(email))
+}
+
+func VerifyPendingPage(c *fiber.Ctx) error {
+	return c.Render("store/verify_pending", fiber.Map{
+		"Title":        "ইমেইল ভেরিফিকেশন — Elevate Digital Vault",
+		"Email":        strings.TrimSpace(c.Query("email")),
+		"Success":      c.Query("success"),
+		"Error":        c.Query("error"),
+		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
+		"SiteTagline":  database.GetSetting("site_tagline", "১০০% পার্সোনাল রেডি অ্যাকাউন্ট ও আধুনিক অটোমেটেড সাবস্ক্রিপশন প্ল্যাটফর্ম"),
+		"SupportPhone": database.GetSetting("support_phone", "+880 1700-000000"),
+		"SupportEmail": database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
+		"WhatsApp":     database.GetSetting("whatsapp_number", "8801700000000"),
+	}, "layouts/main")
 }
 
 func ResendVerificationSubmit(c *fiber.Ctx) error {

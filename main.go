@@ -172,6 +172,7 @@ func main() {
 	app.Get("/register", handlers.RegisterPage)
 	app.Post("/register", authLimiter, handlers.RegisterSubmit)
 	app.Get("/verify-email", handlers.VerifyEmailHandler)
+	app.Get("/verify-pending", handlers.VerifyPendingPage)
 	app.Post("/resend-verification", authLimiter, handlers.ResendVerificationSubmit)
 	app.Get("/forgot-password", handlers.ForgotPasswordPage)
 	app.Post("/forgot-password", authLimiter, handlers.ForgotPasswordSubmit)

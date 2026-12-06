@@ -1,0 +1,55 @@
+<div class="min-h-[80vh] py-12 px-4 sm:px-6 flex items-center justify-center bg-gradient-to-tr from-slate-100 via-emerald-50/30 to-sky-50/40">
+    <div class="w-full max-w-lg bg-white rounded-[32px] border border-slate-200/90 shadow-xl p-6 sm:p-10 text-center space-y-6">
+        <div class="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#009b4d] flex items-center justify-center text-3xl mx-auto">
+            <i class="fa-solid fa-envelope-circle-check"></i>
+        </div>
+
+        <div class="space-y-2">
+            <span class="inline-block px-3 py-1 rounded-full bg-emerald-50 text-[#009b4d] border border-emerald-200 text-[10px] font-black uppercase tracking-wider">
+                Email Verification Required
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">আপনার ইমেইল চেক করুন!</h1>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে।
+                {{ if .Email }}
+                    <strong class="text-slate-900 break-all">{{ .Email }}</strong> ঠিকানায়
+                {{ else }}
+                    আপনার জিমেইল ঠিকানায়
+                {{ end }}
+                একটি ভেরিফিকেশন লিংক পাঠানো হয়েছে। লগইন করার আগে লিংকে ক্লিক করে অ্যাকাউন্ট ভেরিফাই করুন।
+            </p>
+        </div>
+
+        {{ if .Success }}
+            <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-2">
+                <i class="fa-solid fa-circle-check text-emerald-600 shrink-0"></i>
+                <span>{{ .Success }}</span>
+            </div>
+        {{ end }}
+        {{ if .Error }}
+            <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-2">
+                <i class="fa-solid fa-circle-exclamation text-red-600 shrink-0"></i>
+                <span>{{ .Error }}</span>
+            </div>
+        {{ end }}
+
+        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3 text-left">
+            <p class="text-[11px] text-slate-500 font-medium text-center">
+                ইমেইল পাননি? ইনবক্সের পাশাপাশি <strong>Spam / Promotions</strong> ফোল্ডার চেক করুন অথবা নিচে থেকে আবার পাঠান:
+            </p>
+            <form action="/resend-verification" method="POST" class="flex flex-col sm:flex-row gap-2">
+                <input type="email" name="email" value="{{ .Email }}" required placeholder="আপনার @gmail.com দিন" class="flex-1 bg-white text-slate-800 px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium outline-none focus:border-[#009b4d]">
+                <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer shrink-0 transition">
+                    <i class="fa-solid fa-paper-plane mr-1"></i> লিংক রিসেন্ড করুন
+                </button>
+            </form>
+        </div>
+
+        <div class="pt-2">
+            <a href="/login" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto bg-[#009b4d] hover:bg-[#00753a] text-white px-7 py-3 rounded-2xl text-xs sm:text-sm font-black shadow-lg shadow-emerald-700/20 transition">
+                <span>ভেরিফাই শেষে লগইন করুন</span>
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
+        </div>
+    </div>
+</div>
