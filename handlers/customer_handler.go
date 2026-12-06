@@ -101,13 +101,21 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 	}
 
 	amountStr := strings.TrimSpace(c.FormValue("amount"))
+	currency := strings.ToLower(strings.TrimSpace(c.FormValue("currency")))
 	method := strings.TrimSpace(c.FormValue("payment_method"))
 	trxID := strings.TrimSpace(c.FormValue("transaction_id"))
 	senderPhone := strings.TrimSpace(c.FormValue("sender_phone"))
 
 	amount, err := strconv.ParseFloat(amountStr, 64)
-	if err != nil || amount < 50 {
-		return c.Redirect("/wallet?error=সর্বনিম্ন+ডিপোজিট+৫০+টাকা")
+	if currency == "usdt" {
+		if err != nil || amount < 0.1 {
+			return c.Redirect("/wallet?error=সর্বনিম্ন+ডিপোজিট+0.1+USDT")
+		}
+		amount = amount * 125.0 // 1 USDT = 125 BDT
+	} else {
+		if err != nil || amount < 20 {
+			return c.Redirect("/wallet?error=সর্বনিম্ন+ডিপোজিট+২০+টাকা")
+		}
 	}
 
 	if trxID == "" || senderPhone == "" {

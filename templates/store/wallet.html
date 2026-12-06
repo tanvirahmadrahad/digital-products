@@ -61,60 +61,221 @@
         </form>
     </div>
 
-    <!-- Deposit Box -->
-    <div id="deposit-box" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
-        <div>
-            <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-wallet text-emerald-600"></i>
-                <span>ওয়ালেট রিচার্জ ফরম</span>
-            </h2>
-            <p class="text-xs text-slate-500 mt-0.5">নিচের বিকাশ বা নগদ নম্বরে সেন্ড মানি করে TrxID দিয়ে সাবমিট করুন</p>
+    <!-- Deposit Box (3-Step Modern Wizard: Currency/Amount -> Method -> Payment Details & Submit) -->
+    <div id="deposit-box" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6"
+        x-data="{
+            step: 1,
+            currency: 'bdt',
+            amount: '',
+            method: '',
+            copiedNum: false,
+            get bdtTotal() {
+                const val = parseFloat(this.amount) || 0;
+                return this.currency === 'usdt' ? Math.round(val * 125 * 100) / 100 : val;
+            },
+            goToStep2() {
+                const val = parseFloat(this.amount) || 0;
+                if (this.currency === 'bdt' && val < 20) {
+                    alert('BDT-তে সর্বনিম্ন রিচার্জ ২০ টাকা!');
+                    return;
+                }
+                if (this.currency === 'usdt' && val < 0.1) {
+                    alert('USDT-তে সর্বনিম্ন রিচার্জ 0.1$!');
+                    return;
+                }
+                this.step = 2;
+            },
+            selectMethod(m) {
+                this.method = m;
+                this.step = 3;
+            },
+            copyText(txt) {
+                navigator.clipboard.writeText(txt);
+                this.copiedNum = true;
+                setTimeout(() => this.copiedNum = false, 2000);
+            }
+        }"
+    >
+        <!-- Header & Stepper -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div>
+                <h2 class="text-lg font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-wallet text-emerald-600"></i>
+                    <span>ওয়ালেট রিচার্জ (Wallet Recharge)</span>
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">সহজ ৩টি ধাপে আপনার ওয়ালেটে ব্যালেন্স যোগ করুন</p>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] font-bold">
+                <span class="px-2.5 py-1 rounded-full" :class="step === 1 ? 'bg-[#009b4d] text-white' : 'bg-emerald-50 text-emerald-700'">১. পরিমাণ</span>
+                <i class="fa-solid fa-chevron-right text-slate-300 text-[10px]"></i>
+                <span class="px-2.5 py-1 rounded-full" :class="step === 2 ? 'bg-[#009b4d] text-white' : (step > 2 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400')">২. মেথড</span>
+                <i class="fa-solid fa-chevron-right text-slate-300 text-[10px]"></i>
+                <span class="px-2.5 py-1 rounded-full" :class="step === 3 ? 'bg-[#009b4d] text-white' : 'bg-slate-100 text-slate-400'">৩. পেমেন্ট</span>
+            </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div class="bg-pink-50 border border-pink-200 rounded-2xl p-4 space-y-1">
-                <span class="font-bold text-pink-700 block">bKash Personal:</span>
-                <span class="font-mono font-bold text-slate-900 text-sm select-all">{{ .BkashNumber }}</span>
-            </div>
-            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1">
-                <span class="font-bold text-amber-700 block">Nagad Personal:</span>
-                <span class="font-mono font-bold text-slate-900 text-sm select-all">{{ .NagadNumber }}</span>
-            </div>
-            <div class="bg-purple-50 border border-purple-200 rounded-2xl p-4 space-y-1">
-                <span class="font-bold text-purple-700 block">Rocket Personal:</span>
-                <span class="font-mono font-bold text-slate-900 text-sm select-all">{{ .RocketNumber }}</span>
-            </div>
-        </div>
+        <!-- STEP 1: Currency (BDT / USDT) & Amount -->
+        <div x-show="step === 1" class="space-y-5">
+            <div class="space-y-2">
+                <label class="block text-xs font-bold text-slate-700">কারেন্সি নির্বাচন করুন (Select Currency):</label>
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" @click="currency = 'bdt'; amount = ''"
+                        :class="currency === 'bdt' ? 'border-[#009b4d] bg-emerald-50/70 text-emerald-900 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'"
+                        class="p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center justify-between">
+                        <div>
+                            <span class="text-sm font-black block">🇧🇩 BDT (টাকা)</span>
+                            <span class="text-[11px] text-slate-500 font-medium">সর্বনিম্ন: ৳20</span>
+                        </div>
+                        <i class="fa-solid fa-circle-check text-lg" :class="currency === 'bdt' ? 'text-[#009b4d]' : 'text-slate-300'"></i>
+                    </button>
 
-        <form action="/wallet/deposit" method="POST" class="space-y-4 pt-2">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">রিচার্জের পরিমাণ (টাকা):</label>
-                    <input type="number" name="amount" required min="50" placeholder="যেমন: 500" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">পেমেন্ট মেথড:</label>
-                    <select name="payment_method" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition font-medium">
-                        <option value="bkash">bKash (বিকাশ)</option>
-                        <option value="nagad">Nagad (নগদ)</option>
-                        <option value="rocket">Rocket (রকেট)</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">যে নম্বর থেকে পাঠিয়েছেন:</label>
-                    <input type="text" name="sender_phone" required placeholder="017XXXXXXXX" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Transaction ID (TrxID):</label>
-                    <input type="text" name="transaction_id" required placeholder="যেমন: BKL998811" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition uppercase font-mono">
+                    <button type="button" @click="currency = 'usdt'; amount = ''"
+                        :class="currency === 'usdt' ? 'border-[#009b4d] bg-emerald-50/70 text-emerald-900 ring-2 ring-emerald-500/20' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'"
+                        class="p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center justify-between">
+                        <div>
+                            <span class="text-sm font-black block">💵 USDT ($)</span>
+                            <span class="text-[11px] text-slate-500 font-medium">Min: 0.1$ ($1 = ৳125)</span>
+                        </div>
+                        <i class="fa-solid fa-circle-check text-lg" :class="currency === 'usdt' ? 'text-[#009b4d]' : 'text-slate-300'"></i>
+                    </button>
                 </div>
             </div>
 
-            <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-6 py-3 rounded-xl font-bold text-xs sm:text-sm shadow-md transition flex items-center gap-2">
-                <i class="fa-solid fa-paper-plane"></i>
-                <span>অনুরোধ সাবমিট করুন</span>
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-700" x-text="currency === 'bdt' ? 'রিচার্জের পরিমাণ (BDT):' : 'রিচার্জের পরিমাণ (USDT $):'"></label>
+                    <span class="text-[11px] font-bold text-emerald-700" x-show="currency === 'usdt' && amount > 0" x-text="'ওয়ালেটে যোগ হবে: ৳' + bdtTotal"></span>
+                </div>
+                <input type="number" step="any" x-model="amount" :min="currency === 'bdt' ? 20 : 0.1" :placeholder="currency === 'bdt' ? 'সর্বনিম্ন ২০ টাকা (যেমন: 100)' : 'সর্বনিম্ন 0.1$ (যেমন: 1)'"
+                    class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3.5 text-sm font-black text-slate-900 outline-none focus:border-emerald-500 focus:bg-white transition">
+            </div>
+
+            <button type="button" @click="goToStep2()" class="w-full sm:w-auto bg-[#009b4d] hover:bg-[#00753a] text-white px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+                <span>পরবর্তী ধাপ (Next)</span>
+                <i class="fa-solid fa-arrow-right"></i>
             </button>
-        </form>
+        </div>
+
+        <!-- STEP 2: All Payment Methods -->
+        <div x-show="step === 2" x-cloak class="space-y-5">
+            <div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs">
+                <span class="font-bold text-emerald-900">আপনার রিচার্জ পরিমাণ: <strong class="text-base font-black" x-text="currency === 'usdt' ? ('$' + amount + ' (৳' + bdtTotal + ')') : ('৳' + amount)"></strong></span>
+                <button type="button" @click="step = 1" class="text-emerald-700 font-bold hover:underline cursor-pointer">পরিবর্তন করুন</button>
+            </div>
+
+            <div class="space-y-2">
+                <label class="block text-xs font-bold text-slate-700">পেমেন্ট মেথড নির্বাচন করুন:</label>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <button type="button" @click="selectMethod('bkash')" class="p-4 rounded-2xl border-2 border-pink-200 bg-pink-50/70 hover:bg-pink-100/80 text-center space-y-1.5 transition cursor-pointer">
+                        <span class="w-10 h-10 rounded-xl bg-[#e2136e] text-white flex items-center justify-center mx-auto font-black text-sm">bK</span>
+                        <span class="text-xs font-black text-pink-900 block">bKash (বিকাশ)</span>
+                    </button>
+
+                    <button type="button" @click="selectMethod('nagad')" class="p-4 rounded-2xl border-2 border-amber-200 bg-amber-50/70 hover:bg-amber-100/80 text-center space-y-1.5 transition cursor-pointer">
+                        <span class="w-10 h-10 rounded-xl bg-[#f7931e] text-white flex items-center justify-center mx-auto font-black text-sm">Ng</span>
+                        <span class="text-xs font-black text-amber-900 block">Nagad (নগদ)</span>
+                    </button>
+
+                    <button type="button" @click="selectMethod('rocket')" class="p-4 rounded-2xl border-2 border-purple-200 bg-purple-50/70 hover:bg-purple-100/80 text-center space-y-1.5 transition cursor-pointer">
+                        <span class="w-10 h-10 rounded-xl bg-[#8c3494] text-white flex items-center justify-center mx-auto font-black text-sm">Rk</span>
+                        <span class="text-xs font-black text-purple-900 block">Rocket (রকেট)</span>
+                    </button>
+
+                    <button type="button" @click="selectMethod('bangla_qr')" class="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-center space-y-1.5 transition cursor-pointer">
+                        <span class="w-10 h-10 rounded-xl bg-[#009b4d] text-white flex items-center justify-center mx-auto font-black text-sm"><i class="fa-solid fa-qrcode"></i></span>
+                        <span class="text-xs font-black text-emerald-900 block">Bangla QR</span>
+                    </button>
+                </div>
+            </div>
+
+            <button type="button" @click="step = 1" class="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-arrow-left"></i>
+                <span>পেছনে যান</span>
+            </button>
+        </div>
+
+        <!-- STEP 3: Payment Details & TrxID Submit -->
+        <div x-show="step === 3" x-cloak class="space-y-5">
+            <div class="flex items-center justify-between">
+                <button type="button" @click="step = 2" class="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>অন্য মেথড বেছে নিন</span>
+                </button>
+                <span class="text-xs font-black text-emerald-700" x-text="'প্রদেয়: ৳' + bdtTotal"></span>
+            </div>
+
+            <!-- Payment Details Card -->
+            <div class="bg-slate-900 text-white rounded-2xl p-5 space-y-3">
+                <template x-if="method === 'bkash'">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[10px] uppercase font-bold text-pink-400 block">bKash Personal (Send Money):</span>
+                            <span class="font-mono text-base sm:text-lg font-black text-white select-all">{{ .BkashNumber }}</span>
+                        </div>
+                        <button type="button" @click="copyText('{{ .BkashNumber }}')" class="bg-pink-600 hover:bg-pink-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer">
+                            <span x-text="copiedNum ? 'কপি!' : 'কপি'"></span>
+                        </button>
+                    </div>
+                </template>
+                <template x-if="method === 'nagad'">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[10px] uppercase font-bold text-amber-400 block">Nagad Personal (Send Money):</span>
+                            <span class="font-mono text-base sm:text-lg font-black text-white select-all">{{ .NagadNumber }}</span>
+                        </div>
+                        <button type="button" @click="copyText('{{ .NagadNumber }}')" class="bg-amber-600 hover:bg-amber-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer">
+                            <span x-text="copiedNum ? 'কপি!' : 'কপি'"></span>
+                        </button>
+                    </div>
+                </template>
+                <template x-if="method === 'rocket'">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[10px] uppercase font-bold text-purple-400 block">Rocket Personal (Send Money):</span>
+                            <span class="font-mono text-base sm:text-lg font-black text-white select-all">{{ .RocketNumber }}</span>
+                        </div>
+                        <button type="button" @click="copyText('{{ .RocketNumber }}')" class="bg-purple-600 hover:bg-purple-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer">
+                            <span x-text="copiedNum ? 'কপি!' : 'কপি'"></span>
+                        </button>
+                    </div>
+                </template>
+                <template x-if="method === 'bangla_qr'">
+                    <div class="text-center space-y-3">
+                        <span class="text-xs font-black text-emerald-400 block">Bangla QR স্ক্যান করে পেমেন্ট করুন</span>
+                        {{ if .BanglaQR }}
+                            <img src="{{ .BanglaQR }}" alt="Bangla QR" class="w-44 h-44 mx-auto rounded-2xl bg-white p-2 object-contain">
+                        {{ else }}
+                            <div class="w-44 h-44 mx-auto rounded-2xl bg-white/10 border border-white/20 flex flex-col items-center justify-center text-slate-300 text-xs p-4">
+                                <i class="fa-solid fa-qrcode text-4xl text-emerald-400 mb-2"></i>
+                                <span>বিকাশ / নগদ / ব্যাংক অ্যাপ থেকে Bangla QR স্ক্যান করুন</span>
+                            </div>
+                        {{ end }}
+                    </div>
+                </template>
+            </div>
+
+            <form action="/wallet/deposit" method="POST" class="space-y-4">
+                <input type="hidden" name="currency" :value="currency">
+                <input type="hidden" name="amount" :value="amount">
+                <input type="hidden" name="payment_method" :value="method">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">যে নম্বর থেকে পাঠিয়েছেন:</label>
+                        <input type="text" name="sender_phone" required placeholder="017XXXXXXXX" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Transaction ID (TrxID):</label>
+                        <input type="text" name="transaction_id" required placeholder="যেমন: BKL998811" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:bg-white transition uppercase font-mono">
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full sm:w-auto bg-[#009b4d] hover:bg-[#00753a] text-white px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>অনুরোধ সাবমিট করুন</span>
+                </button>
+            </form>
+        </div>
     </div>
 
     <!-- Ledger History -->
