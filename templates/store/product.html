@@ -302,6 +302,92 @@
 
     </div>
 
+    <!-- EXPANDED PRODUCT DETAILS, FEATURES, GUIDE & WARRANTY SECTION -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden" x-data="{ detailTab: 'overview' }">
+        <!-- Section Tabs Header -->
+        <div class="bg-slate-50/80 border-b border-slate-200/80 px-4 sm:px-8 pt-4 flex items-center gap-2 overflow-x-auto">
+            <button type="button" @click="detailTab = 'overview'"
+                :class="detailTab === 'overview' ? 'bg-white text-[#009b4d] border-t-2 border-x border-t-[#009b4d] border-x-slate-200 font-black -mb-px pb-3.5' : 'text-slate-600 hover:text-slate-900 font-bold pb-3'"
+                class="px-4 sm:px-6 pt-3 rounded-t-2xl text-xs sm:text-sm transition whitespace-nowrap flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-circle-info"></i>
+                <span>বিস্তারিত বিবরণ ও ফিচার</span>
+            </button>
+            <button type="button" @click="detailTab = 'howto'"
+                :class="detailTab === 'howto' ? 'bg-white text-[#009b4d] border-t-2 border-x border-t-[#009b4d] border-x-slate-200 font-black -mb-px pb-3.5' : 'text-slate-600 hover:text-slate-900 font-bold pb-3'"
+                class="px-4 sm:px-6 pt-3 rounded-t-2xl text-xs sm:text-sm transition whitespace-nowrap flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-book-open"></i>
+                <span>ব্যবহারের নিয়মাবলী</span>
+            </button>
+            <button type="button" @click="detailTab = 'warranty'"
+                :class="detailTab === 'warranty' ? 'bg-white text-[#009b4d] border-t-2 border-x border-t-[#009b4d] border-x-slate-200 font-black -mb-px pb-3.5' : 'text-slate-600 hover:text-slate-900 font-bold pb-3'"
+                class="px-4 sm:px-6 pt-3 rounded-t-2xl text-xs sm:text-sm transition whitespace-nowrap flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>ওয়ারেন্টি ও রিপ্লেসমেন্ট পলিসি</span>
+            </button>
+        </div>
+
+        <!-- Tab Content Body -->
+        <div class="p-6 sm:p-10">
+            <!-- Tab 1: Overview & Features -->
+            <div x-show="detailTab === 'overview'" class="space-y-6">
+                <div class="space-y-2">
+                    <h2 class="text-lg sm:text-xl font-black text-slate-900">{{ .Product.Name }} — সম্পূর্ণ বিবরণ</h2>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        {{ if .Product.FullDescription }}{{ .Product.FullDescription }}{{ else }}{{ .Product.ShortDescription }}{{ end }}
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+                    <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 space-y-1.5">
+                        <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-bolt"></i></span>
+                        <h4 class="text-xs font-black text-slate-900">১ সেকেন্ডে অটো ডেলিভারি</h4>
+                        <p class="text-[11px] text-slate-600 leading-relaxed">পেমেন্ট সম্পন্ন হওয়ার সাথে সাথেই স্ক্রিনে এবং ড্যাশবোর্ডে আইডি-পাসওয়ার্ড চলে আসবে।</p>
+                    </div>
+                    <div class="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-4 space-y-1.5">
+                        <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-user-shield"></i></span>
+                        <h4 class="text-xs font-black text-slate-900">১০০% পার্সোনাল এক্সেস</h4>
+                        <p class="text-[11px] text-slate-600 leading-relaxed">কোনো শেয়ার্ড অ্যাকাউন্ট নয়—সম্পূর্ণ নিরাপদ ও প্রাইভেট অ্যাক্সেস।</p>
+                    </div>
+                    <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 space-y-1.5">
+                        <span class="w-8 h-8 rounded-xl bg-amber-600 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-rotate"></i></span>
+                        <h4 class="text-xs font-black text-slate-900">ফুল মেয়াদ ওয়ারেন্টি</h4>
+                        <p class="text-[11px] text-slate-600 leading-relaxed">মেয়াদকালীন যেকোনো সমস্যায় ড্যাশবোর্ড থেকে ১-ক্লিকে রিপ্লেসমেন্ট ক্লেইম করতে পারবেন।</p>
+                    </div>
+                    <div class="bg-purple-50/70 border border-purple-200/80 rounded-2xl p-4 space-y-1.5">
+                        <span class="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center text-xs"><i class="fa-solid fa-headset"></i></span>
+                        <h4 class="text-xs font-black text-slate-900">২৪/৭ লাইভ সাপোর্ট</h4>
+                        <p class="text-[11px] text-slate-600 leading-relaxed">লগইন বা সেটআপে যেকোনো সমস্যায় আমাদের লাইভ চ্যাট ও হোয়াটসঅ্যাপ টিম সর্বদা প্রস্তুত।</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: How to Use -->
+            <div x-show="detailTab === 'howto'" x-cloak class="space-y-4">
+                <h3 class="text-base sm:text-lg font-black text-slate-900">কিভাবে অর্ডার ও ব্যবহার করবেন?</h3>
+                <ol class="space-y-3 text-xs sm:text-sm text-slate-700 list-decimal list-inside">
+                    <li>উপরের বক্স থেকে আপনার পছন্দের **মেয়াদ ও প্ল্যান** এবং **পরিমাণ (Quantity)** সিলেক্ট করুন।</li>
+                    <li>**অর্ডার সম্পন্ন করুন** বাটনে ক্লিক করে বিকাশ, নগদ, রকেট অথবা আপনার ওয়ালেট ব্যালেন্স দিয়ে পেমেন্ট করুন।</li>
+                    <li>পেমেন্ট কনফার্ম হওয়ার ১ সেকেন্ডের মধ্যেই স্ক্রিনে এবং আপনার **ড্যাশবোর্ডে** লগইন আইডি ও পাসওয়ার্ড দেখতে পাবেন।</li>
+                    <li>অফিসিয়াল অ্যাপ বা ওয়েবসাইটে উক্ত আইডি ও পাসওয়ার্ড দিয়ে লগইন করে ব্যবহার শুরু করুন।</li>
+                </ol>
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 font-medium">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1.5"></i>
+                    <strong>সতর্কতা:</strong> প্রদত্ত অ্যাকাউন্টের পাসওয়ার্ড বা ইমেইল পরিবর্তন করবেন না। পরিবর্তন করলে ওয়ারেন্টি বাতিল বলে গণ্য হবে।
+                </div>
+            </div>
+
+            <!-- Tab 3: Warranty Policy -->
+            <div x-show="detailTab === 'warranty'" x-cloak class="space-y-4">
+                <h3 class="text-base sm:text-lg font-black text-slate-900">ওয়ারেন্টি ও রিপ্লেসমেন্ট নীতিমালা</h3>
+                <ul class="space-y-2.5 text-xs sm:text-sm text-slate-700">
+                    <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-1"></i><span>প্রতিটি প্যাকেজের মেয়াদ অনুযায়ী ১০০% ফুল রিপ্লেসমেন্ট ওয়ারেন্টি প্রদান করা হয়।</span></li>
+                    <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-1"></i><span>অ্যাকাউন্ট লক বা পাসওয়ার্ড কাজ না করলে আপনার ড্যাশবোর্ডের **"রিপ্লেসমেন্ট দাবি"** বাটনে ক্লিক করে রিপোর্ট করুন।</span></li>
+                    <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-1"></i><span>অভিযোগ যাচাইয়ের পর দ্রুততম সময়ে নতুন অ্যাকাউন্ট আপনার ড্যাশবোর্ডে ডেলিভারি করা হবে।</span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
     <!-- CHECKOUT / ORDER MODAL -->
     <div 
         x-show="showCheckoutModal" 

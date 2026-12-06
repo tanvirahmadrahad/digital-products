@@ -1,5 +1,7 @@
 <div class="max-w-5xl mx-auto px-4 py-8 space-y-6" x-data="{
     email: '{{ .InitialEmail }}',
+    isEditing: false,
+    customEmail: '{{ .InitialEmail }}',
     mailList: [],
     latestOTP: '{{ .Inbox.LatestOTP }}',
     count: {{ .Inbox.Count }},
@@ -121,14 +123,44 @@
         </div>
 
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div class="relative flex-1">
-                <i class="fa-solid fa-at absolute left-4 top-3.5 text-slate-400 text-sm"></i>
+            <div class="relative flex-1 flex items-center">
+                <i class="fa-solid fa-at absolute left-4 text-slate-400 text-sm pointer-events-none"></i>
                 <input 
                     type="text" 
+                    x-show="!isEditing"
                     readonly 
                     :value="email" 
-                    class="w-full bg-slate-800/90 border border-slate-700 rounded-2xl pl-11 pr-4 py-3 text-sm font-black text-amber-300 font-mono outline-none select-all"
+                    class="w-full bg-slate-800/90 border border-slate-700 rounded-2xl pl-11 pr-20 py-3 text-sm font-black text-amber-300 font-mono outline-none select-all"
                 >
+                <input 
+                    type="email" 
+                    x-show="isEditing"
+                    x-cloak
+                    x-model="customEmail"
+                    @keydown.enter="if(customEmail.trim()) { email = customEmail.trim(); isEditing = false; mailList = []; latestOTP = ''; count = 0; fetchInbox(); }"
+                    placeholder="আপনার ইমেইল লিখুন (যেমন: name@mailto.plus)..."
+                    class="w-full bg-slate-950 border border-emerald-500 rounded-2xl pl-11 pr-24 py-3 text-sm font-black text-white font-mono outline-none"
+                >
+                <button 
+                    type="button"
+                    x-show="!isEditing"
+                    @click="customEmail = email; isEditing = true"
+                    class="absolute right-2 bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-1.5 rounded-xl text-[11px] font-bold transition flex items-center gap-1 cursor-pointer"
+                    title="নিজের ইমেইল এড্রেস বসিয়ে ওটিপি দেখুন"
+                >
+                    <i class="fa-solid fa-pen-to-square"></i>
+                    <span>এডিট</span>
+                </button>
+                <button 
+                    type="button"
+                    x-show="isEditing"
+                    x-cloak
+                    @click="if(customEmail.trim()) { email = customEmail.trim(); isEditing = false; mailList = []; latestOTP = ''; count = 0; fetchInbox(); }"
+                    class="absolute right-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3 py-1.5 rounded-xl text-[11px] font-black transition flex items-center gap-1 cursor-pointer"
+                >
+                    <i class="fa-solid fa-check"></i>
+                    <span>সেভ</span>
+                </button>
             </div>
             <button 
                 type="button" 
