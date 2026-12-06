@@ -67,6 +67,7 @@
             step: 1,
             currency: 'bdt',
             amount: '',
+            amountError: '',
             method: '',
             copiedNum: false,
             get bdtTotal() {
@@ -74,13 +75,14 @@
                 return this.currency === 'usdt' ? Math.round(val * 125 * 100) / 100 : val;
             },
             goToStep2() {
+                this.amountError = '';
                 const val = parseFloat(this.amount) || 0;
                 if (this.currency === 'bdt' && val < 20) {
-                    alert('BDT-তে সর্বনিম্ন রিচার্জ ২০ টাকা!');
+                    this.amountError = 'BDT-তে সর্বনিম্ন রিচার্জ ২০ টাকা!';
                     return;
                 }
                 if (this.currency === 'usdt' && val < 0.1) {
-                    alert('USDT-তে সর্বনিম্ন রিচার্জ 0.1$!');
+                    this.amountError = 'USDT-তে সর্বনিম্ন রিচার্জ 0.1$!';
                     return;
                 }
                 this.step = 2;
@@ -146,8 +148,13 @@
                     <label class="text-xs font-bold text-slate-700" x-text="currency === 'bdt' ? 'রিচার্জের পরিমাণ (BDT):' : 'রিচার্জের পরিমাণ (USDT $):'"></label>
                     <span class="text-[11px] font-bold text-emerald-700" x-show="currency === 'usdt' && amount > 0" x-text="'ওয়ালেটে যোগ হবে: ৳' + bdtTotal"></span>
                 </div>
-                <input type="number" step="any" x-model="amount" :min="currency === 'bdt' ? 20 : 0.1" :placeholder="currency === 'bdt' ? 'সর্বনিম্ন ২০ টাকা (যেমন: 100)' : 'সর্বনিম্ন 0.1$ (যেমন: 1)'"
-                    class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3.5 text-sm font-black text-slate-900 outline-none focus:border-emerald-500 focus:bg-white transition">
+                <input type="number" step="any" x-model="amount" @input="amountError = ''" :min="currency === 'bdt' ? 20 : 0.1" :placeholder="currency === 'bdt' ? 'সর্বনিম্ন ২০ টাকা (যেমন: 100)' : 'সর্বনিম্ন 0.1$ (যেমন: 1)'"
+                    :class="amountError ? 'border-red-400 focus:border-red-500 bg-red-50/40' : 'border-slate-200 focus:border-emerald-500 bg-slate-50'"
+                    class="w-full border rounded-2xl px-4 py-3.5 text-sm font-black text-slate-900 outline-none focus:bg-white transition">
+                <p x-show="amountError" x-cloak class="text-xs font-bold text-red-600 flex items-center gap-1.5 pt-1">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                    <span x-text="amountError"></span>
+                </p>
             </div>
 
             <button type="button" @click="goToStep2()" class="w-full sm:w-auto bg-[#009b4d] hover:bg-[#00753a] text-white px-8 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
@@ -165,7 +172,8 @@
 
             <div class="space-y-2">
                 <label class="block text-xs font-bold text-slate-700">পেমেন্ট মেথড নির্বাচন করুন:</label>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <!-- BDT Methods -->
+                <div x-show="currency === 'bdt'" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <button type="button" @click="selectMethod('bkash')" class="p-4 rounded-2xl border-2 border-pink-200 bg-pink-50/70 hover:bg-pink-100/80 text-center space-y-1.5 transition cursor-pointer">
                         <span class="w-10 h-10 rounded-xl bg-[#e2136e] text-white flex items-center justify-center mx-auto font-black text-sm">bK</span>
                         <span class="text-xs font-black text-pink-900 block">bKash (বিকাশ)</span>
@@ -184,6 +192,19 @@
                     <button type="button" @click="selectMethod('bangla_qr')" class="p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-center space-y-1.5 transition cursor-pointer">
                         <span class="w-10 h-10 rounded-xl bg-[#009b4d] text-white flex items-center justify-center mx-auto font-black text-sm"><i class="fa-solid fa-qrcode"></i></span>
                         <span class="text-xs font-black text-emerald-900 block">Bangla QR</span>
+                    </button>
+                </div>
+
+                <!-- USDT Methods (Binance Pay & USDT BEP-20) -->
+                <div x-show="currency === 'usdt'" x-cloak class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button type="button" @click="selectMethod('binance')" class="p-4 rounded-2xl border-2 border-amber-300 bg-amber-50/70 hover:bg-amber-100/80 text-center space-y-1.5 transition cursor-pointer">
+                        <span class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center mx-auto font-black text-sm"><i class="fa-solid fa-coins"></i></span>
+                        <span class="text-xs font-black text-amber-950 block">Binance Pay</span>
+                    </button>
+
+                    <button type="button" @click="selectMethod('usdt_bep20')" class="p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-50/70 hover:bg-emerald-100/80 text-center space-y-1.5 transition cursor-pointer">
+                        <span class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center mx-auto font-black text-sm">₮</span>
+                        <span class="text-xs font-black text-emerald-950 block">USDT (BEP-20)</span>
                     </button>
                 </div>
             </div>
@@ -250,6 +271,28 @@
                                 <span>বিকাশ / নগদ / ব্যাংক অ্যাপ থেকে Bangla QR স্ক্যান করুন</span>
                             </div>
                         {{ end }}
+                    </div>
+                </template>
+                <template x-if="method === 'binance'">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <span class="text-[10px] uppercase font-bold text-amber-400 block">Binance Pay ID:</span>
+                            <span class="font-mono text-base sm:text-lg font-black text-white select-all">548291034</span>
+                        </div>
+                        <button type="button" @click="copyText('548291034')" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer">
+                            <span x-text="copiedNum ? 'কপি!' : 'কপি'"></span>
+                        </button>
+                    </div>
+                </template>
+                <template x-if="method === 'usdt_bep20'">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <span class="text-[10px] uppercase font-bold text-emerald-400 block">USDT (BEP-20 / BSC) Address:</span>
+                            <span class="font-mono text-xs sm:text-sm font-black text-white select-all break-all">0x71C7656EC7ab88b098defB751B7401B5f6d8976F</span>
+                        </div>
+                        <button type="button" @click="copyText('0x71C7656EC7ab88b098defB751B7401B5f6d8976F')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0">
+                            <span x-text="copiedNum ? 'কপি!' : 'কপি'"></span>
+                        </button>
                     </div>
                 </template>
             </div>
