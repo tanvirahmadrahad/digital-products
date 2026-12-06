@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"elevate-digital-vault/database"
 	"elevate-digital-vault/handlers"
@@ -24,7 +25,28 @@ var templatesFS embed.FS
 //go:embed public
 var publicFS embed.FS
 
+func loadDotEnv() {
+	data, err := os.ReadFile(".env")
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if k, v, ok := strings.Cut(line, "="); ok {
+			k = strings.TrimSpace(k)
+			v = strings.Trim(strings.TrimSpace(v), `"'`)
+			if os.Getenv(k) == "" {
+				_ = os.Setenv(k, v)
+			}
+		}
+	}
+}
+
 func main() {
+	loadDotEnv()
 	// 1. Initialize SQLite Database & Seeds
 	database.InitDB()
 
@@ -210,6 +232,9 @@ func main() {
 
 	// Start Server
 	port := os.Getenv("PORT")
+	if port == "" {
+		port = os.Getenv("SERVER_PORT")
+	}
 	if port == "" {
 		port = "8088"
 	}
