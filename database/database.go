@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"log"
 	"os"
+	"sync"
 	"time"
 
 	"elevate-digital-vault/models"
@@ -18,6 +19,11 @@ import (
 var embeddedDB []byte
 
 var DB *gorm.DB
+var (
+	settingsCache = make(map[string]string)
+	settingsMu    sync.RWMutex
+	settingsLoaded bool
+)
 
 func InitDB() *gorm.DB {
 	if DB != nil {
@@ -80,11 +86,32 @@ func InitDB() *gorm.DB {
 }
 
 func GetSetting(key string, defaultValue string) string {
-	var setting models.SiteSetting
-	if err := DB.Where("key = ?", key).First(&setting).Error; err != nil {
+	settingsMu.RLock()
+	if settingsLoaded {
+		if val, ok := settingsCache[key]; ok {
+			settingsMu.RUnlock()
+			return val
+		}
+		settingsMu.RUnlock()
 		return defaultValue
 	}
-	return setting.Value
+	settingsMu.RUnlock()
+
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	if !settingsLoaded {
+		var all []models.SiteSetting
+		if err := DB.Find(&all).Error; err == nil {
+			for _, s := range all {
+				settingsCache[s.Key] = s.Value
+			}
+			settingsLoaded = true
+		}
+	}
+	if val, ok := settingsCache[key]; ok {
+		return val
+	}
+	return defaultValue
 }
 
 func SetSetting(key string, value string) {
@@ -95,6 +122,9 @@ func SetSetting(key string, value string) {
 		setting.Value = value
 		DB.Save(&setting)
 	}
+	settingsMu.Lock()
+	settingsCache[key] = value
+	settingsMu.Unlock()
 }
 
 func HashPassword(password string) string {
