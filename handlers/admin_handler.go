@@ -781,6 +781,10 @@ func AdminSettings(c *fiber.Ctx) error {
 		database.SetSetting("gateway_api_url", strings.TrimSpace(c.FormValue("gateway_api_url")))
 		database.SetSetting("gateway_api_key", strings.TrimSpace(c.FormValue("gateway_api_key")))
 
+		// SMMGen API Settings
+		database.SetSetting("smm_api_url", strings.TrimSpace(c.FormValue("smm_api_url")))
+		database.SetSetting("smm_api_key", strings.TrimSpace(c.FormValue("smm_api_key")))
+
 		return c.Redirect("/admin/settings?success=সেটিংস+সংরক্ষিত+হয়েছে")
 	}
 
