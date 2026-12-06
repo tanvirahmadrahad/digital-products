@@ -132,7 +132,7 @@ func LoginSubmit(c *fiber.Ctx) error {
 	}
 
 	if !user.IsEmailVerified && user.Role != "admin" && !strings.Contains(user.Flags, "VerifiedGoogle") {
-		return c.Redirect("/login?error=" + url.QueryEscape("দয়া করে প্রথমে আপনার ইমেইল ভেরিফাই করুন!"))
+		return c.Redirect("/verify-pending?email=" + url.QueryEscape(user.Email) + "&error=" + url.QueryEscape("আপনার ইমেইল এখনো ভেরিফাই করা হয়নি! নিচে থেকে ভেরিফিকেশন লিংক রিসেন্ড করুন।"))
 	}
 
 	SetSessionCookie(c, user.ID, 7*24*time.Hour)
