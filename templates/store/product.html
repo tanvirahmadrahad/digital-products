@@ -101,16 +101,19 @@
             this.couponMsg = '';
         },
         addToCartFromProduct() {
+            const finalPrice = this.isSMM ? Math.round((this.selectedPrice / 1000.0) * (this.quantity || 0)) : this.selectedPrice;
+            const finalQty = this.isSMM ? 1 : this.quantity;
+            const finalPlanName = this.isSMM ? (this.selectedPlanName + ' (' + this.quantity + ' Qty)') : this.selectedPlanName;
             window.dispatchEvent(new CustomEvent('add-to-cart', {
                 detail: {
                     id: {{ .Product.ID }},
                     plan_id: this.selectedPlanId,
                     name: '{{ .Product.Name }}',
-                    plan_name: this.selectedPlanName,
-                    price: this.selectedPrice,
+                    plan_name: finalPlanName,
+                    price: finalPrice,
                     thumbnail: '{{ .Product.Thumbnail }}',
                     slug: '{{ .Product.Slug }}',
-                    quantity: this.quantity
+                    quantity: finalQty
                 }
             }));
         }
