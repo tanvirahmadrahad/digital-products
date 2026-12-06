@@ -20,6 +20,9 @@ var embeddedDB []byte
 var DB *gorm.DB
 
 func InitDB() *gorm.DB {
+	if DB != nil {
+		return DB
+	}
 	var err error
 	if dbURL := os.Getenv("DATABASE_URL"); dbURL != "" {
 		DB, err = gorm.Open(postgres.Open(dbURL), &gorm.Config{
@@ -103,6 +106,12 @@ func CheckPassword(password, hash string) bool {
 }
 
 func SeedData() {
+	var existingSettings int64
+	DB.Model(&models.SiteSetting{}).Count(&existingSettings)
+	if existingSettings > 0 {
+		return
+	}
+
 	// 1. Seed Site Settings
 	settings := map[string]string{
 		"site_name":       "Elevate Digital Vault",
