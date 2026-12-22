@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strconv"
 	"strings"
@@ -221,7 +223,8 @@ func ReferralPage(c *fiber.Ctx) error {
 		return c.Redirect("/login")
 	}
 
-	refCode := fmt.Sprintf("VAULT-%d", user.ID+1000)
+	sum := sha256.Sum256([]byte(fmt.Sprintf("elevate-ref-v1-%d-%s", user.ID, user.CreatedAt.Format("20060102"))))
+	refCode := "REF-" + strings.ToUpper(hex.EncodeToString(sum[:4]))
 
 	var referredUsersCount int64
 	database.DB.Model(&models.User{}).Where("referral_code = ?", refCode).Count(&referredUsersCount)

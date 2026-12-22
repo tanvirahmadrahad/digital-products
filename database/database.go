@@ -101,6 +101,7 @@ func InitDB() *gorm.DB {
 			&models.PromoBanner{},
 			&models.LiveChatMessage{},
 			&models.SecurityAlert{},
+			&models.StockNotification{},
 		)
 		if err != nil {
 			log.Fatalf("Failed to auto-migrate database: %v", err)

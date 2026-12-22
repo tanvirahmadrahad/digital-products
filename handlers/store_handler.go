@@ -1204,3 +1204,28 @@ func PaymentWebhook(c *fiber.Ctx) error {
 
 	return c.SendStatus(200)
 }
+
+// ApiNotifyStock registers a customer email for back-in-stock alerts
+func ApiNotifyStock(c *fiber.Ctx) error {
+	planIDStr := strings.TrimSpace(c.FormValue("plan_id"))
+	email := strings.ToLower(strings.TrimSpace(c.FormValue("email")))
+	planID, err := strconv.Atoi(planIDStr)
+	if err != nil || planID <= 0 || !strings.Contains(email, "@") {
+		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "সঠিক প্ল্যান ও ইমেইল দিন।"})
+	}
+
+	var existing models.StockNotification
+	if database.DB.Where("product_plan_id = ? AND email = ? AND notified = ?", planID, email, false).First(&existing).Error == nil {
+		return c.JSON(fiber.Map{"ok": true, "message": "আপনার ইমেইল ইতিমধ্যে তালিকায় আছে! স্টক এলেই জানিয়ে দেওয়া হবে।"})
+	}
+
+	notif := models.StockNotification{
+		ProductPlanID: uint(planID),
+		Email:         email,
+		Notified:      false,
+	}
+	if err := database.DB.Create(&notif).Error; err != nil {
+		return c.Status(500).JSON(fiber.Map{"ok": false, "message": "রিকোয়েস্ট সেভ করতে সমস্যা হয়েছে।"})
+	}
+	return c.JSON(fiber.Map{"ok": true, "message": "সফল! স্টক এলেই আপনার ইমেইলে নোটিফিকেশন চলে যাবে।"})
+}

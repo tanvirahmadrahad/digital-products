@@ -151,6 +151,7 @@ func main() {
 	app.Get("/", handlers.HomePage)
 	app.Get("/api/search", handlers.SearchAPI)
 	app.Post("/api/coupon/validate", authLimiter, handlers.ValidateCoupon)
+	app.Post("/api/stock/notify", authLimiter, handlers.ApiNotifyStock)
 	app.Get("/product/:slug", handlers.ProductDetail)
 	app.Post("/order/create", handlers.CreateOrder)
 	app.Post("/order/cart-checkout", handlers.CartCheckout)
@@ -230,6 +231,7 @@ func main() {
 
 	app.Get("/admin/orders", handlers.AdminOrders)
 	app.Post("/admin/orders/approve/:id", handlers.AdminApproveOrder)
+	app.Post("/admin/orders/send-expiry-reminders", handlers.AdminSendExpiryReminders)
 	app.Get("/admin/reseller", handlers.AdminReseller)
 	app.Post("/admin/reseller/price/:id", handlers.AdminUpdateResellerPrice)
 	// Admin Users Management (Zero-Bot & Pterodactyl features)

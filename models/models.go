@@ -125,9 +125,10 @@ type Order struct {
 	DeliveredPayload string    `gorm:"type:text" json:"delivered_payload"` // ID:Pass or instructions shown to user
 	IsPreorder       bool      `gorm:"default:false;index" json:"is_preorder"`
 	PreorderNote     string    `gorm:"size:255" json:"preorder_note"`
-	SecretToken      string    `gorm:"size:80;uniqueIndex" json:"secret_token"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	SecretToken        string    `gorm:"size:80;uniqueIndex" json:"secret_token"`
+	ExpiryReminderSent bool      `gorm:"default:false;index" json:"expiry_reminder_sent"`
+	CreatedAt          time.Time `json:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at"`
 }
 
 type WalletTransaction struct {
@@ -245,4 +246,13 @@ type SecurityAlert struct {
 	ActionType string    `gorm:"size:60" json:"action_type"` // duplicate_trx, brute_force, invalid_coupon
 	Details    string    `gorm:"type:text" json:"details"`
 	CreatedAt  time.Time `json:"created_at"`
+}
+
+type StockNotification struct {
+	ID            uint      `gorm:"primaryKey" json:"id"`
+	ProductPlanID uint      `gorm:"index;not null" json:"product_plan_id"`
+	ProductPlan   ProductPlan `gorm:"foreignKey:ProductPlanID" json:"product_plan,omitempty"`
+	Email         string    `gorm:"size:150;index;not null" json:"email"`
+	Notified      bool      `gorm:"default:false;index" json:"notified"`
+	CreatedAt     time.Time `json:"created_at"`
 }

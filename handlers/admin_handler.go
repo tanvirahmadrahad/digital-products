@@ -217,21 +217,50 @@ func AdminAddStock(c *fiber.Ctx) error {
 	planIDStr := strings.TrimSpace(c.FormValue("product_plan_id"))
 	contentRaw := strings.TrimSpace(c.FormValue("items_content"))
 
+	if fh, errFile := c.FormFile("stock_file"); errFile == nil && fh != nil && fh.Size > 0 {
+		if f, openErr := fh.Open(); openErr == nil {
+			buf := make([]byte, fh.Size)
+			n, _ := f.Read(buf)
+			_ = f.Close()
+			if n > 0 {
+				if contentRaw != "" {
+					contentRaw += "\n" + string(buf[:n])
+				} else {
+					contentRaw = string(buf[:n])
+				}
+			}
+		}
+	}
+
 	planID, err := strconv.Atoi(planIDStr)
 	if err != nil || planID == 0 || contentRaw == "" {
 		return c.Redirect("/admin/stock-vault?error=প্ল্যান+এবং+স্টক+আইডি+পাস+দিন")
 	}
 
+	// Deduplicate against existing unsold stocks for this plan
+	var existingContents []string
+	database.DB.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", planID, false).Pluck("item_content", &existingContents)
+	seen := make(map[string]bool, len(existingContents))
+	for _, ec := range existingContents {
+		seen[strings.TrimSpace(ec)] = true
+	}
+
 	// Split by newline for bulk insert
-	lines := strings.Split(contentRaw, "\n")
+	lines := strings.Split(strings.ReplaceAll(contentRaw, "\r\n", "\n"), "\n")
 	now := time.Now()
 	var stocksToCreate []models.Stock
+	var skippedDupes int
 
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
 			continue
 		}
+		if seen[trimmed] {
+			skippedDupes++
+			continue
+		}
+		seen[trimmed] = true
 		stocksToCreate = append(stocksToCreate, models.Stock{
 			ProductPlanID: uint(planID),
 			ItemContent:   trimmed,
@@ -286,7 +315,31 @@ func AdminAddStock(c *fiber.Ctx) error {
 
 	InvalidateStoreCache()
 
+	// Notify waiting "Notify Me" subscribers if stock was added
+	if count > 0 {
+		var subs []models.StockNotification
+		database.DB.Where("product_plan_id = ? AND notified = ?", planID, false).Find(&subs)
+		if len(subs) > 0 {
+			var planInfo models.ProductPlan
+			database.DB.Preload("Product").First(&planInfo, planID)
+			prodURL := fmt.Sprintf("https://vpnstore.top/product/%s", planInfo.Product.Slug)
+			for _, sub := range subs {
+				services.DispatchEmail(sub.Email, fmt.Sprintf("স্টক এসেছে: %s (%s) — Elevate Vault", planInfo.Product.Name, planInfo.Name), fmt.Sprintf(`
+					<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+						<h2 style="color:#009b4d;">সুখবর! আপনার পছন্দের প্রোডাক্ট এখন স্টকে আছে</h2>
+						<p><strong>%s — %s</strong> এখন ইনস্ট্যান্ট ডেলিভারির জন্য প্রস্তুত।</p>
+						<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:12px 0;">এখনই অর্ডার করুন →</a>
+					</div>
+				`, planInfo.Product.Name, planInfo.Name, prodURL))
+			}
+			database.DB.Model(&models.StockNotification{}).Where("product_plan_id = ? AND notified = ?", planID, false).Update("notified", true)
+		}
+	}
+
 	successMsg := fmt.Sprintf("সফলভাবে %dটি স্টক ভল্টে যোগ করা হয়েছে!", count)
+	if skippedDupes > 0 {
+		successMsg += fmt.Sprintf(" (%dটি ডুপ্লিকেট বাদ দেওয়া হয়েছে)", skippedDupes)
+	}
 	if fulfilledPreordersCount > 0 {
 		successMsg += fmt.Sprintf(" সাথে %dটি প্রি-অর্ডার স্বয়ংক্রিয়ভাবে ডেলিভারি সম্পন্ন হয়েছে!", fulfilledPreordersCount)
 	}
@@ -322,6 +375,7 @@ func AdminOrders(c *fiber.Ctx) error {
 
 	statusFilter := c.Query("status", "all")
 	userIDFilter := c.Query("user_id")
+	searchQ := strings.TrimSpace(c.Query("q"))
 	ordersQuery := database.DB.Preload("ProductPlan.Product").Preload("User")
 
 	if statusFilter != "all" {
@@ -329,6 +383,10 @@ func AdminOrders(c *fiber.Ctx) error {
 	}
 	if userIDFilter != "" {
 		ordersQuery = ordersQuery.Where("user_id = ?", userIDFilter)
+	}
+	if searchQ != "" {
+		like := "%" + strings.ToLower(searchQ) + "%"
+		ordersQuery = ordersQuery.Where("LOWER(order_number) LIKE ? OR LOWER(customer_phone) LIKE ? OR LOWER(customer_email) LIKE ?", like, like, like)
 	}
 
 	var orders []models.Order
@@ -397,6 +455,42 @@ func AdminApproveOrder(c *fiber.Ctx) error {
 	sendOrderEmailIfPossible(order)
 
 	return c.Redirect("/admin/orders?success=অর্ডার+অনুমোদিত+এবং+স্টক+ডেলিভার+হয়েছে")
+}
+
+// AdminSendExpiryReminders emails renewal reminders for 30-day orders nearing expiration
+func AdminSendExpiryReminders(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	windowStart := time.Now().AddDate(0, 0, -30)
+	windowEnd := time.Now().AddDate(0, 0, -27)
+
+	var orders []models.Order
+	database.DB.Preload("ProductPlan.Product").
+		Where("order_status = ? AND expiry_reminder_sent = ? AND created_at BETWEEN ? AND ?", "completed", false, windowStart, windowEnd).
+		Limit(100).
+		Find(&orders)
+
+	sent := 0
+	for _, ord := range orders {
+		if ord.CustomerEmail == "" {
+			continue
+		}
+		renewURL := "https://vpnstore.top/product/" + ord.ProductPlan.Product.Slug
+		services.DispatchEmail(ord.CustomerEmail, fmt.Sprintf("মেয়াদ শেষের রিমাইন্ডার: %s — Elevate Vault", ord.ProductName), fmt.Sprintf(`
+			<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+				<h2 style="color:#009b4d;">আপনার সাবস্ক্রিপশনের মেয়াদ প্রায় শেষ!</h2>
+				<p>হ্যালো %s, আপনার <strong>%s (%s)</strong> অর্ডার (#%s)-এর মেয়াদ খুব শীঘ্রই শেষ হতে যাচ্ছে।</p>
+				<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:12px 0;">১-ক্লিকে রিনিউ করুন →</a>
+			</div>
+		`, ord.CustomerName, ord.ProductName, ord.PlanName, ord.OrderNumber, renewURL))
+		database.DB.Model(&models.Order{}).Where("id = ?", ord.ID).Update("expiry_reminder_sent", true)
+		sent++
+	}
+
+	return c.Redirect(fmt.Sprintf("/admin/orders?success=%d+জন+কাস্টমারকে+মেয়াদ+শেষের+রিমাইন্ডার+ইমেইল+পাঠানো+হয়েছে", sent))
 }
 
 // FormatTimeAgo formats a time into a human-readable relative string

@@ -487,6 +487,17 @@
                                     <span>ইনভয়েস প্রিন্ট</span>
                                 </a>
 
+                                <!-- 1-Click Reorder -->
+                                {{ if .ProductPlan.Product.Slug }}
+                                <a 
+                                    href="/product/{{ .ProductPlan.Product.Slug }}" 
+                                    class="inline-flex items-center gap-1.5 text-white font-bold bg-[#009b4d] hover:bg-[#00753a] px-3.5 py-2 rounded-xl shadow-2xs transition"
+                                >
+                                    <i class="fa-solid fa-rotate-right text-[11px]"></i>
+                                    <span>আবার কিনুন</span>
+                                </a>
+                                {{ end }}
+
                                 <!-- Track Order -->
                                 <a 
                                     href="/track-order?q={{ .OrderNumber }}" 
