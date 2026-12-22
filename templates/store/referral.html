@@ -13,7 +13,7 @@
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 max-w-md mx-auto space-y-2" x-data="{ copied: false }">
             <span class="text-[11px] font-bold text-slate-500 block">আপনার পার্সোনাল রেফারেল লিংক:</span>
             <div class="flex items-center gap-2">
-                <input type="text" id="refLinkInput" readonly value="{{ .ReferralLink }}" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 outline-none select-all">
+                <input type="text" id="refLinkInput" readonly value="{{ .ReferralLink }}" class="w-full min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-2 text-[11px] sm:text-xs font-mono font-bold text-slate-800 outline-none select-all">
                 <button 
                     type="button" 
                     @click="navigator.clipboard.writeText(document.getElementById('refLinkInput').value); copied = true; setTimeout(() => copied = false, 2000)" 
