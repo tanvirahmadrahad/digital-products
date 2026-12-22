@@ -40,6 +40,12 @@
 </head>
 <body class="flex flex-col min-h-screen overflow-x-hidden antialiased selection:bg-[#009b4d] selection:text-white" x-data="vaultApp()">
 
+    {{ if announcementText }}
+    <div class="bg-gradient-to-r from-[#00753a] via-[#009b4d] to-[#00753a] text-white text-center py-2 px-4 text-xs font-black tracking-wide">
+        {{ announcementText }}
+    </div>
+    {{ end }}
+
     <!-- Main Navigation Bar (Clean Light Theme, No top announcement bar as requested!) -->
     <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.05)]">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
@@ -173,6 +179,9 @@
                                 <a href="/referral" class="block px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
                                     <i class="fa-solid fa-gift mr-1.5 text-slate-400"></i> রেফারেল বোনাস
                                 </a>
+                                <a href="/tickets" class="block px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
+                                    <i class="fa-solid fa-headset mr-1.5 text-slate-400"></i> সাপোর্ট টিকিট
+                                </a>
                                 <a href="/settings" class="block px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
                                     <i class="fa-solid fa-gear mr-1.5 text-slate-400"></i> সেটিংস ও 2FA
                                 </a>
@@ -228,6 +237,9 @@
                                 </a>
                                 <a href="/referral" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
                                     <i class="fa-solid fa-gift mr-1.5 text-slate-400"></i> রেফারেল বোনাস
+                                </a>
+                                <a href="/tickets" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                                    <i class="fa-solid fa-headset mr-1.5 text-slate-400"></i> সাপোর্ট টিকিট
                                 </a>
                                 <a href="/settings" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
                                     <i class="fa-solid fa-gear mr-1.5 text-slate-400"></i> সেটিংস ও 2FA

@@ -20,6 +20,10 @@
                 <i class="fa-solid fa-plus"></i>
                 <span>স্টক যুক্ত করুন</span>
             </a>
+            <a href="/admin/tickets" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xs transition flex items-center gap-1.5">
+                <i class="fa-solid fa-ticket text-amber-600"></i>
+                <span>টিকিট</span>
+            </a>
             <a href="/admin/products" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xs transition flex items-center gap-1.5">
                 <i class="fa-solid fa-boxes-stacked text-blue-600"></i>
                 <span>প্রোডাক্টসমূহ</span>
@@ -240,3 +244,42 @@
     </div>
 
 </div>
+
+    <!-- Total Cost / Expense Manager & Email Broadcast -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-black text-slate-900">💸 মোট খরচ যোগ করুন (Total Cost / Expenses)</h3>
+                <span class="text-xs font-black text-amber-700">মোট খরচ: ৳{{ printf "%.0f" .TotalExpenses }}</span>
+            </div>
+            <form action="/admin/expenses/add" method="POST" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="text" name="title" required placeholder="খরচের নাম (যেমন: সার্ভার / স্টক)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                <input type="number" step="1" name="amount" required placeholder="টাকা (৳)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-black cursor-pointer">খরচ যোগ করুন</button>
+            </form>
+            <div class="space-y-1.5 max-h-40 overflow-y-auto">
+                {{ range .ExpensesList }}
+                    <div class="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-xl">
+                        <span class="font-bold text-slate-700">{{ .Title }}</span>
+                        <div class="flex items-center gap-3">
+                            <span class="font-black text-slate-900">৳{{ printf "%.0f" .Amount }}</span>
+                            <form action="/admin/expenses/delete/{{ .ID }}" method="POST" class="inline">
+                                <button type="submit" class="text-red-500 hover:text-red-700 text-[11px] font-bold cursor-pointer">✕</button>
+                            </form>
+                        </div>
+                    </div>
+                {{ else }}
+                    <p class="text-[11px] text-slate-400">কোনো আলাদা খরচ যোগ করা হয়নি।</p>
+                {{ end }}
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs space-y-3">
+            <h3 class="text-sm font-black text-slate-900">📧 ইমেইল ব্রডকাস্ট (সব কাস্টমারকে অফার পাঠান)</h3>
+            <form action="/admin/broadcast-email" method="POST" class="space-y-2.5">
+                <input type="text" name="subject" required placeholder="ইমেইলের বিষয় (Subject)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold outline-none">
+                <textarea name="message" required rows="3" placeholder="অফার বা মেসেজ লিখুন..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs outline-none"></textarea>
+                <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-5 py-2.5 rounded-xl text-xs font-black cursor-pointer">সব কাস্টমারকে পাঠান</button>
+            </form>
+        </div>
+    </div>

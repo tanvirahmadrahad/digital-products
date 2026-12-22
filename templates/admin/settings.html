@@ -32,6 +32,29 @@
                 </div>
             </div>
 
+            <!-- Announcement Bar & Flash Sale -->
+            <div class="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 space-y-3">
+                <h3 class="text-xs font-black text-emerald-900">📢 অ্যানাউন্সমেন্ট বার ও ⚡ ফ্ল্যাশ সেল টাইমার</h3>
+                <div class="space-y-2">
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                        <input type="checkbox" name="announcement_enabled" value="1" {{ if eq (index .Settings "announcement_enabled") "1" }}checked{{ end }} class="w-4 h-4 rounded border-slate-300 text-[#009b4d]">
+                        <span>টপ অ্যানাউন্সমেন্ট বার চালু রাখুন</span>
+                    </label>
+                    <input type="text" name="announcement_text" value="{{ index .Settings "announcement_text" }}" placeholder="যেমন: 🎉 ঈদ স্পেশাল! সব ভিপিএন-এ ২০% ছাড় চলছে!" class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-800 outline-none focus:border-emerald-500">
+                </div>
+                <div class="pt-2 border-t border-emerald-200/60 space-y-2">
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                        <input type="checkbox" name="flash_sale_enabled" value="1" {{ if eq (index .Settings "flash_sale_enabled") "1" }}checked{{ end }} class="w-4 h-4 rounded border-slate-300 text-[#009b4d]">
+                        <span>হোমপেজে ফ্ল্যাশ সেল কাউন্টডাউন টাইমার চালু রাখুন</span>
+                    </label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input type="text" name="flash_sale_title" value="{{ index .Settings "flash_sale_title" }}" placeholder="টাইটেল (যেমন: ফ্ল্যাশ সেল!)" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                        <input type="text" name="flash_sale_discount" value="{{ index .Settings "flash_sale_discount" }}" placeholder="ছাড় (যেমন: ৩০% পর্যন্ত ছাড়)" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                        <input type="datetime-local" name="flash_sale_end" value="{{ index .Settings "flash_sale_end" }}" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                    </div>
+                </div>
+            </div>
+
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">ট্যাগলাইন:</label>
                 <input type="text" name="site_tagline" value="{{ index .Settings "site_tagline" }}" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500">

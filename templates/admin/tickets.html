@@ -1,0 +1,30 @@
+<div class="space-y-6">
+    <h1 class="text-2xl font-black text-slate-900">সাপোর্ট টিকিট ম্যানেজমেন্ট</h1>
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold">{{ .Success }}</div>
+    {{ end }}
+    <div class="space-y-3">
+        {{ range .Tickets }}
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <span class="text-sm font-black text-slate-900">#{{ .ID }} — {{ .Subject }}</span>
+                        <span class="text-xs text-slate-500 ml-2">({{ .User.Name }} • {{ .User.Email }})</span>
+                    </div>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-100 text-slate-700">{{ .Status }}</span>
+                </div>
+                <p class="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl">{{ .Message }}</p>
+                <form action="/admin/tickets/reply/{{ .ID }}" method="POST" class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" name="admin_reply" value="{{ .AdminReply }}" required placeholder="রিপ্লাই লিখুন..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs outline-none">
+                    <select name="status" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold">
+                        <option value="replied" {{ if eq .Status "replied" }}selected{{ end }}>Replied</option>
+                        <option value="closed" {{ if eq .Status "closed" }}selected{{ end }}>Closed</option>
+                    </select>
+                    <button type="submit" class="bg-[#009b4d] text-white px-4 py-2 rounded-xl text-xs font-black cursor-pointer">পাঠান</button>
+                </form>
+            </div>
+        {{ else }}
+            <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-400">কোনো টিকিট নেই।</div>
+        {{ end }}
+    </div>
+</div>

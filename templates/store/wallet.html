@@ -316,3 +316,15 @@
     </div>
 
 </div>
+
+    <!-- Wallet-to-Gift Voucher Card -->
+    <div class="bg-gradient-to-br from-white to-amber-50/40 rounded-3xl border border-amber-200/80 p-6 sm:p-8 shadow-sm space-y-4">
+        <div>
+            <h3 class="text-base font-black text-slate-900">🎁 ওয়ালেট থেকে গিফট ভাউচার তৈরি করুন</h3>
+            <p class="text-xs text-slate-500 mt-0.5">আপনার ওয়ালেট ব্যালেন্স থেকে গিফট কোড তৈরি করে যেকোনো বন্ধুকে পাঠান</p>
+        </div>
+        <form action="/wallet/create-gift" method="POST" class="flex flex-col sm:flex-row gap-2.5">
+            <input type="number" name="amount" min="20" step="1" required placeholder="টাকার পরিমাণ লিখুন (সর্বনিম্ন ৳২০)" class="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-amber-500">
+            <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-6 py-2.5 rounded-xl text-xs font-black cursor-pointer shrink-0">গিফট কোড তৈরি করুন</button>
+        </form>
+    </div>

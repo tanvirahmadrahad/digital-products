@@ -1,5 +1,34 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-12" x-data="{ activeCategory: 'all' }">
 
+    {{ if flashSaleEnabled }}
+    <div x-data="{
+        end: new Date('{{ flashSaleEnd }}').getTime(),
+        rem: '00:00:00',
+        init() {
+            const tick = () => {
+                const d = this.end - Date.now();
+                if (isNaN(d) || d <= 0) { this.rem = 'শেষ হয়েছে'; return; }
+                const h = String(Math.floor(d / 3600000)).padStart(2, '0');
+                const m = String(Math.floor((d % 3600000) / 60000)).padStart(2, '0');
+                const s = String(Math.floor((d % 60000) / 1000)).padStart(2, '0');
+                this.rem = h + 'h : ' + m + 'm : ' + s + 's';
+            };
+            tick();
+            setInterval(tick, 1000);
+        }
+    }" class="bg-gradient-to-r from-rose-600 via-amber-600 to-rose-600 text-white rounded-2xl px-5 py-3.5 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-center sm:text-left">
+            <span class="px-2.5 py-1 rounded-full bg-white/20 text-[10px] font-black uppercase">⚡ FLASH SALE</span>
+            <span class="font-black text-sm sm:text-base">{{ flashSaleTitle }}</span>
+            <span class="text-xs font-bold text-amber-100">{{ flashSaleDiscount }}</span>
+        </div>
+        <div class="flex items-center gap-2 bg-black/30 px-4 py-1.5 rounded-xl font-mono text-xs sm:text-sm font-black tracking-wider">
+            <i class="fa-regular fa-clock text-amber-300"></i>
+            <span x-text="rem"></span>
+        </div>
+    </div>
+    {{ end }}
+
     <!-- Hero Section (Dynamic Promo Banner Carousel) -->
     <section class="relative overflow-hidden rounded-3xl shadow-xl border border-emerald-900/50 bg-slate-900"
         x-data="{

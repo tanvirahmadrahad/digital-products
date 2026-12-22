@@ -89,6 +89,12 @@ func AdminDashboard(c *fiber.Ctx) error {
 		Scan(&totalCost)
 	netProfit := totalSales - totalCost
 
+	var totalExpenses float64
+	database.DB.Model(&models.Expense{}).Select("COALESCE(SUM(amount), 0)").Scan(&totalExpenses)
+	var expensesList []models.Expense
+	database.DB.Order("id desc").Limit(15).Find(&expensesList)
+	netProfit = netProfit - totalExpenses
+
 	now := time.Now()
 	weekStart := now.AddDate(0, 0, -6)
 	weekStart = time.Date(weekStart.Year(), weekStart.Month(), weekStart.Day(), 0, 0, 0, 0, now.Location())
@@ -173,7 +179,9 @@ func AdminDashboard(c *fiber.Ctx) error {
 		"TodaySales":           todaySales,
 		"WeekSales":            weekSales,
 		"MonthSales":           monthSales,
-		"TotalCost":            totalCost,
+		"TotalCost":            totalCost + totalExpenses,
+		"TotalExpenses":        totalExpenses,
+		"ExpensesList":         expensesList,
 		"NetProfit":            netProfit,
 		"ChartDays":            chartDays,
 		"TopProducts":          topProducts,
@@ -1142,6 +1150,21 @@ func AdminSettings(c *fiber.Ctx) error {
 			waEnabled = "1"
 		}
 		database.SetSetting("whatsapp_enabled", waEnabled)
+		annEnabled := "0"
+		if c.FormValue("announcement_enabled") == "1" {
+			annEnabled = "1"
+		}
+		database.SetSetting("announcement_enabled", annEnabled)
+		database.SetSetting("announcement_text", strings.TrimSpace(c.FormValue("announcement_text")))
+
+		fsEnabled := "0"
+		if c.FormValue("flash_sale_enabled") == "1" {
+			fsEnabled = "1"
+		}
+		database.SetSetting("flash_sale_enabled", fsEnabled)
+		database.SetSetting("flash_sale_title", strings.TrimSpace(c.FormValue("flash_sale_title")))
+		database.SetSetting("flash_sale_discount", strings.TrimSpace(c.FormValue("flash_sale_discount")))
+		database.SetSetting("flash_sale_end", strings.TrimSpace(c.FormValue("flash_sale_end")))
 		database.SetSetting("bkash_number", c.FormValue("bkash_number"))
 		database.SetSetting("nagad_number", c.FormValue("nagad_number"))
 		database.SetSetting("rocket_number", c.FormValue("rocket_number"))

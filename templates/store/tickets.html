@@ -1,0 +1,46 @@
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">সাপোর্ট টিকিট সিস্টেম</h1>
+            <p class="text-xs text-slate-500 mt-0.5">আপনার যেকোনো অর্ডার বা অ্যাকাউন্ট সমস্যায় টিকিট খুলুন</p>
+        </div>
+        <a href="/dashboard" class="text-xs font-bold text-[#009b4d] hover:underline">ড্যাশবোর্ডে ফিরুন →</a>
+    </div>
+
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold">{{ .Success }}</div>
+    {{ end }}
+    {{ if .Error }}
+        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs font-bold">{{ .Error }}</div>
+    {{ end }}
+
+    <form action="/tickets/create" method="POST" class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-3">
+        <h2 class="text-sm font-black text-slate-900">নতুন টিকিট খুলুন</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" name="subject" required placeholder="সমস্যার বিষয় (যেমন: লগইন হচ্ছে না)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold outline-none focus:border-[#009b4d]">
+            <input type="text" name="order_number" placeholder="অর্ডার নম্বর (ঐচ্ছিক, যেমন: EDV-...)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold outline-none focus:border-[#009b4d]">
+        </div>
+        <textarea name="message" required rows="3" placeholder="বিস্তারিত লিখুন..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs outline-none focus:border-[#009b4d]"></textarea>
+        <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-6 py-2.5 rounded-xl text-xs font-black cursor-pointer">টিকিট সাবমিট করুন</button>
+    </form>
+
+    <div class="space-y-3">
+        {{ range .Tickets }}
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-black text-slate-900">#{{ .ID }} — {{ .Subject }}</h3>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase {{ if eq .Status "open" }}bg-amber-100 text-amber-800{{ else if eq .Status "replied" }}bg-emerald-100 text-emerald-800{{ else }}bg-slate-100 text-slate-600{{ end }}">{{ .Status }}</span>
+                </div>
+                <p class="text-xs text-slate-600">{{ .Message }}</p>
+                {{ if .AdminReply }}
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900">
+                        <strong class="block text-[11px] mb-0.5">অ্যাডমিন রিপ্লাই:</strong>
+                        {{ .AdminReply }}
+                    </div>
+                {{ end }}
+            </div>
+        {{ else }}
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">এখনো কোনো সাপোর্ট টিকিট নেই।</div>
+        {{ end }}
+    </div>
+</div>

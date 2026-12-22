@@ -69,6 +69,24 @@ func main() {
 	engine.AddFunc("whatsappEnabled", func() bool {
 		return database.GetSetting("whatsapp_enabled", "1") != "0"
 	})
+	engine.AddFunc("announcementText", func() string {
+		if database.GetSetting("announcement_enabled", "0") != "1" {
+			return ""
+		}
+		return database.GetSetting("announcement_text", "")
+	})
+	engine.AddFunc("flashSaleEnabled", func() bool {
+		return database.GetSetting("flash_sale_enabled", "0") == "1" && database.GetSetting("flash_sale_end", "") != ""
+	})
+	engine.AddFunc("flashSaleTitle", func() string {
+		return database.GetSetting("flash_sale_title", "⚡ ফ্ল্যাশ সেল চলছে!")
+	})
+	engine.AddFunc("flashSaleEnd", func() string {
+		return database.GetSetting("flash_sale_end", "")
+	})
+	engine.AddFunc("flashSaleDiscount", func() string {
+		return database.GetSetting("flash_sale_discount", "বিশেষ ছাড়")
+	})
 
 	// 3. Initialize Fiber App
 	app := fiber.New(fiber.Config{
@@ -195,6 +213,9 @@ func main() {
 	app.Get("/redeem", handlers.RedeemPage)
 	app.Post("/wallet/deposit", handlers.WalletDepositSubmit)
 	app.Post("/wallet/redeem", authLimiter, handlers.WalletRedeemSubmit)
+	app.Post("/wallet/create-gift", authLimiter, handlers.WalletCreateGift)
+	app.Get("/tickets", handlers.TicketsPage)
+	app.Post("/tickets/create", authLimiter, handlers.CreateTicketSubmit)
 	app.Post("/api/redeem/claim", authLimiter, handlers.ClaimRedeemCodeAPI)
 	app.Get("/referral", handlers.ReferralPage)
 	app.Get("/settings", handlers.SettingsPage)
@@ -276,6 +297,11 @@ func main() {
 	// Admin Backup Download & Telegram Backup/Report
 	app.Get("/admin/backup/download", handlers.AdminDownloadBackup)
 	app.Post("/admin/backup/telegram", handlers.AdminSendBackupTelegram)
+	app.Post("/admin/expenses/add", handlers.AdminAddExpense)
+	app.Post("/admin/expenses/delete/:id", handlers.AdminDeleteExpense)
+	app.Post("/admin/broadcast-email", handlers.AdminBroadcastEmail)
+	app.Get("/admin/tickets", handlers.AdminTicketsPage)
+	app.Post("/admin/tickets/reply/:id", handlers.AdminReplyTicket)
 
 	if os.Getenv("VERCEL") != "1" {
 		go handlers.StartDailyBackupAndReportScheduler()

@@ -270,3 +270,24 @@ type LoginLog struct {
 	Status    string    `gorm:"size:30;default:'success'" json:"status"`
 	CreatedAt time.Time `json:"created_at"`
 }
+
+type Expense struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	Title     string    `gorm:"size:150;not null" json:"title"`
+	Amount    float64   `gorm:"type:decimal(10,2);not null" json:"amount"`
+	Note      string    `gorm:"size:255" json:"note"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type SupportTicket struct {
+	ID          uint      `gorm:"primaryKey" json:"id"`
+	UserID      uint      `gorm:"index;not null" json:"user_id"`
+	User        User      `gorm:"foreignKey:UserID" json:"user,omitempty"`
+	OrderNumber string    `gorm:"size:50" json:"order_number"`
+	Subject     string    `gorm:"size:150;not null" json:"subject"`
+	Message     string    `gorm:"type:text;not null" json:"message"`
+	AdminReply  string    `gorm:"type:text" json:"admin_reply"`
+	Status      string    `gorm:"size:30;default:'open'" json:"status"` // open, replied, closed
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
