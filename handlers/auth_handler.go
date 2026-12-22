@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"strings"
@@ -342,7 +343,11 @@ func RegisterSubmit(c *fiber.Ctx) error {
 	}
 
 	if err := database.DB.Create(&newUser).Error; err != nil {
-		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=একাউন্ট+তৈরিতে+সমস্যা+হয়েছে", redirectURL))
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=%s", url.QueryEscape(redirectURL), url.QueryEscape("একাউন্ট তৈরিতে সমস্যা হয়েছে")))
+	}
+	// Force false explicitly in case an existing Postgres column still carries DEFAULT true.
+	if err := database.DB.Model(&newUser).Update("is_email_verified", false).Error; err != nil {
+		log.Printf("[AUTH] failed to enforce is_email_verified=false for user %d: %v", newUser.ID, err)
 	}
 
 	verifyURL := fmt.Sprintf("%s/verify-email?token=%s", appBaseURL(c), verifyToken)

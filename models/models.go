@@ -17,7 +17,7 @@ type User struct {
 	ApiKey          string     `gorm:"size:100;uniqueIndex" json:"api_key"`
 	ReferralCode    string     `gorm:"size:50" json:"referral_code"`
 	Flags           string     `gorm:"size:100;default:'Verified'" json:"flags"` // e.g. "VerifiedGoogle", "Verified", "VIP", "Reseller"
-	IsEmailVerified  bool       `gorm:"default:true" json:"is_email_verified"`
+	IsEmailVerified  bool       `gorm:"default:false" json:"is_email_verified"`
 	VerifyToken      string     `gorm:"size:100;index" json:"-"`
 	PendingEmail     string     `gorm:"size:150" json:"pending_email"`
 	EmailChangeToken string     `gorm:"size:100;index" json:"-"`

@@ -1,7 +1,9 @@
 package database
 
 import (
+	"crypto/rand"
 	_ "embed"
+	"encoding/hex"
 	"log"
 	"os"
 	"sync"
@@ -218,6 +220,14 @@ func CheckPassword(password, hash string) bool {
 	return err == nil
 }
 
+func randomSeedToken(nBytes int) string {
+	b := make([]byte, nBytes)
+	if _, err := rand.Read(b); err != nil {
+		return hex.EncodeToString([]byte(time.Now().Format(time.RFC3339Nano)))
+	}
+	return hex.EncodeToString(b)
+}
+
 func SeedData() {
 	var existingSettings int64
 	DB.Model(&models.SiteSetting{}).Count(&existingSettings)
@@ -244,83 +254,91 @@ func SeedData() {
 		}
 	}
 
-	// 2. Seed Admin and Reseller Users
+	// 2. Seed initial Admin only from explicit env vars; never ship hardcoded default credentials or static API keys.
 	var adminCount int64
 	DB.Model(&models.User{}).Where("role = ?", "admin").Count(&adminCount)
 	if adminCount == 0 {
-		hashedPass := HashPassword("password123")
-		DB.Create(&models.User{
-			Name:          "Vault Administrator",
-			Email:         "admin@elevatedigitalvault.com",
-			Phone:         "01700000000",
-			Password:      hashedPass,
-			Role:          "admin",
-			WalletBalance: 50000.00,
-			ApiKey:        "vault_admin_secret_key_8923479234",
-		})
-		DB.Create(&models.User{
-			Name:          "BM Admin",
-			Email:         "admin@bmdigital.bd",
-			Phone:         "01700000000",
-			Password:      hashedPass,
-			Role:          "admin",
-			WalletBalance: 50000.00,
-			ApiKey:        "vault_admin_backup_key_11223344",
-		})
-	}
-
-	var resellerCount int64
-	DB.Model(&models.User{}).Where("email = ?", "reseller@bmdigital.bd").Count(&resellerCount)
-	if resellerCount == 0 {
-		hashedPass := HashPassword("password123")
-		DB.Create(&models.User{
-			Name:          "Pro Reseller Partner",
-			Email:         "reseller@bmdigital.bd",
-			Phone:         "01700000001",
-			Password:      hashedPass,
-			Role:          "reseller",
-			WalletBalance: 1540.00,
-			ApiKey:        "bmd_live_reseller_key_tawwpdyqPFrzH2LjJEw58X7ZBBOTIskw",
-			ReferralCode:  "VAULT-PRO-88",
-		})
-	}
-
-	var rabbi models.User
-	if err := DB.Where("email = ?", "oprabbi31@gmail.com").First(&rabbi).Error; err != nil {
-		twoHoursAgo := time.Now().Add(-2 * time.Hour)
-		hashedPass := HashPassword("password123")
-		newUser := models.User{
-			Name:          "Op Rabbi",
-			Email:         "oprabbi31@gmail.com",
-			Phone:         "01712345678",
-			Password:      hashedPass,
-			Role:          "customer",
-			WalletBalance: 0.00,
-			Flags:         "VerifiedGoogle",
-			IsSuspended:   false,
-			LastSeenAt:    &twoHoursAgo,
-			CreatedAt:     twoHoursAgo,
+		adminEmail := os.Getenv("SEED_ADMIN_EMAIL")
+		adminPass := os.Getenv("SEED_ADMIN_PASSWORD")
+		if adminEmail != "" && adminPass != "" {
+			DB.Create(&models.User{
+				Name:            "Vault Administrator",
+				Email:           adminEmail,
+				Phone:           "01700000000",
+				Password:        HashPassword(adminPass),
+				Role:            "admin",
+				WalletBalance:   0.00,
+				ApiKey:          "edv_adm_" + randomSeedToken(16),
+				IsEmailVerified: true,
+			})
+		} else {
+			log.Println("[SEED] No admin exists and SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD not set; skipping default admin creation.")
 		}
-		DB.Create(&newUser)
+	}
 
-		// Create 1 order for ৳180.00 placed 2 hours ago
-		DB.Create(&models.Order{
-			OrderNumber:      "EDV-1900-SRV",
-			UserID:           &newUser.ID,
-			CustomerName:     "Op Rabbi",
-			CustomerEmail:    "oprabbi31@gmail.com",
-			CustomerPhone:    "01712345678",
-			ProductName:      "Express VPN (1 Month Personal)",
-			PlanName:         "30 Days / 1 Month",
-			Quantity:         1,
-			TotalAmount:      180.00,
-			PaymentMethod:    "bkash",
-			PaymentStatus:    "paid",
-			OrderStatus:      "completed",
-			DeliveredPayload: "op_rabbi_express@vault.net : RabbiPass199#",
-			SecretToken:      "secret_rabbi_1900",
-			CreatedAt:        twoHoursAgo,
-		})
+	// Demo accounts are strictly opt-in for local dev/testing (SEED_DEMO_ACCOUNTS=1).
+	if os.Getenv("SEED_DEMO_ACCOUNTS") == "1" {
+		var resellerCount int64
+		DB.Model(&models.User{}).Where("email = ?", "reseller@bmdigital.bd").Count(&resellerCount)
+		if resellerCount == 0 {
+			demoPass := os.Getenv("SEED_DEMO_PASSWORD")
+			if demoPass == "" {
+				demoPass = randomSeedToken(16)
+			}
+			DB.Create(&models.User{
+				Name:            "Pro Reseller Partner",
+				Email:           "reseller@bmdigital.bd",
+				Phone:           "01700000001",
+				Password:        HashPassword(demoPass),
+				Role:            "reseller",
+				WalletBalance:   1540.00,
+				ApiKey:          "edv_res_" + randomSeedToken(16),
+				ReferralCode:    "VAULT-PRO-88",
+				IsEmailVerified: true,
+			})
+		}
+
+		var rabbi models.User
+		if err := DB.Where("email = ?", "oprabbi31@gmail.com").First(&rabbi).Error; err != nil {
+			twoHoursAgo := time.Now().Add(-2 * time.Hour)
+			demoPass := os.Getenv("SEED_DEMO_PASSWORD")
+			if demoPass == "" {
+				demoPass = randomSeedToken(16)
+			}
+			newUser := models.User{
+				Name:            "Op Rabbi",
+				Email:           "oprabbi31@gmail.com",
+				Phone:           "01712345678",
+				Password:        HashPassword(demoPass),
+				Role:            "customer",
+				WalletBalance:   0.00,
+				Flags:           "VerifiedGoogle",
+				IsSuspended:     false,
+				IsEmailVerified: true,
+				LastSeenAt:      &twoHoursAgo,
+				CreatedAt:       twoHoursAgo,
+			}
+			DB.Create(&newUser)
+
+			// Create 1 order for ৳180.00 placed 2 hours ago
+			DB.Create(&models.Order{
+				OrderNumber:      "EDV-1900-SRV",
+				UserID:           &newUser.ID,
+				CustomerName:     "Op Rabbi",
+				CustomerEmail:    "oprabbi31@gmail.com",
+				CustomerPhone:    "01712345678",
+				ProductName:      "Express VPN (1 Month Personal)",
+				PlanName:         "30 Days / 1 Month",
+				Quantity:         1,
+				TotalAmount:      180.00,
+				PaymentMethod:    "bkash",
+				PaymentStatus:    "paid",
+				OrderStatus:      "completed",
+				DeliveredPayload: "op_rabbi_express@vault.net : " + randomSeedToken(8),
+				SecretToken:      randomSeedToken(16),
+				CreatedAt:        twoHoursAgo,
+			})
+		}
 	}
 
 	// 3. Seed Categories
