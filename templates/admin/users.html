@@ -437,7 +437,22 @@
                 </div>
                 <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <form :action="'/admin/users/add-balance/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+            <form @submit.prevent="
+                const fd = new FormData($el);
+                fetch('/admin/users/add-balance/' + selectedUser.id, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd })
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.ok) {
+                            selectedUser.wallet_balance = d.new_balance;
+                            const el = document.getElementById('bal-' + selectedUser.id);
+                            if (el) el.innerText = '৳' + Number(d.new_balance).toFixed(2);
+                            closeModal();
+                            $el.reset();
+                        } else {
+                            alert(d.message || 'ব্যালেন্স যোগ করতে সমস্যা হয়েছে');
+                        }
+                    });
+            " class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">টাকার পরিমাণ (Amount ৳):</label>
                     <input type="number" step="0.5" name="amount" required placeholder="যেমন: 100" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-black text-emerald-600 outline-none focus:border-emerald-500">

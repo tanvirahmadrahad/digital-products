@@ -851,6 +851,14 @@ func AdminAddUserBalance(c *fiber.Ctx) error {
 		`, user.Name, amount, note, user.WalletBalance))
 	}
 
+	if c.Get("X-Requested-With") == "fetch" {
+		return c.JSON(fiber.Map{
+			"ok":          true,
+			"new_balance": user.WalletBalance,
+			"message":     fmt.Sprintf("%s-এর ওয়ালেটে ৳%.2f যোগ করা হয়েছে।", user.Name, amount),
+		})
+	}
+
 	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+ওয়ালেটে+৳%.2f+যোগ+করা+হয়েছে।+(নোট:+%s)", user.Name, amount, note))
 }
 
