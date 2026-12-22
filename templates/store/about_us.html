@@ -94,10 +94,10 @@
             <p class="text-xs text-slate-500">যেকোনো প্রশ্ন, রিসেলার পার্টনারশিপ বা সহায়তার জন্য আমাদের ইনবক্স খোলা রয়েছে।</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-            <a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault" target="_blank" class="px-5 py-3 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-xs shadow-xs transition flex items-center gap-2">
+            {{ if whatsappEnabled }}<a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault" target="_blank" class="px-5 py-3 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-xs shadow-xs transition flex items-center gap-2">
                 <i class="fa-brands fa-whatsapp text-base"></i>
                 <span>হোয়াটসঅ্যাপ: {{ .SupportPhone }}</span>
-            </a>
+            </a>{{ end }}
             <a href="mailto:{{ .SupportEmail }}" class="px-5 py-3 rounded-2xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 font-bold text-xs transition flex items-center gap-2">
                 <i class="fa-solid fa-envelope text-slate-500"></i>
                 <span>{{ .SupportEmail }}</span>

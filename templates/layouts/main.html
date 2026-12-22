@@ -374,7 +374,7 @@
             </div>
 
             <!-- WhatsApp Direct Shortcut Banner -->
-            <a 
+            {{ if whatsappEnabled }}<a 
                 href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Support" 
                 target="_blank" 
                 class="bg-emerald-50 hover:bg-emerald-100 px-4 py-2 border-b border-emerald-100 flex items-center justify-between text-[11px] text-emerald-800 font-bold transition"
@@ -384,7 +384,7 @@
                     <span>হোয়াটসঅ্যাপে ১-ক্লিক সাপোর্ট চান?</span>
                 </div>
                 <i class="fa-solid fa-chevron-right text-[10px] text-emerald-600"></i>
-            </a>
+            </a>{{ end }}
 
             <!-- Messages Stream Area -->
             <div class="flex-1 p-3.5 overflow-y-auto space-y-2.5 bg-slate-50 text-xs" x-ref="chatBody">
@@ -440,14 +440,14 @@
 
             {{ if whatsappEnabled }}
             <!-- Direct WhatsApp Button -->
-            <a 
+            {{ if whatsappEnabled }}<a 
                 href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Support" 
                 target="_blank" 
                 class="bg-[#25D366] hover:bg-[#1ebe5d] text-white w-12 h-12 rounded-full flex items-center justify-center shadow-xl hover:scale-110 transition-transform duration-200 shrink-0"
                 title="WhatsApp Support"
             >
                 <i class="fa-brands fa-whatsapp text-2xl"></i>
-            </a>
+            </a>{{ end }}
             {{ end }}
         </div>
     </div>
@@ -503,10 +503,10 @@
 
                     <!-- Direct WhatsApp Button -->
                     <div class="pt-1">
-                        <a href="https://wa.me/8801700000000" target="_blank" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-[#009b4d] hover:text-white transition-all text-xs font-bold shadow-xs group">
+                        {{ if whatsappEnabled }}<a href="https://wa.me/8801700000000" target="_blank" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-[#009b4d] hover:text-white transition-all text-xs font-bold shadow-xs group">
                             <i class="fa-brands fa-whatsapp text-sm text-emerald-400 group-hover:text-white"></i>
                             <span>হোয়াটসঅ্যাপে মেসেজ দিন</span>
-                        </a>
+                        </a>{{ end }}
                     </div>
                 </div>
 

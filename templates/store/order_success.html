@@ -272,14 +272,14 @@
                         <p class="text-[11px] text-slate-500 mt-0.5">অ্যাডমিন আপনার TrxID কনফার্ম করার সাথে সাথেই ক্রেডেনশিয়াল ডিসপ্লে হবে এবং ট্র্যাক পেজে পাওয়া যাবে।</p>
                     </div>
                 </div>
-                <a 
+                {{ if whatsappEnabled }}<a 
                     href="https://wa.me/{{ .WhatsApp }}?text=Hello%2C%20I%20have%20paid%20for%20order%20{{ .Order.OrderNumber }}" 
                     target="_blank" 
                     class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shrink-0"
                 >
                     <i class="fa-brands fa-whatsapp text-xs"></i>
                     <span>হোয়াটসঅ্যাপে জানান</span>
-                </a>
+                </a>{{ end }}
             </div>
         {{ end }}
 
@@ -384,14 +384,14 @@
                     {{ end }}
                 </div>
 
-                <a 
+                {{ if whatsappEnabled }}<a 
                     href="https://wa.me/{{ .WhatsApp }}?text=Hello%2C%20I%20need%20support%20for%20order%20{{ .Order.OrderNumber }}" 
                     target="_blank" 
                     class="bg-[#009b4d] hover:bg-[#00753a] text-white font-bold text-xs px-4 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5 shrink-0"
                 >
                     <i class="fa-brands fa-whatsapp text-sm"></i>
                     <span>হোয়াটসঅ্যাপ হেল্পলাইন</span>
-                </a>
+                </a>{{ end }}
             </div>
 
         </div>

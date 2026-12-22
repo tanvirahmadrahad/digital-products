@@ -386,10 +386,10 @@
                         <a href="/track-order" class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200 transition">
                             নতুন করে সার্চ করুন
                         </a>
-                        <a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Order%20Help%20Query:%20{{ .Query }}" target="_blank" class="px-5 py-2.5 rounded-xl bg-[#009b4d] text-white font-bold text-xs shadow-md shadow-emerald-700/20 hover:bg-[#00753a] transition flex items-center gap-2">
+                        {{ if whatsappEnabled }}<a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Order%20Help%20Query:%20{{ .Query }}" target="_blank" class="px-5 py-2.5 rounded-xl bg-[#009b4d] text-white font-bold text-xs shadow-md shadow-emerald-700/20 hover:bg-[#00753a] transition flex items-center gap-2">
                             <i class="fa-brands fa-whatsapp text-sm"></i>
                             <span>হোয়াটসঅ্যাপে হেল্প নিন</span>
-                        </a>
+                        </a>{{ end }}
                     </div>
                 </div>
             {{ end }}

@@ -11,10 +11,10 @@
         </p>
 
         <div class="pt-4 flex flex-wrap gap-3">
-            <a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20I%20want%20to%20apply%20for%20Reseller%20Account" target="_blank" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-6 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-md transition flex items-center gap-2">
+            {{ if whatsappEnabled }}<a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20I%20want%20to%20apply%20for%20Reseller%20Account" target="_blank" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-6 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-md transition flex items-center gap-2">
                 <i class="fa-brands fa-whatsapp text-lg"></i>
                 <span>রিসেলার একাউন্টের জন্য আবেদন</span>
-            </a>
+            </a>{{ end }}
             <a href="/api-docs" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-6 py-3.5 rounded-2xl font-bold text-xs sm:text-sm transition flex items-center gap-2">
                 <i class="fa-solid fa-code text-emerald-400"></i>
                 <span>API ডকুমেন্টেশন দেখুন</span>

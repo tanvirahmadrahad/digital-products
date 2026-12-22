@@ -84,7 +84,7 @@
                 ৫. ২৪/৭ হেল্পলাইন
             </h2>
             <p>
-                রিটার্ন বা রিপ্লেসমেন্ট সংক্রান্ত যেকোনো জরুরি সহায়তায় সরাসরি আমাদের হোয়াটসঅ্যাপ হেল্পলাইনে যোগাযোগ করুন: <a href="https://wa.me/{{ .WhatsApp }}" target="_blank" class="text-[#009b4d] font-bold underline">{{ .SupportPhone }}</a>
+                রিটার্ন বা রিপ্লেসমেন্ট সংক্রান্ত যেকোনো জরুরি সহায়তায় সরাসরি আমাদের হোয়াটসঅ্যাপ হেল্পলাইনে যোগাযোগ করুন: {{ if whatsappEnabled }}<a href="https://wa.me/{{ .WhatsApp }}" target="_blank" class="text-[#009b4d] font-bold underline">{{ .SupportPhone }}</a>{{ end }}
             </p>
         </section>
 

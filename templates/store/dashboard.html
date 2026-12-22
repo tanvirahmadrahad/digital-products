@@ -435,14 +435,14 @@
                                         <p class="text-xs text-slate-600">পেমেন্ট ভেরিফিকেশন সম্পন্ন হওয়ামাত্রই আইডি-পাসওয়ার্ড এখানে প্রদর্শিত হবে।</p>
                                     </div>
                                 </div>
-                                <a 
+                                {{ if whatsappEnabled }}<a 
                                     href="https://wa.me/{{ $.WhatsApp }}?text=Hello%2C%20regarding%20my%20order%20{{ .OrderNumber }}" 
                                     target="_blank" 
                                     class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5 shrink-0"
                                 >
                                     <i class="fa-brands fa-whatsapp text-sm"></i>
                                     <span>হোয়াটসঅ্যাপে আপডেট নিন</span>
-                                </a>
+                                </a>{{ end }}
                             </div>
                         {{ end }}
 
@@ -529,14 +529,14 @@
                                 {{ end }}
                             </div>
 
-                            <a 
+                            {{ if whatsappEnabled }}<a 
                                 href="https://wa.me/{{ $.WhatsApp }}?text=Need%20help%20with%20Order%20{{ .OrderNumber }}" 
                                 target="_blank" 
                                 class="text-slate-600 hover:text-emerald-700 text-xs font-bold flex items-center gap-1.5 transition"
                             >
                                 <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i>
                                 <span>হোয়াটসঅ্যাপ হেল্পলাইন</span>
-                            </a>
+                            </a>{{ end }}
                         </div>
 
                     </div>

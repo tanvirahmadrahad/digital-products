@@ -619,10 +619,10 @@
                 <a href="/faq" class="px-4 py-2 rounded-xl bg-white text-slate-700 hover:text-emerald-700 border border-slate-200 font-bold text-xs transition">
                     সকল FAQ প্রশ্নোত্তর
                 </a>
-                <a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Help" target="_blank" class="px-4 py-2 rounded-xl bg-[#009b4d] hover:bg-[#00753a] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
+                {{ if whatsappEnabled }}<a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Help" target="_blank" class="px-4 py-2 rounded-xl bg-[#009b4d] hover:bg-[#00753a] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
                     <i class="fa-brands fa-whatsapp text-sm"></i>
                     <span>হোয়াটসঅ্যাপ সাপোর্ট</span>
-                </a>
+                </a>{{ end }}
             </div>
         </div>
     </section>
