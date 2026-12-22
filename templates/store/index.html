@@ -58,7 +58,7 @@
                     x-transition:enter="transition ease-out duration-500"
                     x-transition:enter-start="opacity-0"
                     x-transition:enter-end="opacity-100"
-                    class="relative bg-gradient-to-br {{ $b.BgGradient }} text-white p-8 sm:p-14 min-h-[300px] sm:min-h-[340px] flex flex-col justify-between"
+                    class="relative bg-gradient-to-br {{ $b.BgGradient }} text-white p-5 sm:p-14 min-h-[240px] sm:min-h-[340px] flex flex-col justify-between"
                 >
                     <!-- Ambient Glow -->
                     <div class="absolute -top-32 -right-32 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none"></div>
@@ -78,7 +78,7 @@
                             {{ end }}
                         </div>
 
-                        <h1 class="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
+                        <h1 class="text-xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
                             {{ $b.Title }}
                         </h1>
                         
@@ -273,13 +273,13 @@
                 </p>
             </div>
 
-            <!-- Category Switcher Pills -->
-            <div class="flex flex-wrap items-center gap-2">
+            <!-- Category Switcher Pills (Horizontal scroll on mobile, wrap on desktop) -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0 sm:flex-wrap w-full lg:w-auto">
                 <button 
                     type="button" 
                     @click="activeCategory = 'all'" 
                     :class="activeCategory === 'all' ? 'bg-[#009b4d] text-white shadow-xs font-black' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 font-bold'" 
-                    class="px-4 py-2 rounded-xl text-xs transition-all flex items-center gap-1.5"
+                    class="px-3.5 sm:px-4 py-2 rounded-xl text-xs transition-all flex items-center gap-1.5 shrink-0"
                 >
                     <i class="fa-solid fa-grip text-[10px]"></i>
                     <span>সব প্রোডাক্ট (All)</span>
@@ -288,7 +288,7 @@
                     type="button" 
                     @click="activeCategory = 'premium-vpn'" 
                     :class="activeCategory === 'premium-vpn' ? 'bg-[#009b4d] text-white shadow-xs font-black' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 font-bold'" 
-                    class="px-4 py-2 rounded-xl text-xs transition-all flex items-center gap-1.5"
+                    class="px-3.5 sm:px-4 py-2 rounded-xl text-xs transition-all flex items-center gap-1.5 shrink-0"
                 >
                     <i class="fa-solid fa-shield-halved text-[10px]"></i>
                     <span>Premium VPN</span>
@@ -297,7 +297,7 @@
                     type="button" 
                     @click="activeCategory = 'entertainment'" 
                     :class="activeCategory === 'entertainment' ? 'bg-[#009b4d] text-white shadow-xs font-black' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 font-bold'" 
-                    class="px-4 py-2 rounded-xl text-xs transition-all flex items-center gap-1.5"
+                    class="px-3.5 sm:px-4 py-2 rounded-xl text-xs transition-all flex items-center gap-1.5 shrink-0"
                 >
                     <i class="fa-solid fa-clapperboard text-[10px]"></i>
                     <span>Entertainment</span>
@@ -306,7 +306,7 @@
                     type="button" 
                     @click="activeCategory = 'social-service'" 
                     :class="activeCategory === 'social-service' ? 'bg-[#009b4d] text-white shadow-xs font-black' : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 font-bold'" 
-                    class="px-4 py-2 rounded-xl text-xs transition-all flex items-center gap-1.5"
+                    class="px-3.5 sm:px-4 py-2 rounded-xl text-xs transition-all flex items-center gap-1.5 shrink-0"
                 >
                     <i class="fa-solid fa-chart-line text-[10px]"></i>
                     <span>Social Service</span>
