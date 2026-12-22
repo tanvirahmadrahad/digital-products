@@ -1678,6 +1678,9 @@ func AdminDeletePlan(c *fiber.Ctx) error {
 
 	database.DB.Model(&models.ProductPlan{}).Where("id = ?", planID).Update("is_active", false)
 	InvalidateStoreCache()
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "id": planID, "message": "প্ল্যানটি সফলভাবে ডিলিট/নিষ্ক্রিয় করা হয়েছে।"})
+	}
 	return c.Redirect(fmt.Sprintf("/admin/products/%s/plans?success=প্ল্যান+নিষ্ক্রিয়+করা+হয়েছে", prodIDStr))
 }
 

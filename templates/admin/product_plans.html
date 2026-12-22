@@ -107,6 +107,26 @@
                                     >
                                         <i class="fa-solid fa-pen"></i>
                                     </button>
+                                    <button
+                                        type="button"
+                                        @click="
+                                            if (!confirm('আপনি কি এই প্ল্যানটি ডিলিট করতে চান?')) return;
+                                            fetch('/admin/plans/delete/{{ .ID }}', {
+                                                method: 'POST',
+                                                headers: { 'X-Requested-With': 'fetch', 'Content-Type': 'application/x-www-form-urlencoded' },
+                                                body: 'product_id={{ $.Product.ID }}'
+                                            }).then(r => r.json()).then(d => {
+                                                if (d.ok) {
+                                                    $el.closest('tr').remove();
+                                                    if (typeof showAdminToast === 'function') showAdminToast(d.message);
+                                                }
+                                            });
+                                        "
+                                        class="text-red-600 hover:text-red-800 bg-red-50 border border-red-200 p-1.5 rounded-lg text-xs ml-1 cursor-pointer"
+                                        title="প্ল্যান ডিলিট"
+                                    >
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
                                 </td>
                             </tr>
                         {{ else }}
