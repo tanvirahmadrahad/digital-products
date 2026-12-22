@@ -24,48 +24,26 @@
         body {
             font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
             background-color: #f8fafc;
-            transition: background-color 0.25s ease, color 0.25s ease;
         }
         [x-cloak] { display: none !important; }
-        .bg-emerald-brand { background-color: #009b4d; }
-        .bg-emerald-brand:hover { background-color: #00753a; }
-        .text-emerald-brand { color: #009b4d; }
-        .border-emerald-brand { border-color: #009b4d; }
-
-        /* Micro-interactions & Skeleton Shimmer */
-        button:active, a:active { transform: scale(0.98); }
-        @keyframes shimmer {
-            0% { background-position: -200% 0; }
-            100% { background-position: 200% 0; }
+        .bg-emerald-brand {
+            background-color: #009b4d;
         }
-        .skeleton-shimmer {
-            background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
-            background-size: 200% 100%;
-            animation: shimmer 1.4s infinite linear;
+        .bg-emerald-brand:hover {
+            background-color: #00753a;
         }
-
-        /* Modern Dark Mode Theme */
-        html.dark body { background-color: #0b1120 !important; color: #e2e8f0 !important; }
-        html.dark header { background-color: rgba(15, 23, 42, 0.92) !important; border-color: #1e293b !important; }
-        html.dark .bg-white { background-color: #0f172a !important; }
-        html.dark .bg-slate-50, html.dark .bg-slate-50\/80, html.dark .bg-slate-100 { background-color: #1e293b !important; }
-        html.dark .text-slate-900, html.dark .text-slate-800 { color: #f8fafc !important; }
-        html.dark .text-slate-700, html.dark .text-slate-600 { color: #cbd5e1 !important; }
-        html.dark .text-slate-500, html.dark .text-slate-400 { color: #94a3b8 !important; }
-        html.dark .border-slate-200, html.dark .border-slate-200\/90, html.dark .border-slate-100 { border-color: #1e293b !important; }
-        html.dark input, html.dark select, html.dark textarea { background-color: #1e293b !important; color: #f8fafc !important; border-color: #334155 !important; }
-        html.dark .skeleton-shimmer { background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%); background-size: 200% 100%; }
+        .text-emerald-brand {
+            color: #009b4d;
+        }
+        .border-emerald-brand {
+            border-color: #009b4d;
+        }
     </style>
-    <script>
-        if (localStorage.getItem('vault_theme') === 'dark') {
-            document.documentElement.classList.add('dark');
-        }
-    </script>
 
     <!-- Alpine.js (Self-hosted) -->
     <script defer src="/static/js/alpine.min.js"></script>
 </head>
-<body class="flex flex-col min-h-screen pb-16 sm:pb-0 overflow-x-hidden antialiased selection:bg-[#009b4d] selection:text-white" x-data="vaultApp()">
+<body class="flex flex-col min-h-screen overflow-x-hidden antialiased selection:bg-[#009b4d] selection:text-white" x-data="vaultApp()">
 
     {{ if announcementText }}
     <div class="bg-gradient-to-r from-[#00753a] via-[#009b4d] to-[#00753a] text-white text-center py-2 px-4 text-xs font-black tracking-wide">
@@ -152,33 +130,13 @@
             </div>
 
             <!-- Right Links & User Controls -->
-            <nav class="flex items-center gap-1.5 sm:gap-2.5">
-                <a href="/tools/temp-mail" class="hidden md:flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-700 hover:text-[#009b4d] transition px-2.5 py-2 rounded-xl hover:bg-emerald-50/60">
-                    <i class="fa-solid fa-envelope-open-text text-emerald-600"></i> <span x-text="t('মেইল', 'Mail')">মেইল</span>
+            <nav class="flex items-center gap-2 sm:gap-3">
+                <a href="/tools/temp-mail" class="hidden md:flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-700 hover:text-[#009b4d] transition px-3 py-2 rounded-xl hover:bg-emerald-50/60">
+                    <i class="fa-solid fa-envelope-open-text text-emerald-600"></i> মেইল
                 </a>
-                <a href="/track-order" class="hidden sm:flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-700 hover:text-[#009b4d] transition px-2.5 py-2 rounded-xl hover:bg-emerald-50/60">
-                    <i class="fa-solid fa-truck-fast text-emerald-600"></i> <span x-text="t('ট্র্যাক', 'Track')">ট্র্যাক</span>
+                <a href="/track-order" class="hidden sm:flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-700 hover:text-[#009b4d] transition px-3 py-2 rounded-xl hover:bg-emerald-50/60">
+                    <i class="fa-solid fa-truck-fast text-emerald-600"></i> ট্র্যাক
                 </a>
-
-                <!-- Language Switcher (BN / EN) -->
-                <button
-                    type="button"
-                    @click="toggleLang()"
-                    class="flex items-center justify-center px-2 sm:px-2.5 h-8 sm:h-10 rounded-xl sm:rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[10px] sm:text-xs font-black transition cursor-pointer shrink-0"
-                    title="Switch Language (BN / EN)"
-                >
-                    <span x-text="lang === 'bn' ? 'EN' : 'বাং'">EN</span>
-                </button>
-
-                <!-- Dark / Light Mode Toggle -->
-                <button
-                    type="button"
-                    @click="toggleTheme()"
-                    class="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition cursor-pointer shrink-0"
-                    title="Dark / Light Mode"
-                >
-                    <i class="fa-solid text-xs sm:text-sm" :class="darkMode ? 'fa-sun text-amber-400' : 'fa-moon text-slate-600'"></i>
-                </button>
 
                 <!-- Cart Icon Button (Mobile & Desktop) -->
                 <button 
@@ -922,18 +880,6 @@
 
         function vaultApp() {
             return {
-                darkMode: localStorage.getItem('vault_theme') === 'dark',
-                lang: localStorage.getItem('vault_lang') || 'bn',
-                t(bn, en) { return this.lang === 'en' ? en : bn; },
-                toggleTheme() {
-                    this.darkMode = !this.darkMode;
-                    localStorage.setItem('vault_theme', this.darkMode ? 'dark' : 'light');
-                    document.documentElement.classList.toggle('dark', this.darkMode);
-                },
-                toggleLang() {
-                    this.lang = this.lang === 'bn' ? 'en' : 'bn';
-                    localStorage.setItem('vault_lang', this.lang);
-                },
                 cartOpen: false,
                 cartItems: [],
                 cartCouponCode: '',
@@ -1135,25 +1081,5 @@
             }
         })();
     </script>
-    <!-- Mobile Fixed Bottom App Bar -->
-    <nav class="sm:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
-        <a href="/" class="flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-600 hover:text-[#009b4d] px-3 py-1">
-            <i class="fa-solid fa-house text-sm text-[#009b4d]"></i>
-            <span x-text="t('হোম', 'Home')">হোম</span>
-        </a>
-        <a href="/dashboard" class="flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-600 hover:text-[#009b4d] px-3 py-1">
-            <i class="fa-solid fa-bag-shopping text-sm"></i>
-            <span x-text="t('অর্ডার', 'Orders')">অর্ডার</span>
-        </a>
-        <a href="/wallet" class="flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-600 hover:text-[#009b4d] px-3 py-1">
-            <i class="fa-solid fa-wallet text-sm"></i>
-            <span x-text="t('ওয়ালেট', 'Wallet')">ওয়ালেট</span>
-        </a>
-        <a href="/tickets" class="flex flex-col items-center gap-0.5 text-[10px] font-bold text-slate-600 hover:text-[#009b4d] px-3 py-1">
-            <i class="fa-solid fa-headset text-sm"></i>
-            <span x-text="t('সাপোর্ট', 'Support')">সাপোর্ট</span>
-        </a>
-    </nav>
-
 </body>
 </html>

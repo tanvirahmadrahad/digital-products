@@ -126,9 +126,6 @@
             </button>
         </div>
     </section>
-            </button>
-        </div>
-    </section>
 
     <!-- POPULAR PRODUCTS SECTION (Top 4: Nord VPN, Express VPN, Proton VPN, Surfshark VPN) -->
     <section class="space-y-6">
@@ -322,34 +319,17 @@
             {{ range .ProductList }}
                 <div 
                     x-show="activeCategory === 'all' || activeCategory === '{{ .CategorySlug }}'"
-                    class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 hover:border-emerald-400 shadow-xs hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between overflow-hidden group"
+                    class="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 hover:border-emerald-300 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden group"
                 >
-                    <!-- Clean Official Brand Thumbnail with Pill Badges -->
+                    <!-- Clean Official Brand Thumbnail (Original) -->
                     <div class="relative h-32 sm:h-44 bg-slate-900 overflow-hidden flex items-center justify-center">
                         <img src="{{ .Thumbnail }}" alt="{{ .Name }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                        {{ if .Badge }}
-                            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-amber-500/95 text-white text-[9px] font-black uppercase shadow-sm">
-                                🔥 {{ .Badge }}
-                            </span>
-                        {{ end }}
-                        {{ if gt .StockCount 0 }}
-                            <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-emerald-600/95 text-white text-[9px] font-black shadow-sm">
-                                ⚡ ইন-স্টক
-                            </span>
-                        {{ else }}
-                            <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-purple-600/95 text-white text-[9px] font-black shadow-sm">
-                                📦 প্রি-অর্ডার
-                            </span>
-                        {{ end }}
                     </div>
 
-                    <!-- Card Body -->
+                    <!-- Card Body (Original Design) -->
                     <div class="p-3 sm:p-5 flex-1 flex flex-col justify-between space-y-2.5 sm:space-y-3.5">
                         <div class="space-y-1">
-                            <div class="flex items-center justify-between gap-1">
-                                <span class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700 block truncate">{{ .CategoryName }}</span>
-                                <span class="text-[9px] sm:text-[10px] font-bold text-amber-500 shrink-0">★ 4.9</span>
-                            </div>
+                            <span class="text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">{{ .CategoryName }}</span>
                             <h3 class="text-xs sm:text-lg font-black text-slate-900 group-hover:text-[#009b4d] transition-colors leading-tight line-clamp-1">{{ .Name }}</h3>
                             
                             <div class="pt-0.5 sm:pt-1.5 space-y-0.5 sm:space-y-1 text-[10px] sm:text-xs text-slate-600">
