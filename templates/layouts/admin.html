@@ -30,13 +30,18 @@
 </head>
 <body class="flex min-h-screen antialiased selection:bg-[#009b4d] selection:text-white" x-data="{ sidebarOpen: false }">
 
+    <!-- Top Navigation Progress Bar -->
+    <div id="admin-nav-progress" class="fixed top-0 left-0 right-0 h-1 z-[120] pointer-events-none opacity-0 transition-opacity duration-150">
+        <div id="admin-nav-progress-bar" class="h-full w-0 bg-gradient-to-r from-[#009b4d] via-emerald-400 to-teal-300 shadow-[0_0_10px_rgba(16,185,129,0.7)] transition-[width] duration-300 ease-out"></div>
+    </div>
+
     <!-- Mobile Sidebar Backdrop -->
     <div x-show="sidebarOpen" @click="sidebarOpen = false" x-cloak class="fixed inset-0 z-40 bg-slate-900/50 lg:hidden"></div>
 
     <!-- Sidebar -->
     <aside 
         :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-        class="fixed top-0 bottom-0 left-0 z-50 w-64 bg-slate-900 text-white flex flex-col justify-between transition-transform duration-200 border-r border-slate-800"
+        class="fixed top-0 bottom-0 left-0 z-50 w-64 bg-slate-900 text-white flex flex-col justify-between overflow-y-auto overscroll-contain transition-transform duration-200 border-r border-slate-800"
     >
         <div class="p-6 space-y-6">
             <!-- Brand -->
@@ -178,6 +183,67 @@
                 const cleanUrl = url.pathname + (url.searchParams.toString() ? '?' + url.searchParams.toString() : '') + url.hash;
                 window.history.replaceState({}, document.title, cleanUrl);
             }
+
+            // Highlight active sidebar link
+            const path = window.location.pathname;
+            document.querySelectorAll('aside nav a').forEach(a => {
+                const href = a.getAttribute('href');
+                if (href && href !== '#' && (path === href || (href !== '/admin/dashboard' && path.startsWith(href + '/')))) {
+                    a.classList.remove('text-slate-300', 'hover:bg-slate-800/60');
+                    a.classList.add('bg-emerald-600/20', 'text-emerald-300', 'border', 'border-emerald-500/30');
+                }
+            });
+
+            // Instant hover/touch prefetch for internal admin links
+            const prefetched = new Set();
+            function prefetchLink(href) {
+                if (!href || prefetched.has(href)) return;
+                if (!href.startsWith('/admin/') || href.includes('/backup/') || href.includes('/export')) return;
+                prefetched.add(href);
+                const link = document.createElement('link');
+                link.rel = 'prefetch';
+                link.href = href;
+                document.head.appendChild(link);
+            }
+
+            // Instant top progress bar on navigation click
+            const barWrap = document.getElementById('admin-nav-progress');
+            const bar = document.getElementById('admin-nav-progress-bar');
+            let navTimer = null;
+            function startProgress() {
+                if (!barWrap || !bar) return;
+                clearInterval(navTimer);
+                barWrap.classList.remove('opacity-0');
+                bar.style.width = '20%';
+                let w = 20;
+                navTimer = setInterval(() => {
+                    if (w < 85) {
+                        w += Math.max(2, (85 - w) * 0.25);
+                        bar.style.width = w.toFixed(1) + '%';
+                    }
+                }, 150);
+            }
+            window.addEventListener('pageshow', () => {
+                clearInterval(navTimer);
+                if (barWrap && bar) {
+                    barWrap.classList.add('opacity-0');
+                    bar.style.width = '0%';
+                }
+            });
+
+            document.querySelectorAll('a[href]').forEach(a => {
+                const href = a.getAttribute('href');
+                if (!href || href.startsWith('#') || href.startsWith('javascript:') || a.target === '_blank') return;
+                if (href.startsWith('/admin/') && !href.includes('/backup/') && !href.includes('/export')) {
+                    a.addEventListener('mouseenter', () => prefetchLink(href), { passive: true });
+                    a.addEventListener('touchstart', () => prefetchLink(href), { passive: true });
+                }
+                a.addEventListener('click', (e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    if (href === path || href.includes('/backup/') || href.includes('/export')) return;
+                    startProgress();
+                });
+            });
         })();
     </script>
 </body>
