@@ -999,6 +999,11 @@ func AdminSettings(c *fiber.Ctx) error {
 		database.SetSetting("support_phone", c.FormValue("support_phone"))
 		database.SetSetting("support_email", c.FormValue("support_email"))
 		database.SetSetting("whatsapp_number", c.FormValue("whatsapp_number"))
+		waEnabled := "0"
+		if c.FormValue("whatsapp_enabled") == "1" {
+			waEnabled = "1"
+		}
+		database.SetSetting("whatsapp_enabled", waEnabled)
 		database.SetSetting("bkash_number", c.FormValue("bkash_number"))
 		database.SetSetting("nagad_number", c.FormValue("nagad_number"))
 		database.SetSetting("rocket_number", c.FormValue("rocket_number"))

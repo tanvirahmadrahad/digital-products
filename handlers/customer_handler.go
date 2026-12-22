@@ -290,7 +290,27 @@ func WalletRedeemSubmit(c *fiber.Ctx) error {
 	tx.Commit()
 	InvalidateUserCache(user.ID)
 
-	return c.Redirect(fmt.Sprintf("/wallet?success=অভিনন্দন!+৳%.0f+টাকার+গিফট+ভাউচার+সফলভাবে+ক্লেম+করা+হয়েছে।", redeem.Amount))
+	return c.Redirect("/wallet?success=অভিনন্দন!+৳" + fmt.Sprintf("%.0f", redeem.Amount) + "+টাকার+গিফট+ভাউচার+সফলভাবে+ক্লেম+করা+হয়েছে।")
+}
+
+// RedeemPage renders the dedicated Redeem Code / Gift Voucher page
+func RedeemPage(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+	if user == nil {
+		return c.Redirect("/login")
+	}
+
+	return c.Render("store/redeem", fiber.Map{
+		"Title":        "রিডিম কোড ক্লেম — Elevate Digital Vault",
+		"User":         user,
+		"Success":      c.Query("success"),
+		"Error":        c.Query("error"),
+		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
+		"SiteTagline":  database.GetSetting("site_tagline", "১০০% পার্সোনাল রেডি অ্যাকাউন্ট ও আধুনিক অটোমেটেড সাবস্ক্রিপশন প্ল্যাটফর্ম"),
+		"SupportPhone": database.GetSetting("support_phone", "+880 1700-000000"),
+		"SupportEmail": database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
+		"WhatsApp":     database.GetSetting("whatsapp_number", "8801700000000"),
+	}, "layouts/main")
 }
 
 // ClaimRedeemCodeAPI provides a JSON endpoint to claim a redeem code

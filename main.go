@@ -66,6 +66,9 @@ func main() {
 	engine.AddFunc("formatMoney", func(val float64) string {
 		return fmt.Sprintf("৳%.2f", val)
 	})
+	engine.AddFunc("whatsappEnabled", func() bool {
+		return database.GetSetting("whatsapp_enabled", "1") != "0"
+	})
 
 	// 3. Initialize Fiber App
 	app := fiber.New(fiber.Config{
@@ -186,6 +189,7 @@ func main() {
 	app.Post("/order/claim-warranty", handlers.SubmitWarrantyClaim)
 	app.Post("/api/payment/webhook", handlers.PaymentWebhook)
 	app.Get("/wallet", handlers.WalletPage)
+	app.Get("/redeem", handlers.RedeemPage)
 	app.Post("/wallet/deposit", handlers.WalletDepositSubmit)
 	app.Post("/wallet/redeem", authLimiter, handlers.WalletRedeemSubmit)
 	app.Post("/api/redeem/claim", authLimiter, handlers.ClaimRedeemCodeAPI)

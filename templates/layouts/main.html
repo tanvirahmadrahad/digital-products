@@ -167,7 +167,7 @@
                                 <a href="/wallet" class="block px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
                                     <i class="fa-solid fa-wallet mr-1.5 text-slate-400"></i> ওয়ালেট ব্যালেন্স
                                 </a>
-                                <a href="/wallet#redeem" class="block px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
+                                <a href="/redeem" class="block px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
                                     <i class="fa-solid fa-ticket mr-1.5 text-emerald-600"></i> রিডিম কোড ক্লেম
                                 </a>
                                 <a href="/referral" class="block px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
@@ -217,7 +217,7 @@
                                 <a href="/wallet" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
                                     <i class="fa-solid fa-wallet mr-1.5 text-slate-400"></i> ওয়ালেট ব্যালেন্স
                                 </a>
-                                <a href="/wallet#redeem" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                                <a href="/redeem" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
                                     <i class="fa-solid fa-ticket mr-1.5 text-emerald-600"></i> রিডিম কোড ক্লেম
                                 </a>
                                 <a href="/referral" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100">
@@ -438,6 +438,7 @@
                 <span class="text-xs font-black tracking-wide hidden sm:inline">লাইভ চ্যাট</span>
             </button>
 
+            {{ if whatsappEnabled }}
             <!-- Direct WhatsApp Button -->
             <a 
                 href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Support" 
@@ -447,6 +448,7 @@
             >
                 <i class="fa-brands fa-whatsapp text-2xl"></i>
             </a>
+            {{ end }}
         </div>
     </div>
 

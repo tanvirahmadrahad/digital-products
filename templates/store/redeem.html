@@ -1,0 +1,57 @@
+<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+
+    <!-- Flash Alerts -->
+    {{ if .Success }}
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
+    {{ end }}
+    {{ if .Error }}
+        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-circle-exclamation text-red-600"></i>
+            <span>{{ .Error }}</span>
+        </div>
+    {{ end }}
+
+    <!-- Redeem Code / Voucher Card -->
+    <div class="bg-gradient-to-br from-white to-emerald-50/50 rounded-3xl border border-emerald-200/90 p-6 sm:p-10 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-[#009b4d] flex items-center justify-center text-xl shadow-xs shrink-0">
+                    <i class="fa-solid fa-gift"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-2xl font-black text-slate-900">রিডিম কোড / গিফট ভাউচার ক্লেম</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">আপনার কাছে রিডিম কোড বা গিফট ভাউচার থাকলে দিয়ে সাথে সাথে ওয়ালেটে ব্যালেন্স যোগ করুন</p>
+                </div>
+            </div>
+            <span class="inline-flex text-[11px] font-bold text-emerald-800 bg-emerald-100/80 px-3 py-1 rounded-full border border-emerald-200/80 shrink-0">
+                <i class="fa-solid fa-bolt mr-1 text-amber-500"></i> ১ সেকেন্ডে অটো ক্রেডিট
+            </span>
+        </div>
+
+        <form action="/wallet/redeem" method="POST" class="flex flex-col sm:flex-row items-center gap-2.5 pt-2">
+            <div class="relative w-full">
+                <i class="fa-solid fa-ticket absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
+                <input 
+                    type="text" 
+                    name="code" 
+                    required 
+                    placeholder="রিডিম কোড লিখুন (যেমন: REDEEM50, GIFT100, VAULT200)" 
+                    class="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-4 py-3 text-xs sm:text-sm text-slate-800 uppercase font-mono font-bold outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition shadow-inner"
+                >
+            </div>
+            <button type="submit" class="w-full sm:w-auto bg-[#009b4d] hover:bg-[#00753a] text-white px-7 py-3 rounded-xl font-black text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-1.5 shrink-0 hover:scale-[1.01] active:scale-[0.99] cursor-pointer">
+                <i class="fa-solid fa-circle-check"></i>
+                <span>ক্লেম করুন</span>
+            </button>
+        </form>
+
+        <div class="pt-3 border-t border-emerald-100 flex items-center justify-between text-xs text-slate-500">
+            <span>বর্তমান ওয়ালেট ব্যালেন্স: <strong class="text-emerald-700">৳{{ printf "%.2f" .User.WalletBalance }}</strong></span>
+            <a href="/wallet" class="font-bold text-[#009b4d] hover:underline">ওয়ালেটে ফিরে যান →</a>
+        </div>
+    </div>
+
+</div>
