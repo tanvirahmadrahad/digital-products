@@ -30,13 +30,22 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-        <!-- 1. Profile Info -->
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
-            <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-id-card text-emerald-600"></i>
-                <span>প্রোফাইল তথ্য (নাম ও মোবাইল)</span>
-            </h2>
-            <form action="/settings/profile" method="POST" class="space-y-3">
+        <!-- 1. Profile Info (Collapsible Edit) -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4" x-data="{ editing: false }">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-id-card text-emerald-600"></i>
+                    <span>প্রোফাইল তথ্য (নাম ও মোবাইল)</span>
+                </h2>
+                <button type="button" @click="editing = !editing" class="text-xs font-bold text-[#009b4d] bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl cursor-pointer transition">
+                    <span x-text="editing ? 'বাতিল' : 'এডিট করুন'"></span>
+                </button>
+            </div>
+            <div x-show="!editing" class="space-y-1.5 text-xs bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                <p><span class="text-slate-500">নাম:</span> <strong class="text-slate-900">{{ .User.Name }}</strong></p>
+                <p><span class="text-slate-500">মোবাইল:</span> <strong class="text-slate-900">{{ if .User.Phone }}{{ .User.Phone }}{{ else }}যুক্ত করা হয়নি{{ end }}</strong></p>
+            </div>
+            <form x-show="editing" x-cloak action="/settings/profile" method="POST" class="space-y-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">পূর্ণ নাম:</label>
                     <input type="text" name="name" value="{{ .User.Name }}" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-[#009b4d]">
@@ -51,12 +60,17 @@
             </form>
         </div>
 
-        <!-- 2. Email Change (With Verification) -->
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
-            <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-envelope-circle-check text-emerald-600"></i>
-                <span>ইমেইল পরিবর্তন (ভেরিফিকেশনসহ)</span>
-            </h2>
+        <!-- 2. Email Change (Collapsible) -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4" x-data="{ openEmail: false }">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-envelope-circle-check text-emerald-600"></i>
+                    <span>ইমেইল পরিবর্তন</span>
+                </h2>
+                <button type="button" @click="openEmail = !openEmail" class="text-xs font-bold text-[#009b4d] bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl cursor-pointer transition">
+                    <span x-text="openEmail ? 'বাতিল' : 'ইমেইল পরিবর্তন করুন'"></span>
+                </button>
+            </div>
             <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
                 <span class="text-slate-500">বর্তমান ইমেইল:</span>
                 <strong class="text-slate-900 ml-1">{{ .User.Email }}</strong>
@@ -66,7 +80,7 @@
                     পেন্ডিং ইমেইল: <strong>{{ .User.PendingEmail }}</strong> — ভেরিফাই লিংকে ক্লিক করলে এটি আপডেট হবে।
                 </div>
             {{ end }}
-            <form action="/settings/email" method="POST" class="space-y-3">
+            <form x-show="openEmail" x-cloak action="/settings/email" method="POST" class="space-y-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">নতুন @gmail.com লিখুন (+ বা . ছাড়া):</label>
                     <input type="email" name="new_email" required pattern="[a-z0-9]{3,}@gmail\.com" placeholder="newuser@gmail.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-[#009b4d]">
@@ -77,13 +91,19 @@
             </form>
         </div>
 
-        <!-- 3. Password Change -->
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
-            <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
-                <i class="fa-solid fa-key text-emerald-600"></i>
-                <span>পাসওয়ার্ড পরিবর্তন</span>
-            </h2>
-            <form action="/settings/password" method="POST" class="space-y-3">
+        <!-- 3. Password Change (Collapsible) -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4" x-data="{ openPass: false }">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-key text-emerald-600"></i>
+                    <span>পাসওয়ার্ড ও নিরাপত্তা</span>
+                </h2>
+                <button type="button" @click="openPass = !openPass" class="text-xs font-bold text-[#009b4d] bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl cursor-pointer transition">
+                    <span x-text="openPass ? 'বাতিল' : 'পাসওয়ার্ড পরিবর্তন করুন'"></span>
+                </button>
+            </div>
+            <p x-show="!openPass" class="text-xs text-slate-500">নিরাপত্তার জন্য নিয়মিত পাসওয়ার্ড পরিবর্তন করুন।</p>
+            <form x-show="openPass" x-cloak action="/settings/password" method="POST" class="space-y-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">বর্তমান পাসওয়ার্ড:</label>
                     <input type="password" name="current_password" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#009b4d]">
@@ -104,56 +124,71 @@
             </form>
         </div>
 
-        <!-- 4. Two-Factor Authentication (2FA) -->
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
-            <div class="flex items-center justify-between">
+        <!-- 4. Two-Factor Authentication (2FA - Collapsible) -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4" x-data="{ open2FA: false }">
+            <div class="flex items-center justify-between gap-2">
                 <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
                     <i class="fa-solid fa-shield-halved text-emerald-600"></i>
                     <span>টু-ফ্যাক্টর অথেনটিকেশন (2FA)</span>
+                    {{ if .User.TwoFactorEnabled }}
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">ON</span>
+                    {{ else }}
+                        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-black">OFF</span>
+                    {{ end }}
                 </h2>
+                <button type="button" @click="open2FA = !open2FA" class="text-xs font-bold text-[#009b4d] bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl cursor-pointer transition">
+                    <span x-text="open2FA ? 'বন্ধ করুন' : '{{ if .User.TwoFactorEnabled }}ম্যানেজ করুন{{ else }}2FA চালু করুন{{ end }}'"></span>
+                </button>
+            </div>
+            <p x-show="!open2FA" class="text-xs text-slate-500">Google Authenticator দিয়ে অ্যাকাউন্টে অতিরিক্ত নিরাপত্তা যোগ করুন।</p>
+
+            <div x-show="open2FA" x-cloak class="space-y-3">
                 {{ if .User.TwoFactorEnabled }}
-                    <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">সক্রিয় (ON)</span>
+                    <p class="text-xs text-slate-600">আপনার অ্যাকাউন্টে 2FA চালু আছে। বন্ধ করতে নিচে বর্তমান পাসওয়ার্ড দিন:</p>
+                    <form action="/settings/2fa/disable" method="POST" class="flex flex-col sm:flex-row gap-2">
+                        <input type="password" name="password" required placeholder="বর্তমান পাসওয়ার্ড" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs outline-none focus:border-red-500">
+                        <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0">2FA বন্ধ করুন</button>
+                    </form>
                 {{ else }}
-                    <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[10px] font-black">বন্ধ (OFF)</span>
+                    <div class="flex flex-col sm:flex-row items-center gap-4 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                        <img src="{{ .QRCodeURL }}" alt="2FA QR" class="w-28 h-28 rounded-xl bg-white p-1 border border-slate-200 shrink-0">
+                        <div class="space-y-1 text-[11px] text-slate-600">
+                            <p class="font-bold text-slate-800">Google Authenticator দিয়ে স্ক্যান করুন</p>
+                            <p>ম্যানুয়াল কোড: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 font-mono text-slate-900 select-all">{{ .User.TwoFactorSecret }}</code></p>
+                        </div>
+                    </div>
+                    <form action="/settings/2fa/enable" method="POST" class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" name="totp_code" required maxlength="6" inputmode="numeric" placeholder="৬-ডিজিটের কোড দিন" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-mono font-bold outline-none focus:border-[#009b4d]">
+                        <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-4 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0">ভেরিফাই ও চালু করুন</button>
+                    </form>
                 {{ end }}
             </div>
-
-            {{ if .User.TwoFactorEnabled }}
-                <p class="text-xs text-slate-600">আপনার অ্যাকাউন্টে 2FA চালু আছে। বন্ধ করতে নিচে বর্তমান পাসওয়ার্ড দিন:</p>
-                <form action="/settings/2fa/disable" method="POST" class="flex flex-col sm:flex-row gap-2">
-                    <input type="password" name="password" required placeholder="বর্তমান পাসওয়ার্ড" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs outline-none focus:border-red-500">
-                    <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0">2FA বন্ধ করুন</button>
-                </form>
-            {{ else }}
-                <div class="flex flex-col sm:flex-row items-center gap-4 bg-slate-50 p-3 rounded-2xl border border-slate-200">
-                    <img src="{{ .QRCodeURL }}" alt="2FA QR" class="w-28 h-28 rounded-xl bg-white p-1 border border-slate-200 shrink-0">
-                    <div class="space-y-1 text-[11px] text-slate-600">
-                        <p class="font-bold text-slate-800">Google Authenticator দিয়ে স্ক্যান করুন</p>
-                        <p>ম্যানুয়াল কোড: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 font-mono text-slate-900 select-all">{{ .User.TwoFactorSecret }}</code></p>
-                    </div>
-                </div>
-                <form action="/settings/2fa/enable" method="POST" class="flex flex-col sm:flex-row gap-2">
-                    <input type="text" name="totp_code" required maxlength="6" inputmode="numeric" placeholder="৬-ডিজিটের কোড দিন" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-mono font-bold outline-none focus:border-[#009b4d]">
-                    <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-4 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0">2FA চালু করুন</button>
-                </form>
-            {{ end }}
         </div>
 
     </div>
 
-    <!-- 5. Developer / Reseller API Key Section (Separate Button & Control) -->
-    <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div class="space-y-1 min-w-0">
+    <!-- 5. Developer / Reseller API Key Section (Hidden by default + Show/Copy/Revoke) -->
+    <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4" x-data="{ showKey: false, copied: false, apiKey: '{{ .User.ApiKey }}' }">
+        <div class="space-y-1.5 min-w-0">
             <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
                 <i class="fa-solid fa-terminal text-emerald-600"></i>
                 <span>অটোমেশন API অ্যাক্সেস (Developer / Reseller API)</span>
             </h2>
-            <p class="text-xs text-slate-500">আপনার API Key: <code class="bg-slate-100 px-2 py-0.5 rounded font-mono text-slate-800 select-all">{{ .User.ApiKey }}</code></p>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="text-slate-500">আপনার API Key:</span>
+                <code class="bg-slate-100 px-2.5 py-1 rounded-lg font-mono text-slate-800" x-text="showKey ? apiKey : '••••••••••••••••••••••••••••••••'"></code>
+                <button type="button" @click="showKey = !showKey" class="text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg cursor-pointer">
+                    <span x-text="showKey ? 'Hide' : 'Show'"></span>
+                </button>
+                <button type="button" @click="navigator.clipboard.writeText(apiKey); copied = true; setTimeout(() => copied = false, 2000)" class="text-[11px] font-bold text-[#009b4d] bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg cursor-pointer">
+                    <span x-text="copied ? 'Copied!' : 'Copy'"></span>
+                </button>
+            </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
             <a href="/api-docs" class="bg-slate-100 hover:bg-slate-200 text-slate-800 px-4 py-2.5 rounded-xl text-xs font-bold transition">API ডকস দেখুন</a>
-            <form action="/settings/api-key/regenerate" method="POST" class="inline">
-                <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer transition">নতুন Key জেনারেট</button>
+            <form action="/settings/api-key/regenerate" method="POST" class="inline" onsubmit="return confirm('নতুন API Key জেনারেট করলে পুরনো Key আর কাজ করবে না। নিশ্চিত?')">
+                <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer transition">Revoke &amp; নতুন Key</button>
             </form>
         </div>
     </div>
