@@ -47,7 +47,8 @@
             }
         },
         increaseQty() {
-            if (this.quantity < this.selectedStock) {
+            const maxAllowed = this.selectedStock > 0 ? this.selectedStock : 100;
+            if (this.quantity < maxAllowed) {
                 this.quantity++;
                 if (this.couponApplied) {
                     this.applyCoupon();
@@ -240,9 +241,9 @@
                             <i class="fa-solid fa-boxes-stacked text-emerald-600"></i>
                             <span>অর্ডার পরিমাণ (Quantity):</span>
                         </label>
-                        <span class="text-xs font-bold" :class="selectedStock > 0 ? 'text-emerald-700' : 'text-amber-600'">
+                        <span class="text-xs font-bold" :class="selectedStock > 0 ? 'text-emerald-700' : 'text-purple-700'">
                             <span x-show="selectedStock > 0">মজুদ স্টক: <strong x-text="selectedStock"></strong> টি</span>
-                            <span x-show="selectedStock <= 0">স্টক খালি</span>
+                            <span x-show="selectedStock <= 0">স্টক খালি — প্রি-অর্ডার করুন</span>
                         </span>
                     </div>
 
@@ -261,7 +262,7 @@
                             <button 
                                 type="button" 
                                 @click="increaseQty()" 
-                                :disabled="quantity >= selectedStock || selectedStock <= 0"
+                                :disabled="selectedStock > 0 ? quantity >= selectedStock : quantity >= 100"
                                 class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center font-black transition text-xs"
                                 title="পরিমাণ বাড়ান"
                             >
@@ -277,6 +278,15 @@
                     <p x-show="quantity >= selectedStock && selectedStock > 0" class="text-[10px] text-amber-600 font-bold pt-0.5">
                         <i class="fa-solid fa-triangle-exclamation"></i> আপনি বর্তমান স্টকের সর্বোচ্চ পরিমাণ নির্বাচন করেছেন।
                     </p>
+                    <div x-show="selectedStock <= 0" x-cloak class="mt-2 bg-purple-50 border border-purple-200 rounded-xl p-3 text-[11px] text-purple-900 space-y-1">
+                        <p class="font-black flex items-center gap-1.5 text-purple-800">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                            <span>প্রি-অর্ডার কীভাবে কাজ করে?</span>
+                        </p>
+                        <p class="text-purple-700 leading-relaxed">
+                            অর্ডার কনফার্ম করার পর নতুন স্টক যুক্ত হওয়ামাত্র আপনার ড্যাশবোর্ড ও ইমেইলে অটোমেটিক ডেলিভারি হয়ে যাবে। এর কোনো নির্দিষ্ট ডেলিভারি টাইম নেই — তবে সাধারণত <strong>২৪ ঘণ্টার মধ্যে</strong> ডেলিভারি দেওয়া হবে। চাইলে ড্যাশবোর্ড থেকে যেকোনো সময় ক্যানসেল করে ওয়ালেটে রিফান্ড নিতে পারবেন।
+                        </p>
+                    </div>
                 </div>
                 {{ end }}
 
