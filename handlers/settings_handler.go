@@ -170,7 +170,7 @@ func SettingsRequestEmailChange(c *fiber.Ctx) error {
 			<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:16px 0;">নতুন ইমেইল ভেরিফাই করুন</a>
 			<p style="font-size:12px;color:#64748b;">ভেরিফাই না করা পর্যন্ত আপনার ইমেইল পরিবর্তন হবে না।</p>
 		</div>
-	`, user.Name, newEmail, verifyURL))
+	`, esc(user.Name), esc(newEmail), esc(verifyURL)))
 
 	msg := "নতুন ইমেইলে ভেরিফিকেশন লিংক পাঠানো হয়েছে! লিংকে ক্লিক করে ভেরিফাই করলেই ইমেইল পরিবর্তন হবে।"
 	if isFetchRequest(c) {
@@ -188,6 +188,10 @@ func SettingsVerifyEmailChange(c *fiber.Ctx) error {
 	var user models.User
 	if err := database.DB.Where("email_change_token = ? AND pending_email != ''", token).First(&user).Error; err != nil {
 		return c.Redirect("/settings?error=" + url.QueryEscape("লিংকটি সঠিক নয় বা মেয়াদ শেষ হয়েছে"))
+	}
+	var taken models.User
+	if database.DB.Where("LOWER(email) = ? AND id != ?", strings.ToLower(user.PendingEmail), user.ID).First(&taken).Error == nil {
+		return c.Redirect("/settings?error=" + url.QueryEscape("এই ইমেইলটি ইতিমধ্যে অন্য অ্যাকাউন্টে ব্যবহৃত হয়েছে"))
 	}
 
 	database.DB.Model(&models.User{}).Where("id = ?", user.ID).Updates(map[string]interface{}{

@@ -41,6 +41,8 @@ type UddoktaPayWebhookPayload struct {
 	Metadata      map[string]string `json:"metadata"`
 }
 
+var paymentHTTPClient = &http.Client{Timeout: 10 * time.Second}
+
 // CreatePaymentGatewayURL creates an automated checkout session
 func CreatePaymentGatewayURL(orderNumber, customerName, customerEmail string, amount float64, returnBaseURL string) (string, error) {
 	apiURL := database.GetSetting("gateway_api_url", "")
@@ -80,8 +82,7 @@ func CreatePaymentGatewayURL(orderNumber, customerName, customerEmail string, am
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("RT-UDDOKTAPAY-API-KEY", apiKey)
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := paymentHTTPClient.Do(req)
 	if err != nil {
 		return "", err
 	}

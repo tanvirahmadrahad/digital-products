@@ -43,7 +43,7 @@ func VerifyTOTP(secret, code string) bool {
 	}
 	step := time.Now().Unix() / 30
 	for _, delta := range []int64{-1, 0, 1} {
-		if expected, ok := totpCodeAt(secret, step+delta); ok && expected == code {
+		if expected, ok := totpCodeAt(secret, step+delta); ok && constantTimeEqual(expected, code) {
 			return true
 		}
 	}

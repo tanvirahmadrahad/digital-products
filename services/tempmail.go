@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -84,11 +85,11 @@ func FetchTempMailInbox(email string, limit int) TempMailResponse {
 	if !strings.Contains(email, "@") {
 		email = email + "@mailto.plus"
 	}
-	if limit <= 0 {
+	if limit <= 0 || limit > 25 {
 		limit = 10
 	}
 
-	apiURL := fmt.Sprintf("https://tempmail.plus/api/mails?email=%s&limit=%d", email, limit)
+	apiURL := fmt.Sprintf("https://tempmail.plus/api/mails?email=%s&limit=%d", url.QueryEscape(email), limit)
 	req, err := http.NewRequest("GET", apiURL, nil)
 	if err != nil {
 		return TempMailResponse{Success: false, Email: email, Error: err.Error()}
@@ -104,7 +105,7 @@ func FetchTempMailInbox(email string, limit int) TempMailResponse {
 	}
 	defer resp.Body.Close()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
+	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	if err != nil {
 		return TempMailResponse{Success: false, Email: email, Error: err.Error()}
 	}
@@ -128,7 +129,7 @@ func FetchTempMailInbox(email string, limit int) TempMailResponse {
 			wg.Add(1)
 			go func(it *TempMailItem) {
 				defer wg.Done()
-				detailURL := fmt.Sprintf("https://tempmail.plus/api/mails/%d?email=%s", it.MailID, email)
+				detailURL := fmt.Sprintf("https://tempmail.plus/api/mails/%d?email=%s", it.MailID, url.QueryEscape(email))
 				if dReq, dErr := http.NewRequest("GET", detailURL, nil); dErr == nil {
 					dReq.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
 					dReq.Header.Set("X-Requested-With", "XMLHttpRequest")
@@ -136,7 +137,7 @@ func FetchTempMailInbox(email string, limit int) TempMailResponse {
 						var detailData struct {
 							Text string `json:"text"`
 						}
-						_ = json.NewDecoder(dResp.Body).Decode(&detailData)
+						_ = json.NewDecoder(io.LimitReader(dResp.Body, 1<<20)).Decode(&detailData)
 						_ = dResp.Body.Close()
 						it.Text = detailData.Text
 						if it.OTP == "" {

@@ -6,6 +6,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -29,16 +30,32 @@ func AdminLoginPage(c *fiber.Ctx) error {
 }
 
 func AdminLoginSubmit(c *fiber.Ctx) error {
-	email := strings.TrimSpace(c.FormValue("email"))
+	email := strings.ToLower(strings.TrimSpace(c.FormValue("email")))
 	password := strings.TrimSpace(c.FormValue("password"))
 
 	var user models.User
-	if err := database.DB.Where("email = ? AND role = ?", email, "admin").First(&user).Error; err != nil {
+	if err := database.DB.Where("LOWER(email) = ? AND role = ?", email, "admin").First(&user).Error; err != nil {
 		return c.Redirect("/admin/login?error=এডমিন+লগইন+ব্যর্থ+হয়েছে")
 	}
 
 	if !database.CheckPassword(password, user.Password) {
 		return c.Redirect("/admin/login?error=এডমিন+লগইন+ব্যর্থ+হয়েছে")
+	}
+
+	if user.IsSuspended {
+		return c.Redirect("/admin/login?error=অ্যাকাউন্টটি+সাসপেন্ড+করা+হয়েছে")
+	}
+
+	if user.TwoFactorEnabled {
+		c.Cookie(&fiber.Cookie{
+			Name:     "vault_2fa_uid",
+			Value:    signUserID(user.ID),
+			Expires:  time.Now().Add(5 * time.Minute),
+			HTTPOnly: true,
+			Secure:   isHTTPSRequest(c),
+			SameSite: "Lax",
+		})
+		return c.Redirect("/login/2fa?redirect=/admin/dashboard")
 	}
 
 	SetSessionCookie(c, user.ID, 7*24*time.Hour)
@@ -53,26 +70,66 @@ func AdminDashboard(c *fiber.Ctx) error {
 		return c.Redirect("/admin/login")
 	}
 
-	var totalSales float64
-	database.DB.Model(&models.Order{}).Where("payment_status = ?", "paid").Select("COALESCE(SUM(total_amount), 0)").Scan(&totalSales)
+	now := time.Now()
+	todayStart := now.Truncate(24 * time.Hour)
+	weekStart := now.AddDate(0, 0, -6)
+	weekStart = time.Date(weekStart.Year(), weekStart.Month(), weekStart.Day(), 0, 0, 0, 0, now.Location())
+	monthStart := now.AddDate(0, 0, -29)
 
-	todayStart := time.Now().Truncate(24 * time.Hour)
-	var todaySales float64
-	database.DB.Model(&models.Order{}).Where("payment_status = ? AND created_at >= ?", "paid", todayStart).Select("COALESCE(SUM(total_amount), 0)").Scan(&todaySales)
+	// Single aggregated query for all order metrics (replaces 7 sequential round-trips!)
+	type orderStatsRow struct {
+		TotalSales      float64 `gorm:"column:total_sales"`
+		TodaySales      float64 `gorm:"column:today_sales"`
+		WeekSales       float64 `gorm:"column:week_sales"`
+		MonthSales      float64 `gorm:"column:month_sales"`
+		TotalOrders     int64   `gorm:"column:total_orders"`
+		CompletedOrders int64   `gorm:"column:completed_orders"`
+		PendingOrders   int64   `gorm:"column:pending_orders"`
+	}
+	var osr orderStatsRow
+	database.DB.Model(&models.Order{}).Select(`
+		COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total_amount ELSE 0 END), 0) AS total_sales,
+		COALESCE(SUM(CASE WHEN payment_status = 'paid' AND created_at >= ? THEN total_amount ELSE 0 END), 0) AS today_sales,
+		COALESCE(SUM(CASE WHEN payment_status = 'paid' AND created_at >= ? THEN total_amount ELSE 0 END), 0) AS week_sales,
+		COALESCE(SUM(CASE WHEN payment_status = 'paid' AND created_at >= ? THEN total_amount ELSE 0 END), 0) AS month_sales,
+		COUNT(*) AS total_orders,
+		COALESCE(SUM(CASE WHEN order_status = 'completed' THEN 1 ELSE 0 END), 0) AS completed_orders,
+		COALESCE(SUM(CASE WHEN payment_status = 'pending' OR order_status = 'processing' THEN 1 ELSE 0 END), 0) AS pending_orders
+	`, todayStart, weekStart, monthStart).Scan(&osr)
+	totalSales := osr.TotalSales
+	todaySales := osr.TodaySales
+	weekSales := osr.WeekSales
+	monthSales := osr.MonthSales
+	totalOrdersCount := osr.TotalOrders
+	completedOrdersCount := osr.CompletedOrders
+	pendingOrdersCount := osr.PendingOrders
 
-	var totalOrdersCount, completedOrdersCount, pendingOrdersCount int64
-	database.DB.Model(&models.Order{}).Count(&totalOrdersCount)
-	database.DB.Model(&models.Order{}).Where("order_status = ?", "completed").Count(&completedOrdersCount)
-	database.DB.Model(&models.Order{}).Where("payment_status = ? OR order_status = ?", "pending", "processing").Count(&pendingOrdersCount)
+	type userStatsRow struct {
+		TotalUsers     int64 `gorm:"column:total_users"`
+		TotalResellers int64 `gorm:"column:total_resellers"`
+	}
+	var usr userStatsRow
+	database.DB.Model(&models.User{}).Select(`
+		COUNT(*) AS total_users,
+		COALESCE(SUM(CASE WHEN role = 'reseller' THEN 1 ELSE 0 END), 0) AS total_resellers
+	`).Scan(&usr)
+	totalUsersCount := usr.TotalUsers
+	totalResellersCount := usr.TotalResellers
 
-	var totalUsersCount, totalResellersCount int64
-	database.DB.Model(&models.User{}).Count(&totalUsersCount)
-	database.DB.Model(&models.User{}).Where("role = ?", "reseller").Count(&totalResellersCount)
-
-	var availableStocksCount, soldStocksCount, totalStocksCount int64
-	database.DB.Model(&models.Stock{}).Count(&totalStocksCount)
-	database.DB.Model(&models.Stock{}).Where("is_sold = ?", false).Count(&availableStocksCount)
-	database.DB.Model(&models.Stock{}).Where("is_sold = ?", true).Count(&soldStocksCount)
+	type stockStatsRow struct {
+		TotalStocks     int64 `gorm:"column:total_stocks"`
+		AvailableStocks int64 `gorm:"column:available_stocks"`
+		SoldStocks      int64 `gorm:"column:sold_stocks"`
+	}
+	var ssr stockStatsRow
+	database.DB.Model(&models.Stock{}).Select(`
+		COUNT(*) AS total_stocks,
+		COALESCE(SUM(CASE WHEN is_sold = false THEN 1 ELSE 0 END), 0) AS available_stocks,
+		COALESCE(SUM(CASE WHEN is_sold = true THEN 1 ELSE 0 END), 0) AS sold_stocks
+	`).Scan(&ssr)
+	totalStocksCount := ssr.TotalStocks
+	availableStocksCount := ssr.AvailableStocks
+	soldStocksCount := ssr.SoldStocks
 
 	var pendingClaimsCount int64
 	database.DB.Model(&models.WarrantyClaim{}).Where("status = ?", "pending").Count(&pendingClaimsCount)
@@ -80,12 +137,12 @@ func AdminDashboard(c *fiber.Ctx) error {
 	var recentOrders []models.Order
 	database.DB.Preload("ProductPlan.Product").Order("id desc").Limit(8).Find(&recentOrders)
 
-	// Cost, Net Profit, 7-day & 30-day Sales Analytics
+	// Cost, Net Profit, 7-day Sales Analytics
 	var totalCost float64
 	database.DB.Table("orders").
 		Joins("LEFT JOIN product_plans ON product_plans.id = orders.product_plan_id").
 		Where("orders.payment_status = ?", "paid").
-		Select("COALESCE(SUM(COALESCE(product_plans.cost_price, 0) * GREATEST(orders.quantity, 1)), 0)").
+		Select("COALESCE(SUM(COALESCE(product_plans.cost_price, 0) * CASE WHEN orders.quantity > 1 THEN orders.quantity ELSE 1 END), 0)").
 		Scan(&totalCost)
 	netProfit := totalSales - totalCost
 
@@ -94,14 +151,6 @@ func AdminDashboard(c *fiber.Ctx) error {
 	var expensesList []models.Expense
 	database.DB.Order("id desc").Limit(15).Find(&expensesList)
 	netProfit = netProfit - totalExpenses
-
-	now := time.Now()
-	weekStart := now.AddDate(0, 0, -6)
-	weekStart = time.Date(weekStart.Year(), weekStart.Month(), weekStart.Day(), 0, 0, 0, 0, now.Location())
-	monthStart := now.AddDate(0, 0, -29)
-	var weekSales, monthSales float64
-	database.DB.Model(&models.Order{}).Where("payment_status = ? AND created_at >= ?", "paid", weekStart).Select("COALESCE(SUM(total_amount), 0)").Scan(&weekSales)
-	database.DB.Model(&models.Order{}).Where("payment_status = ? AND created_at >= ?", "paid", monthStart).Select("COALESCE(SUM(total_amount), 0)").Scan(&monthSales)
 
 	type dayBar struct {
 		Label     string
@@ -264,11 +313,21 @@ func AdminStockVault(c *fiber.Ctx) error {
 			Find(&stocks)
 	}
 
-	// Calculate overall vault stats
-	var totalStocksCount, availableStocksCount, soldStocksCount int64
-	database.DB.Model(&models.Stock{}).Count(&totalStocksCount)
-	database.DB.Model(&models.Stock{}).Where("is_sold = ?", false).Count(&availableStocksCount)
-	database.DB.Model(&models.Stock{}).Where("is_sold = ?", true).Count(&soldStocksCount)
+	// Calculate overall vault stats in 1 query (replaces 3 sequential COUNT queries)
+	type vaultStatsRow struct {
+		TotalStocks     int64 `gorm:"column:total_stocks"`
+		AvailableStocks int64 `gorm:"column:available_stocks"`
+		SoldStocks      int64 `gorm:"column:sold_stocks"`
+	}
+	var vsr vaultStatsRow
+	database.DB.Model(&models.Stock{}).Select(`
+		COUNT(*) AS total_stocks,
+		COALESCE(SUM(CASE WHEN is_sold = false THEN 1 ELSE 0 END), 0) AS available_stocks,
+		COALESCE(SUM(CASE WHEN is_sold = true THEN 1 ELSE 0 END), 0) AS sold_stocks
+	`).Scan(&vsr)
+	totalStocksCount := vsr.TotalStocks
+	availableStocksCount := vsr.AvailableStocks
+	soldStocksCount := vsr.SoldStocks
 
 	// All plans for the Add Stock dropdown
 	var allPlans []models.ProductPlan
@@ -302,14 +361,13 @@ func AdminAddStock(c *fiber.Ctx) error {
 
 	if fh, errFile := c.FormFile("stock_file"); errFile == nil && fh != nil && fh.Size > 0 {
 		if f, openErr := fh.Open(); openErr == nil {
-			buf := make([]byte, fh.Size)
-			n, _ := f.Read(buf)
+			buf, _ := io.ReadAll(io.LimitReader(f, 5<<20)) // cap at 5MB to prevent OOM
 			_ = f.Close()
-			if n > 0 {
+			if len(buf) > 0 {
 				if contentRaw != "" {
-					contentRaw += "\n" + string(buf[:n])
+					contentRaw += "\n" + string(buf)
 				} else {
-					contentRaw = string(buf[:n])
+					contentRaw = string(buf)
 				}
 			}
 		}
@@ -354,7 +412,9 @@ func AdminAddStock(c *fiber.Ctx) error {
 
 	count := len(stocksToCreate)
 	if count > 0 {
-		database.DB.CreateInBatches(&stocksToCreate, 100)
+		if err := database.DB.CreateInBatches(&stocksToCreate, 100).Error; err != nil {
+			return c.Redirect(fmt.Sprintf("/admin/stock-vault?plan_id=%d&error=স্টক+সেভ+করতে+সমস্যা+হয়েছে", planID))
+		}
 	}
 
 	// Auto-fulfill pending pre-orders on this plan!
@@ -376,7 +436,11 @@ func AdminAddStock(c *fiber.Ctx) error {
 			stockIDs := make([]uint, 0, len(availStocks))
 			for j := range availStocks {
 				stockIDs = append(stockIDs, availStocks[j].ID)
-				payloads = append(payloads, availStocks[j].ItemContent)
+				if reqQty > 1 {
+					payloads = append(payloads, fmt.Sprintf("আইটেম #%d:\n%s", j+1, availStocks[j].ItemContent))
+				} else {
+					payloads = append(payloads, availStocks[j].ItemContent)
+				}
 			}
 			tx.Model(&models.Stock{}).Where("id IN ?", stockIDs).Updates(map[string]interface{}{
 				"is_sold":      true,
@@ -384,7 +448,7 @@ func AdminAddStock(c *fiber.Ctx) error {
 				"order_number": po.OrderNumber,
 			})
 
-			po.DeliveredPayload = strings.Join(payloads, "\n")
+			po.DeliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
 			po.OrderStatus = "completed"
 			po.PaymentStatus = "paid"
 			tx.Save(po)
@@ -413,7 +477,7 @@ func AdminAddStock(c *fiber.Ctx) error {
 						<p><strong>%s — %s</strong> এখন ইনস্ট্যান্ট ডেলিভারির জন্য প্রস্তুত।</p>
 						<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:12px 0;">এখনই অর্ডার করুন →</a>
 					</div>
-				`, planInfo.Product.Name, planInfo.Name, prodURL))
+				`, esc(planInfo.Product.Name), esc(planInfo.Name), esc(prodURL)))
 			}
 			database.DB.Model(&models.StockNotification{}).Where("product_plan_id = ? AND notified = ?", planID, false).Update("notified", true)
 		}
@@ -610,7 +674,7 @@ func AdminSendExpiryReminders(c *fiber.Ctx) error {
 				<p>হ্যালো %s, আপনার <strong>%s (%s)</strong> অর্ডার (#%s)-এর মেয়াদ খুব শীঘ্রই শেষ হতে যাচ্ছে।</p>
 				<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:12px 0;">১-ক্লিকে রিনিউ করুন →</a>
 			</div>
-		`, ord.CustomerName, ord.ProductName, ord.PlanName, ord.OrderNumber, renewURL))
+		`, esc(ord.CustomerName), esc(ord.ProductName), esc(ord.PlanName), esc(ord.OrderNumber), esc(renewURL)))
 		database.DB.Model(&models.Order{}).Where("id = ?", ord.ID).Update("expiry_reminder_sent", true)
 		sent++
 	}
@@ -673,16 +737,26 @@ func AdminUsers(c *fiber.Ctx) error {
 	var users []models.User
 	query.Order("id desc").Limit(250).Find(&users)
 
-	var totalWalletSum float64
-	var totalUsersCount int64
-	var activeUsersCount, suspendedUsersCount int64
-	var totalPlatformPaid float64
+	type usersSummaryRow struct {
+		TotalUsers     int64   `gorm:"column:total_users"`
+		TotalWalletSum float64 `gorm:"column:total_wallet_sum"`
+		ActiveUsers    int64   `gorm:"column:active_users"`
+		SuspendedUsers int64   `gorm:"column:suspended_users"`
+	}
+	var usrSummary usersSummaryRow
+	database.DB.Model(&models.User{}).Select(`
+		COUNT(*) AS total_users,
+		COALESCE(SUM(wallet_balance), 0) AS total_wallet_sum,
+		COALESCE(SUM(CASE WHEN is_suspended = false THEN 1 ELSE 0 END), 0) AS active_users,
+		COALESCE(SUM(CASE WHEN is_suspended = true THEN 1 ELSE 0 END), 0) AS suspended_users
+	`).Scan(&usrSummary)
+	totalUsersCount := usrSummary.TotalUsers
+	totalWalletSum := usrSummary.TotalWalletSum
+	activeUsersCount := usrSummary.ActiveUsers
+	suspendedUsersCount := usrSummary.SuspendedUsers
 
-	database.DB.Model(&models.User{}).Count(&totalUsersCount)
-	database.DB.Model(&models.User{}).Select("COALESCE(SUM(wallet_balance), 0)").Scan(&totalWalletSum)
+	var totalPlatformPaid float64
 	database.DB.Model(&models.Order{}).Where("payment_status = ?", "paid").Select("COALESCE(SUM(total_amount), 0)").Scan(&totalPlatformPaid)
-	database.DB.Model(&models.User{}).Where("is_suspended = ?", false).Count(&activeUsersCount)
-	database.DB.Model(&models.User{}).Where("is_suspended = ?", true).Count(&suspendedUsersCount)
 
 	// Batched aggregates (eliminates 3*N N+1 queries)
 	userIDs := make([]uint, 0, len(users))
@@ -877,19 +951,28 @@ func AdminAddUserBalance(c *fiber.Ctx) error {
 	}
 
 	amount, err := strconv.ParseFloat(amountStr, 64)
-	if err != nil || amount <= 0 {
+	if err != nil || amount != amount || amount <= 0 || amount > 1000000 {
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "সঠিক টাকার পরিমাণ দিন"})
+		}
 		return c.Redirect("/admin/users?error=সঠিক+টাকার+পরিমাণ+দিন")
 	}
 
 	var user models.User
 	if err := database.DB.First(&user, userID).Error; err != nil {
+		if isFetchRequest(c) {
+			return c.Status(404).JSON(fiber.Map{"ok": false, "message": "ইউজার পাওয়া যায়নি"})
+		}
 		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
 	}
 
 	tx := database.DB.Begin()
-	user.WalletBalance += amount
-	if err := tx.Save(&user).Error; err != nil {
+	if err := tx.Model(&models.User{}).Where("id = ?", user.ID).
+		Update("wallet_balance", gorm.Expr("wallet_balance + ?", amount)).Error; err != nil {
 		tx.Rollback()
+		if isFetchRequest(c) {
+			return c.Status(500).JSON(fiber.Map{"ok": false, "message": "ব্যালেন্স যোগ ব্যর্থ হয়েছে"})
+		}
 		return c.Redirect("/admin/users?error=ব্যালেন্স+যোগ+ব্যর্থ+হয়েছে")
 	}
 
@@ -904,6 +987,10 @@ func AdminAddUserBalance(c *fiber.Ctx) error {
 	tx.Commit()
 	InvalidateUserCache(user.ID)
 
+	var updatedBal models.User
+	database.DB.Select("wallet_balance").First(&updatedBal, user.ID)
+	user.WalletBalance = updatedBal.WalletBalance
+
 	if user.Email != "" {
 		services.DispatchEmail(user.Email, "ওয়ালেট ব্যালেন্স যুক্ত হয়েছে — Elevate Vault", fmt.Sprintf(`
 			<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
@@ -912,7 +999,7 @@ func AdminAddUserBalance(c *fiber.Ctx) error {
 				<p>নোট: %s</p>
 				<p>বর্তমান ব্যালেন্স: <strong>৳%.2f</strong></p>
 			</div>
-		`, user.Name, amount, note, user.WalletBalance))
+		`, esc(user.Name), amount, esc(note), user.WalletBalance))
 	}
 
 	if c.Get("X-Requested-With") == "fetch" {
@@ -1034,7 +1121,7 @@ func AdminResetUserPassword(c *fiber.Ctx) error {
 				<div style="background:#0f172a;color:#6ee7b7;padding:12px;border-radius:8px;font-family:monospace;font-size:15px;">%s</div>
 				<p style="font-size:12px;color:#64748b;margin-top:12px;">নিরাপত্তার জন্য লগইন করার পর পাসওয়ার্ড পরিবর্তন করে নেবেন।</p>
 			</div>
-		`, user.Name, newPassword))
+		`, esc(user.Name), esc(newPassword)))
 	}
 
 	if isFetchRequest(c) {
@@ -1197,15 +1284,17 @@ func sendDailyTelegramBackupAndReport(triggeredBy string) {
 		dayStart = time.Date(nowBD.Year(), nowBD.Month(), nowBD.Day(), 0, 0, 0, 0, bdLoc)
 	}
 
-	var sales, cost float64
+	var sales, cost, expenses float64
 	var ordersCount, newUsers, availStock int64
 	database.DB.Model(&models.Order{}).Where("payment_status = ? AND created_at >= ?", "paid", dayStart).Select("COALESCE(SUM(total_amount), 0)").Scan(&sales)
 	database.DB.Table("orders").Joins("LEFT JOIN product_plans ON product_plans.id = orders.product_plan_id").
 		Where("orders.payment_status = ? AND orders.created_at >= ?", "paid", dayStart).
-		Select("COALESCE(SUM(COALESCE(product_plans.cost_price, 0) * GREATEST(orders.quantity, 1)), 0)").Scan(&cost)
+		Select("COALESCE(SUM(COALESCE(product_plans.cost_price, 0) * CASE WHEN orders.quantity > 1 THEN orders.quantity ELSE 1 END), 0)").Scan(&cost)
+	database.DB.Model(&models.Expense{}).Where("created_at >= ?", dayStart).Select("COALESCE(SUM(amount), 0)").Scan(&expenses)
 	database.DB.Model(&models.Order{}).Where("created_at >= ?", dayStart).Count(&ordersCount)
 	database.DB.Model(&models.User{}).Where("created_at >= ?", dayStart).Count(&newUsers)
 	database.DB.Model(&models.Stock{}).Where("is_sold = ?", false).Count(&availStock)
+	totalCost := cost + expenses
 
 	report := fmt.Sprintf(`📊 <b>ডেইলি A-to-Z রিপোর্ট ও ব্যাকআপ</b>
 ━━━━━━━━━━━━━━━━━━━━
@@ -1216,7 +1305,7 @@ func sendDailyTelegramBackupAndReport(triggeredBy string) {
 📦 <b>নতুন অর্ডার:</b> %d টি
 👥 <b>নতুন ইউজার:</b> %d জন
 🗄️ <b>ভল্টে স্টক:</b> %d টি`,
-		nowBD.Format("02 Jan 2006 03:04 PM"), sales, cost, sales-cost, ordersCount, newUsers, availStock)
+		nowBD.Format("02 Jan 2006 03:04 PM"), sales, totalCost, sales-totalCost, ordersCount, newUsers, availStock)
 
 	services.SendTelegramAlert(report)
 
@@ -1253,11 +1342,11 @@ func AdminUpdateUserBalance(c *fiber.Ctx) error {
 	}
 
 	if amountStr != "" {
-		if amount, err := strconv.ParseFloat(amountStr, 64); err == nil {
+		if amount, err := strconv.ParseFloat(amountStr, 64); err == nil && amount == amount && amount >= 0 && amount <= 1000000 {
 			user.WalletBalance = amount
 		}
 	}
-	if role != "" {
+	if role == "customer" || role == "reseller" || role == "admin" {
 		user.Role = role
 	}
 
@@ -1302,7 +1391,11 @@ func AdminSettings(c *fiber.Ctx) error {
 		database.SetSetting("bkash_number", c.FormValue("bkash_number"))
 		database.SetSetting("nagad_number", c.FormValue("nagad_number"))
 		database.SetSetting("rocket_number", c.FormValue("rocket_number"))
-		database.SetSetting("bangla_qr_url", strings.TrimSpace(c.FormValue("bangla_qr_url")))
+		qrURL := strings.TrimSpace(c.FormValue("bangla_qr_url"))
+		if !isSafeURLOrPath(qrURL) {
+			qrURL = ""
+		}
+		database.SetSetting("bangla_qr_url", qrURL)
 
 		// Telegram Bot Settings
 		database.SetSetting("telegram_bot_token", strings.TrimSpace(c.FormValue("telegram_bot_token")))
@@ -1374,7 +1467,7 @@ func AdminUpdateResellerPrice(c *fiber.Ctx) error {
 	planID := c.Params("id")
 	priceStr := strings.TrimSpace(c.FormValue("reseller_price"))
 	price, err := strconv.ParseFloat(priceStr, 64)
-	if err != nil {
+	if err != nil || price != price || price < 0 || price > 1000000 {
 		return c.Redirect("/admin/reseller?error=সঠিক+মূল্য+দিন")
 	}
 
@@ -1456,6 +1549,9 @@ func AdminAddProduct(c *fiber.Ctx) error {
 	if name == "" || catIDStr == "" {
 		return c.Redirect("/admin/products?error=নাম+ও+ক্যাটাগরি+বাধ্যতামূলক")
 	}
+	if !isSafeURLOrPath(thumbnail) {
+		thumbnail = ""
+	}
 
 	catID, _ := strconv.Atoi(catIDStr)
 
@@ -1510,6 +1606,9 @@ func AdminEditProduct(c *fiber.Ctx) error {
 	sortOrder, _ := strconv.Atoi(c.FormValue("sort_order"))
 
 	catID, _ := strconv.Atoi(catIDStr)
+	if !isSafeURLOrPath(thumbnail) {
+		thumbnail = ""
+	}
 
 	updates := map[string]interface{}{
 		"name":               name,
@@ -1720,7 +1819,10 @@ func AdminAddCoupon(c *fiber.Ctx) error {
 	minSpend, _ := strconv.ParseFloat(minSpendStr, 64)
 	maxDisc, _ := strconv.ParseFloat(maxDiscStr, 64)
 
-	if code == "" || val <= 0 {
+	if cType != "percentage" && cType != "fixed" {
+		cType = "fixed"
+	}
+	if code == "" || val != val || val <= 0 || (cType == "percentage" && val > 100) {
 		return c.Redirect("/admin/coupons?error=কোড+ও+ডিসকাউন্টের+সঠিক+মান+দিন")
 	}
 
@@ -1764,12 +1866,23 @@ func AdminRedeemCodes(c *fiber.Ctx) error {
 	var codes []models.RedeemCode
 	database.DB.Order("id desc").Limit(150).Find(&codes)
 
-	var totalCount, usedCount, unusedCount int64
-	var totalAmount float64
-	database.DB.Model(&models.RedeemCode{}).Count(&totalCount)
-	database.DB.Model(&models.RedeemCode{}).Where("is_used = ?", true).Count(&usedCount)
-	database.DB.Model(&models.RedeemCode{}).Where("is_used = ?", false).Count(&unusedCount)
-	database.DB.Model(&models.RedeemCode{}).Select("COALESCE(SUM(amount), 0)").Scan(&totalAmount)
+	type redeemStatsRow struct {
+		TotalCount  int64   `gorm:"column:total_count"`
+		UsedCount   int64   `gorm:"column:used_count"`
+		UnusedCount int64   `gorm:"column:unused_count"`
+		TotalAmount float64 `gorm:"column:total_amount"`
+	}
+	var rsr redeemStatsRow
+	database.DB.Model(&models.RedeemCode{}).Select(`
+		COUNT(*) AS total_count,
+		COALESCE(SUM(CASE WHEN is_used = true THEN 1 ELSE 0 END), 0) AS used_count,
+		COALESCE(SUM(CASE WHEN is_used = false THEN 1 ELSE 0 END), 0) AS unused_count,
+		COALESCE(SUM(amount), 0) AS total_amount
+	`).Scan(&rsr)
+	totalCount := rsr.TotalCount
+	usedCount := rsr.UsedCount
+	unusedCount := rsr.UnusedCount
+	totalAmount := rsr.TotalAmount
 
 	return c.Render("admin/redeem_codes", fiber.Map{
 		"Title":       "Redeem Vouchers & Gift Cards — Elevate Admin",
@@ -1801,7 +1914,7 @@ func AdminGenerateRedeemCodes(c *fiber.Ctx) error {
 	if qty <= 0 || qty > 100 {
 		qty = 5
 	}
-	if amt <= 0 {
+	if amt != amt || amt <= 0 || amt > 100000 {
 		return c.Redirect("/admin/redeem-codes?error=সঠিক+টাকার+পরিমাণ+দিন")
 	}
 	if prefix == "" {
@@ -1839,10 +1952,20 @@ func AdminSupport(c *fiber.Ctx) error {
 	var claims []models.WarrantyClaim
 	query.Order("id desc").Find(&claims)
 
-	var pendingCount, resolvedCount, rejectedCount int64
-	database.DB.Model(&models.WarrantyClaim{}).Where("status = ?", "pending").Count(&pendingCount)
-	database.DB.Model(&models.WarrantyClaim{}).Where("status = ?", "resolved").Count(&resolvedCount)
-	database.DB.Model(&models.WarrantyClaim{}).Where("status = ?", "rejected").Count(&rejectedCount)
+	type claimStatsRow struct {
+		PendingCount  int64 `gorm:"column:pending_count"`
+		ResolvedCount int64 `gorm:"column:resolved_count"`
+		RejectedCount int64 `gorm:"column:rejected_count"`
+	}
+	var csr claimStatsRow
+	database.DB.Model(&models.WarrantyClaim{}).Select(`
+		COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_count,
+		COALESCE(SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END), 0) AS resolved_count,
+		COALESCE(SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END), 0) AS rejected_count
+	`).Scan(&csr)
+	pendingCount := csr.PendingCount
+	resolvedCount := csr.ResolvedCount
+	rejectedCount := csr.RejectedCount
 
 	return c.Render("admin/support", fiber.Map{
 		"Title":         "Warranty & Support Claims — Elevate Admin",
@@ -1869,12 +1992,16 @@ func AdminResolveWarrantyClaim(c *fiber.Ctx) error {
 	adminNote := strings.TrimSpace(c.FormValue("admin_note"))
 	autoVault := c.FormValue("auto_vault") == "true"
 
+	tx := database.DB.Begin()
 	var claim models.WarrantyClaim
-	if err := database.DB.Preload("Order").First(&claim, claimID).Error; err != nil {
+	if err := withRowLock(tx).Preload("Order").First(&claim, claimID).Error; err != nil {
+		tx.Rollback()
 		return c.Redirect("/admin/support?error=ক্লেইমটি+পাওয়া+যায়নি")
 	}
-
-	tx := database.DB.Begin()
+	if claim.Status == "resolved" {
+		tx.Rollback()
+		return c.Redirect("/admin/support?success=এই+ক্লেইমটি+ইতিমধ্যে+সমাধান+করা+হয়েছে")
+	}
 
 	if autoVault && replacementPayload == "" && claim.Order.ProductPlanID > 0 {
 		var stock models.Stock
@@ -1912,7 +2039,7 @@ func AdminResolveWarrantyClaim(c *fiber.Ctx) error {
 				<div style="background:#0f172a;color:#a7f3d0;padding:14px;border-radius:10px;font-family:monospace;white-space:pre-wrap;margin:14px 0;">%s</div>
 				<p style="color:#475569;font-size:13px;">নোট: %s</p>
 			</div>
-		`, claim.OrderNumber, replacementPayload, adminNote))
+		`, esc(claim.OrderNumber), esc(replacementPayload), esc(adminNote)))
 	}
 
 	return c.Redirect("/admin/support?success=রিপ্লেসমেন্ট+সফলভাবে+সরবরাহ+করা+হয়েছে")
@@ -1991,23 +2118,23 @@ func AdminExportOrdersCSV(c *fiber.Ctx) error {
 			unitPrice = o.TotalAmount / float64(o.Quantity)
 		}
 		_ = writer.Write([]string{
-			o.OrderNumber,
+			csvSafeCell(o.OrderNumber),
 			o.CreatedAt.Format("2006-01-02 15:04:05"),
-			o.CustomerName,
-			o.CustomerEmail,
-			o.CustomerPhone,
-			o.ProductName,
-			o.PlanName,
+			csvSafeCell(o.CustomerName),
+			csvSafeCell(o.CustomerEmail),
+			csvSafeCell(o.CustomerPhone),
+			csvSafeCell(o.ProductName),
+			csvSafeCell(o.PlanName),
 			strconv.Itoa(o.Quantity),
 			fmt.Sprintf("%.2f", unitPrice),
 			fmt.Sprintf("%.2f", o.TotalAmount),
 			fmt.Sprintf("%.2f", o.DiscountAmount),
-			o.CouponCode,
-			o.PaymentMethod,
-			o.TransactionID,
-			o.PaymentStatus,
-			o.OrderStatus,
-			cleanPayload,
+			csvSafeCell(o.CouponCode),
+			csvSafeCell(o.PaymentMethod),
+			csvSafeCell(o.TransactionID),
+			csvSafeCell(o.PaymentStatus),
+			csvSafeCell(o.OrderStatus),
+			csvSafeCell(cleanPayload),
 		})
 	}
 	writer.Flush()
@@ -2040,14 +2167,14 @@ func AdminExportUsersCSV(c *fiber.Ctx) error {
 	for _, u := range users {
 		_ = writer.Write([]string{
 			strconv.Itoa(int(u.ID)),
-			u.Name,
-			u.Email,
-			u.Phone,
-			u.Role,
+			csvSafeCell(u.Name),
+			csvSafeCell(u.Email),
+			csvSafeCell(u.Phone),
+			csvSafeCell(u.Role),
 			fmt.Sprintf("%.2f", u.WalletBalance),
-			u.Flags,
+			csvSafeCell(u.Flags),
 			strconv.FormatBool(u.IsSuspended),
-			u.SuspendedReason,
+			csvSafeCell(u.SuspendedReason),
 			fmt.Sprintf("%.1f", u.DiscountPercent),
 			u.CreatedAt.Format("2006-01-02 15:04:05"),
 		})
@@ -2160,7 +2287,7 @@ func AdminAddBanner(c *fiber.Ctx) error {
 	if banner.ButtonText == "" {
 		banner.ButtonText = "অর্ডার করুন"
 	}
-	if banner.ButtonLink == "" {
+	if banner.ButtonLink == "" || !isSafeURLOrPath(banner.ButtonLink) {
 		banner.ButtonLink = "#services-hub"
 	}
 	if banner.BgGradient == "" {

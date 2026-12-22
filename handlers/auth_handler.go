@@ -71,6 +71,13 @@ func GetCurrentUser(c *fiber.Ctx) *models.User {
 	}
 
 	userCacheMu.Lock()
+	if len(userCache) > 5000 {
+		for k, v := range userCache {
+			if now.After(v.expiresAt) {
+				delete(userCache, k)
+			}
+		}
+	}
 	userCache[uid] = cachedUserEntry{user: user, expiresAt: now.Add(2 * time.Minute)}
 	userCacheMu.Unlock()
 
@@ -199,7 +206,7 @@ func Login2FASubmit(c *fiber.Ctx) error {
 	if !VerifyTOTP(user.TwoFactorSecret, code) {
 		return c.Redirect("/login/2fa?redirect=" + url.QueryEscape(redirectURL) + "&error=" + url.QueryEscape("৬-ডিজিটের 2FA কোডটি সঠিক নয়"))
 	}
-	c.Cookie(&fiber.Cookie{Name: "vault_2fa_uid", Value: "", Expires: time.Now().Add(-1 * time.Hour), HTTPOnly: true})
+	clearCookieNamed(c, "vault_2fa_uid")
 	ip := c.Get("CF-Connecting-IP")
 	if ip == "" {
 		ip = c.IP()
@@ -211,11 +218,11 @@ func Login2FASubmit(c *fiber.Ctx) error {
 	database.DB.Create(&models.LoginLog{UserID: user.ID, IPAddress: ip, UserAgent: ua, Status: "success"})
 	SetSessionCookie(c, user.ID, 7*24*time.Hour)
 
-	if user.Role == "admin" {
-		return c.Redirect("/admin/stock-vault")
+	if redirectURL != "" && safeRedirectPath(redirectURL, "") != "" {
+		return c.Redirect(safeRedirectPath(redirectURL, "/dashboard"))
 	}
-	if redirectURL != "" && strings.HasPrefix(redirectURL, "/") && !strings.HasPrefix(redirectURL, "//") {
-		return c.Redirect(redirectURL)
+	if user.Role == "admin" {
+		return c.Redirect("/admin/dashboard")
 	}
 	return c.Redirect("/dashboard")
 }
@@ -300,20 +307,23 @@ func RegisterSubmit(c *fiber.Ctx) error {
 	}
 
 	if name == "" || email == "" || phone == "" || password == "" {
-		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=সবগুলো+ঘর+পূরণ+করুন", redirectURL))
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=%s", url.QueryEscape(redirectURL), url.QueryEscape("সবগুলো ঘর পূরণ করুন")))
+	}
+	if len(password) < 6 {
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=%s", url.QueryEscape(redirectURL), url.QueryEscape("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে")))
 	}
 
 	if !isValidStrictGmail(email) {
-		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=শুধুমাত্র+সঠিক+@gmail.com+দিতে+হবে+(+বা+.+বা+অন্য+চিহ্ন+গ্রহণযোগ্য+নয়)", redirectURL))
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=%s", url.QueryEscape(redirectURL), url.QueryEscape("শুধুমাত্র সঠিক @gmail.com দিতে হবে (+ বা . বা অন্য চিহ্ন গ্রহণযোগ্য নয়)")))
 	}
 
 	if !isValidBDPhone(phone) {
-		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=সঠিক+১১+ডিজিটের+মোবাইল+নম্বর+দিন+(01+দিয়ে+শুরু)", redirectURL))
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=%s", url.QueryEscape(redirectURL), url.QueryEscape("সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (01 দিয়ে শুরু)")))
 	}
 
 	var exists models.User
-	if database.DB.Where("email = ?", email).First(&exists).Error == nil {
-		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=এই+ইমেইল+দিয়ে+ইতিমধ্যে+একাউন্ট+আছে", redirectURL))
+	if database.DB.Where("LOWER(email) = ?", email).First(&exists).Error == nil {
+		return c.Redirect(fmt.Sprintf("/register?redirect=%s&error=%s", url.QueryEscape(redirectURL), url.QueryEscape("এই ইমেইল দিয়ে ইতিমধ্যে একাউন্ট আছে")))
 	}
 
 	apiKey := "edv_live_key_" + randomToken(16)
@@ -343,7 +353,7 @@ func RegisterSubmit(c *fiber.Ctx) error {
 			<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:16px 0;">ইমেইল ভেরিফাই করুন</a>
 			<p style="font-size:12px;color:#64748b;">অথবা লিংকটি কপি করুন: %s</p>
 		</div>
-	`, name, verifyURL, verifyURL))
+	`, esc(name), esc(verifyURL), esc(verifyURL)))
 
 	return c.Redirect("/verify-pending?email=" + url.QueryEscape(email))
 }
@@ -386,7 +396,7 @@ func ResendVerificationSubmit(c *fiber.Ctx) error {
 			<a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;margin:16px 0;">ইমেইল ভেরিফাই করুন</a>
 			<p style="font-size:12px;color:#64748b;">অথবা লিংকটি কপি করুন: %s</p>
 		</div>
-	`, user.Name, verifyURL, verifyURL))
+	`, esc(user.Name), esc(verifyURL), esc(verifyURL)))
 
 	return c.Redirect("/login?success=নতুন+ভেরিফিকেশন+লিংক+আপনার+ইমেইলে+পাঠানো+হয়েছে!")
 }
@@ -475,21 +485,24 @@ func ResetPasswordPage(c *fiber.Ctx) error {
 }
 
 func ResetPasswordSubmit(c *fiber.Ctx) error {
-	email := strings.TrimSpace(c.FormValue("email"))
+	email := strings.ToLower(strings.TrimSpace(c.FormValue("email")))
 	token := strings.TrimSpace(c.FormValue("token"))
 	newPassword := strings.TrimSpace(c.FormValue("password"))
 	confirmPassword := strings.TrimSpace(c.FormValue("confirm_password"))
 
 	if len(newPassword) < 6 {
-		return c.Redirect(fmt.Sprintf("/reset-password?email=%s&token=%s&error=পাসওয়ার্ড+কমপক্ষে+৬+অক্ষরের+হতে+হবে", email, token))
+		return c.Redirect(fmt.Sprintf("/reset-password?email=%s&token=%s&error=%s", url.QueryEscape(email), url.QueryEscape(token), url.QueryEscape("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে")))
 	}
 	if newPassword != confirmPassword {
-		return c.Redirect(fmt.Sprintf("/reset-password?email=%s&token=%s&error=পাসওয়ার্ড+দুটি+মিলছে+না", email, token))
+		return c.Redirect(fmt.Sprintf("/reset-password?email=%s&token=%s&error=%s", url.QueryEscape(email), url.QueryEscape(token), url.QueryEscape("পাসওয়ার্ড দুটি মিলছে না")))
 	}
 
 	var user models.User
-	if err := database.DB.Where("email = ? AND verify_token = ? AND verify_token != ''", email, token).First(&user).Error; err != nil {
+	if err := database.DB.Where("LOWER(email) = ? AND verify_token = ? AND verify_token != ''", email, token).First(&user).Error; err != nil {
 		return c.Redirect("/forgot-password?error=রিসেট+লিংকটি+সঠিক+নয়+বা+ইতিমধ্যে+ব্যবহৃত+হয়েছে")
+	}
+	if user.IsSuspended {
+		return c.Redirect("/login?error=" + url.QueryEscape("আপনার অ্যাকাউন্টটি সাসপেন্ড করা হয়েছে।"))
 	}
 
 	user.Password = database.HashPassword(newPassword)

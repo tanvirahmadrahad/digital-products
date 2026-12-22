@@ -23,7 +23,7 @@ func AdminAddExpense(c *fiber.Ctx) error {
 	title := strings.TrimSpace(c.FormValue("title"))
 	amt, err := strconv.ParseFloat(strings.TrimSpace(c.FormValue("amount")), 64)
 	note := strings.TrimSpace(c.FormValue("note"))
-	if title == "" || err != nil || amt <= 0 {
+	if title == "" || err != nil || amt != amt || amt <= 0 || amt > 10000000 {
 		return c.Redirect("/admin/dashboard?error=" + url.QueryEscape("সঠিক খরচের নাম ও টাকার পরিমাণ দিন"))
 	}
 	database.DB.Create(&models.Expense{Title: title, Amount: amt, Note: note, CreatedAt: time.Now()})
@@ -61,14 +61,17 @@ func AdminBroadcastEmail(c *fiber.Ctx) error {
 			<hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;">
 			<a href="https://vpnstore.top" style="display:inline-block;background:#009b4d;color:#fff;padding:10px 22px;border-radius:10px;text-decoration:none;font-weight:bold;">ভিজিট করুন: vpnstore.top →</a>
 		</div>
-	`, subject, message)
+	`, esc(subject), esc(message))
 
-	sent := 0
-	for _, em := range emails {
-		services.DispatchEmail(em, subject, htmlBody)
-		sent++
-	}
-	return c.Redirect("/admin/dashboard?success=" + url.QueryEscape(fmt.Sprintf("%d জন ভেরিফায়েড কাস্টমারকে ইমেইল ব্রডকাস্ট পাঠানো হয়েছে!", sent)))
+	// Pace broadcast sends in a single goroutine to avoid Resend HTTP 429 rate limits
+	go func(recipients []string, subj, body string) {
+		for _, em := range recipients {
+			_ = services.SendResendEmail(em, subj, body)
+			time.Sleep(150 * time.Millisecond)
+		}
+	}(emails, subject, htmlBody)
+
+	return c.Redirect("/admin/dashboard?success=" + url.QueryEscape(fmt.Sprintf("%d জন ভেরিফায়েড কাস্টমারকে ইমেইল ব্রডকাস্ট পাঠানো শুরু হয়েছে!", len(emails))))
 }
 
 // WalletCreateGift converts user wallet balance into a shareable gift voucher code
@@ -176,7 +179,7 @@ func CreateTicketSubmit(c *fiber.Ctx) error {
 		CreatedAt:   time.Now(),
 		UpdatedAt:   time.Now(),
 	})
-	services.SendTelegramAlert(fmt.Sprintf("🎫 <b>নতুন সাপোর্ট টিকিট!</b>\n👤 %s (%s)\n📌 <b>%s</b>\n📝 %s", user.Name, user.Email, subject, msg))
+	services.SendTelegramAlert(fmt.Sprintf("🎫 <b>নতুন সাপোর্ট টিকিট!</b>\n👤 %s (%s)\n📌 <b>%s</b>\n📝 %s", esc(user.Name), esc(user.Email), esc(subject), esc(msg)))
 	return c.Redirect("/tickets?success=" + url.QueryEscape("আপনার সাপোর্ট টিকিট জমা হয়েছে!"))
 }
 
@@ -220,7 +223,7 @@ func AdminReplyTicket(c *fiber.Ctx) error {
 					<p><strong>বিষয়:</strong> %s</p>
 					<div style="background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;">%s</div>
 				</div>
-			`, ticket.Subject, reply))
+			`, esc(ticket.Subject), esc(reply)))
 		}
 	}
 	return c.Redirect("/admin/tickets?success=" + url.QueryEscape("টিকিটের উত্তর পাঠানো হয়েছে"))

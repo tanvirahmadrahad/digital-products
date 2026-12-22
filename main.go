@@ -98,9 +98,13 @@ func main() {
 		ReadTimeout:     15 * time.Second,
 		WriteTimeout:    15 * time.Second,
 		IdleTimeout:     60 * time.Second,
+		BodyLimit:       6 * 1024 * 1024, // 6MB max upload (covers 5MB bulk stock txt)
 	})
 	handlers.RegisterStoreApp(app)
 	go handlers.PrewarmStoreCache()
+	if os.Getenv("DATABASE_URL") != "" {
+		go database.EnsureIndexes()
+	}
 
 	app.Use(recover.New())
 	app.Use(compress.New(compress.Config{
@@ -124,9 +128,7 @@ func main() {
 			!strings.HasPrefix(path, "/api/payment/webhook") &&
 			!strings.HasPrefix(path, "/api/v1/sms") {
 			if origin := c.Get("Origin"); origin != "" {
-				host := strings.ToLower(c.Hostname())
-				originLower := strings.ToLower(origin)
-				if !strings.Contains(originLower, "://"+host) && !strings.HasPrefix(originLower, "https://"+host) && !strings.HasPrefix(originLower, "http://"+host) {
+				if !handlers.IsExactOriginAllowed(origin, c.Hostname()) {
 					return c.Status(403).SendString("Cross-origin request blocked")
 				}
 			} else if secFetch := c.Get("Sec-Fetch-Site"); secFetch == "cross-site" {
@@ -137,20 +139,29 @@ func main() {
 	})
 
 	// Rate Limiter for auth, coupon, redeem & admin login endpoints
+	rateKey := func(c *fiber.Ctx) string {
+		if ip := c.Get("CF-Connecting-IP"); ip != "" {
+			return ip
+		}
+		if ip := c.Get("X-Forwarded-For"); ip != "" {
+			return strings.TrimSpace(strings.Split(ip, ",")[0])
+		}
+		return c.IP()
+	}
 	authLimiter := limiter.New(limiter.Config{
-		Max:        20,
-		Expiration: 1 * time.Minute,
-		KeyGenerator: func(c *fiber.Ctx) string {
-			if ip := c.Get("CF-Connecting-IP"); ip != "" {
-				return ip
-			}
-			if ip := c.Get("X-Forwarded-For"); ip != "" {
-				return strings.Split(ip, ",")[0]
-			}
-			return c.IP()
-		},
+		Max:          20,
+		Expiration:   1 * time.Minute,
+		KeyGenerator: rateKey,
 		LimitReached: func(c *fiber.Ctx) error {
 			return c.Status(429).SendString("অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন (Too many requests)")
+		},
+	})
+	actionLimiter := limiter.New(limiter.Config{
+		Max:          30,
+		Expiration:   1 * time.Minute,
+		KeyGenerator: rateKey,
+		LimitReached: func(c *fiber.Ctx) error {
+			return c.Status(429).JSON(fiber.Map{"ok": false, "success": false, "message": "অনেক দ্রুত রিকোয়েস্ট পাঠানো হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।"})
 		},
 	})
 
@@ -181,8 +192,8 @@ func main() {
 	app.Post("/api/coupon/validate", authLimiter, handlers.ValidateCoupon)
 	app.Post("/api/stock/notify", authLimiter, handlers.ApiNotifyStock)
 	app.Get("/product/:slug", handlers.ProductDetail)
-	app.Post("/order/create", handlers.CreateOrder)
-	app.Post("/order/cart-checkout", handlers.CartCheckout)
+	app.Post("/order/create", actionLimiter, handlers.CreateOrder)
+	app.Post("/order/cart-checkout", actionLimiter, handlers.CartCheckout)
 	app.Get("/order/success", handlers.OrderSuccess)
 	app.Get("/track-order", handlers.TrackOrder)
 	app.Get("/faq", handlers.FaqPage)
@@ -213,12 +224,12 @@ func main() {
 
 	// --- Customer Dashboard & Wallet Routes ---
 	app.Get("/dashboard", handlers.DashboardPage)
-	app.Post("/order/claim-warranty", handlers.SubmitWarrantyClaim)
-	app.Post("/order/cancel-preorder/:id", handlers.CancelPreorder)
+	app.Post("/order/claim-warranty", actionLimiter, handlers.SubmitWarrantyClaim)
+	app.Post("/order/cancel-preorder/:id", actionLimiter, handlers.CancelPreorder)
 	app.Post("/api/payment/webhook", handlers.PaymentWebhook)
 	app.Get("/wallet", handlers.WalletPage)
 	app.Get("/redeem", handlers.RedeemPage)
-	app.Post("/wallet/deposit", handlers.WalletDepositSubmit)
+	app.Post("/wallet/deposit", actionLimiter, handlers.WalletDepositSubmit)
 	app.Post("/wallet/redeem", authLimiter, handlers.WalletRedeemSubmit)
 	app.Post("/wallet/create-gift", authLimiter, handlers.WalletCreateGift)
 	app.Get("/tickets", handlers.TicketsPage)
@@ -318,21 +329,20 @@ func main() {
 	app.Get("/order/invoice/:order_number", handlers.OrderInvoicePage)
 
 	// Live Chat Support API
-	app.Post("/api/support/chat/send", handlers.ApiSendChatMessage)
+	app.Post("/api/support/chat/send", actionLimiter, handlers.ApiSendChatMessage)
 	app.Get("/api/support/chat/messages", handlers.ApiGetChatMessages)
 
 	// Social Auth / Google One-Tap
 	app.Post("/auth/google", handlers.GoogleSignInHandler)
 
-	// Android SMS Gateway Webhook
+	// Android SMS Gateway Webhook (POST only; requires sms_gateway_secret configured)
 	app.Post("/api/v1/sms-webhook", handlers.HandleSMSWebhook)
 	app.Post("/api/v1/sms/webhook", handlers.HandleSMSWebhook)
-	app.Get("/api/v1/sms-webhook", handlers.HandleSMSWebhook)
 
 	// Temp Mail & Live OTP Extractor Tools
 	app.Get("/tools/temp-mail", handlers.TempMailPage)
-	app.Post("/api/tools/temp-mail/generate", handlers.ApiGenerateTempMail)
-	app.Get("/api/tools/temp-mail/inbox", handlers.ApiGetTempMailInbox)
+	app.Post("/api/tools/temp-mail/generate", actionLimiter, handlers.ApiGenerateTempMail)
+	app.Get("/api/tools/temp-mail/inbox", actionLimiter, handlers.ApiGetTempMailInbox)
 
 	app.Get("/admin/settings", handlers.AdminSettings)
 	app.Post("/admin/settings", handlers.AdminSettings)

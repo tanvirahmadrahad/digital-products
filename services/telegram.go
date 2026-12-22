@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"html"
 	"log"
 	"mime/multipart"
 	"net/http"
@@ -14,7 +15,10 @@ import (
 	"elevate-digital-vault/models"
 )
 
-var telegramHTTPClient = &http.Client{Timeout: 3 * time.Second}
+var (
+	telegramHTTPClient = &http.Client{Timeout: 4 * time.Second}
+	telegramLongClient = &http.Client{Timeout: 15 * time.Second}
+)
 
 type telegramPayload struct {
 	ChatID    string `json:"chat_id"`
@@ -78,8 +82,7 @@ func TestTelegramConnection(botToken, chatID string) (bool, string) {
 	}
 
 	bodyBytes, _ := json.Marshal(payload)
-	client := &http.Client{Timeout: 8 * time.Second}
-	resp, err := client.Post(apiURL, "application/json", bytes.NewBuffer(bodyBytes))
+	resp, err := telegramLongClient.Post(apiURL, "application/json", bytes.NewBuffer(bodyBytes))
 	if err != nil {
 		return false, fmt.Sprintf("কানেকশন ব্যর্থ: %v", err)
 	}
@@ -106,15 +109,15 @@ func NotifyNewOrder(order models.Order) {
 📱 <b>গ্রাহক:</b> %s (%s)
 ⚡ <b>ডেলিভারি স্ট্যাটাস:</b> %s
 📅 <b>অর্ডার সময়:</b> %s`,
-		order.OrderNumber,
-		order.ProductName,
-		order.PlanName,
+		html.EscapeString(order.OrderNumber),
+		html.EscapeString(order.ProductName),
+		html.EscapeString(order.PlanName),
 		order.Quantity,
 		order.TotalAmount,
-		order.PaymentMethod,
-		order.CustomerName,
-		order.CustomerPhone,
-		order.OrderStatus,
+		html.EscapeString(order.PaymentMethod),
+		html.EscapeString(order.CustomerName),
+		html.EscapeString(order.CustomerPhone),
+		html.EscapeString(order.OrderStatus),
 		timeStr,
 	)
 
@@ -130,8 +133,8 @@ func NotifyLowStock(productName, planName string, remainingCount int64) {
 🚨 <b>অবশিষ্ট স্টক:</b> <b>%d টি</b> মাত্র!
 
 দয়া করে দ্রুত ডিজিটাল স্টক ভল্টে নতুন ক্রেডেনশিয়াল যুক্ত করুন।`,
-		productName,
-		planName,
+		html.EscapeString(productName),
+		html.EscapeString(planName),
 		remainingCount,
 	)
 
@@ -149,13 +152,13 @@ func NotifyWarrantyClaim(claim models.WarrantyClaim) {
 📝 <b>বিবরণ:</b> %s
 
 দয়া করে এডমিন প্যানেল থেকে ক্লেইমটি চেক করে নতুন অ্যাকাউন্ট সরবরাহ করুন।`,
-		claim.OrderNumber,
-		claim.ProductName,
-		claim.PlanName,
-		claim.CustomerName,
-		claim.CustomerPhone,
-		claim.IssueType,
-		claim.Description,
+		html.EscapeString(claim.OrderNumber),
+		html.EscapeString(claim.ProductName),
+		html.EscapeString(claim.PlanName),
+		html.EscapeString(claim.CustomerName),
+		html.EscapeString(claim.CustomerPhone),
+		html.EscapeString(claim.IssueType),
+		html.EscapeString(claim.Description),
 	)
 
 	SendTelegramAlert(text)
@@ -191,8 +194,7 @@ func SendTelegramDocument(filename string, data []byte, caption string) error {
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := telegramLongClient.Do(req)
 	if err != nil {
 		return err
 	}

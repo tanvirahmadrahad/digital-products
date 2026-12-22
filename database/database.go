@@ -124,8 +124,15 @@ func EnsureIndexes() {
 		"CREATE INDEX IF NOT EXISTS idx_products_active_cat ON products (is_active, category_id, sort_order)",
 		"CREATE INDEX IF NOT EXISTS idx_orders_user_status ON orders (user_id, payment_status)",
 		"CREATE INDEX IF NOT EXISTS idx_orders_trx ON orders (transaction_id)",
+		"CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders (created_at)",
+		"CREATE INDEX IF NOT EXISTS idx_orders_status_pair ON orders (order_status, payment_status)",
+		"CREATE INDEX IF NOT EXISTS idx_orders_plan_status ON orders (product_plan_id, order_status)",
 		"CREATE INDEX IF NOT EXISTS idx_wtx_user_status ON wallet_transactions (user_id, status)",
+		"CREATE INDEX IF NOT EXISTS idx_wtx_trx_status ON wallet_transactions (trx_id, status)",
 		"CREATE INDEX IF NOT EXISTS idx_users_api_key ON users (api_key)",
+		"CREATE INDEX IF NOT EXISTS idx_chat_session_created ON live_chat_messages (session_id, created_at)",
+		"CREATE INDEX IF NOT EXISTS idx_warranty_status ON warranty_claims (status)",
+		"CREATE INDEX IF NOT EXISTS idx_tickets_user_status ON support_tickets (user_id, status)",
 	}
 	for _, s := range stmts {
 		DB.Exec(s)

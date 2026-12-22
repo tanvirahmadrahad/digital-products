@@ -11,7 +11,14 @@ import (
 	"time"
 )
 
-var emailHTTPClient = &http.Client{Timeout: 4 * time.Second}
+var emailHTTPClient = &http.Client{
+	Timeout: 6 * time.Second,
+	Transport: &http.Transport{
+		MaxIdleConns:        50,
+		MaxIdleConnsPerHost: 20,
+		IdleConnTimeout:     90 * time.Second,
+	},
+}
 
 // SendResendEmail sends transactional or verification emails via Resend API
 func SendResendEmail(toEmail, subject, htmlBody string) error {

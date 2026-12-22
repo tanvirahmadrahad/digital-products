@@ -160,7 +160,7 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 📱 <b>মেথড ও প্রেরক:</b> %s (%s)
 🆔 <b>TrxID:</b> <code>%s</code>
 দয়া করে এডমিন প্যানেল থেকে ট্রানজেকশন ভেরিফাই করে অনুমোদন করুন।`,
-		user.Name, user.Email, amount, strings.ToUpper(method), senderPhone, trxID))
+		esc(user.Name), esc(user.Email), amount, esc(strings.ToUpper(method)), esc(senderPhone), esc(trxID)))
 
 	if user.Email != "" {
 		services.DispatchEmail(user.Email, "ওয়ালেট ডিপোজিট রিকোয়েস্ট গৃহীত হয়েছে — Elevate Vault", fmt.Sprintf(`
@@ -169,7 +169,7 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 				<p>হ্যালো %s, আপনার <strong>৳%.2f</strong> টাকার (%s) ডিপোজিট অনুরোধ জমা হয়েছে। TrxID: <strong>%s</strong></p>
 				<p>ভেরিফিকেশন সম্পন্ন হলেই আপনার ওয়ালেটে ব্যালেন্স যুক্ত হয়ে যাবে।</p>
 			</div>
-		`, user.Name, amount, strings.ToUpper(method), trxID))
+		`, esc(user.Name), amount, esc(strings.ToUpper(method)), esc(trxID)))
 	}
 
 	return c.Redirect("/wallet?success=ডিপোজিট+অনুরোধ+জমা+হয়েছে!+কিছুক্ষণের+মধ্যে+ব্যালেন্স+যুক্ত+হবে।")
@@ -422,7 +422,7 @@ func OrderInvoicePage(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 	token := strings.TrimSpace(c.Query("token"))
 	isOwner := user != nil && (user.Role == "admin" || (order.UserID != nil && *order.UserID == user.ID))
-	hasValidToken := token != "" && order.SecretToken != "" && token == order.SecretToken
+	hasValidToken := token != "" && constantTimeEqual(token, order.SecretToken)
 	if !isOwner && !hasValidToken {
 		return c.Redirect("/login?error=ইনভয়েস+দেখতে+লগইন+করুন")
 	}
@@ -447,17 +447,22 @@ func CancelPreorder(c *fiber.Ctx) error {
 	}
 
 	orderID := c.Params("id")
+	tx := database.DB.Begin()
 	var order models.Order
-	if err := database.DB.Where("id = ? AND user_id = ? AND order_status = ?", orderID, user.ID, "preorder").First(&order).Error; err != nil {
+	if err := withRowLock(tx).Where("id = ? AND user_id = ? AND order_status = ?", orderID, user.ID, "preorder").First(&order).Error; err != nil {
+		tx.Rollback()
 		return c.Redirect("/dashboard?error=প্রি-অর্ডারটি+পাওয়া+যায়নি+বা+ইতিমধ্যে+সম্পন্ন+হয়েছে")
 	}
 
-	tx := database.DB.Begin()
-	order.OrderStatus = "cancelled"
-	order.PaymentStatus = "refunded"
-	if err := tx.Save(&order).Error; err != nil {
+	updRes := tx.Model(&models.Order{}).
+		Where("id = ? AND user_id = ? AND order_status = ?", order.ID, user.ID, "preorder").
+		Updates(map[string]interface{}{
+			"order_status":   "cancelled",
+			"payment_status": "refunded",
+		})
+	if updRes.Error != nil || updRes.RowsAffected != 1 {
 		tx.Rollback()
-		return c.Redirect("/dashboard?error=প্রি-অর্ডার+ক্যানসেল+করতে+সমস্যা+হয়েছে")
+		return c.Redirect("/dashboard?error=প্রি-অর্ডারটি+ইতিমধ্যে+বাতিল+বা+সম্পন্ন+হয়েছে")
 	}
 
 	if order.TotalAmount > 0 {

@@ -13,14 +13,11 @@ import (
 )
 
 func ApiAuthMiddleware(c *fiber.Ctx) error {
-	if strings.Contains(c.Path(), "sms-webhook") || strings.Contains(c.Path(), "sms/webhook") {
-		return c.Next()
-	}
-	apiKey := c.Get("X-API-KEY")
+	apiKey := strings.TrimSpace(c.Get("X-API-KEY"))
 	if apiKey == "" {
 		authHeader := c.Get("Authorization")
 		if strings.HasPrefix(authHeader, "Bearer ") {
-			apiKey = strings.TrimPrefix(authHeader, "Bearer ")
+			apiKey = strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
 		}
 	}
 
@@ -32,10 +29,16 @@ func ApiAuthMiddleware(c *fiber.Ctx) error {
 	}
 
 	var user models.User
-	if err := database.DB.Where("api_key = ?", apiKey).First(&user).Error; err != nil {
+	if err := database.DB.Where("api_key = ? AND api_key != ''", apiKey).First(&user).Error; err != nil {
 		return c.Status(401).JSON(fiber.Map{
 			"status":  "error",
 			"message": "Invalid API Key.",
+		})
+	}
+	if user.IsSuspended {
+		return c.Status(403).JSON(fiber.Map{
+			"status":  "error",
+			"message": "Account is suspended.",
 		})
 	}
 
@@ -76,7 +79,7 @@ func ApiGetProducts(c *fiber.Ctx) error {
 			apiPlanIDs = append(apiPlanIDs, pl.ID)
 		}
 	}
-	apiAvailMap, _ := database.GetStockCountsByPlanIDs(apiPlanIDs)
+	apiAvailMap, _ := getCachedStockCounts(apiPlanIDs)
 
 	var output []ProductOut
 	for _, p := range products {
@@ -138,10 +141,10 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 	}
 
 	var plan models.ProductPlan
-	if err := database.DB.Preload("Product").First(&plan, req.PlanID).Error; err != nil {
+	if err := database.DB.Preload("Product").Where("id = ? AND is_active = ?", req.PlanID, true).First(&plan).Error; err != nil || !plan.Product.IsActive {
 		return c.Status(404).JSON(fiber.Map{
 			"status":  "error",
-			"message": "Product plan not found.",
+			"message": "Product plan not found or inactive.",
 		})
 	}
 
@@ -307,12 +310,19 @@ func HandleSMSWebhook(c *fiber.Ctx) error {
 		message = input.Text
 	}
 
-	secretKey := database.GetSetting("sms_gateway_secret", "")
-	providedSecret := input.Secret
-	if providedSecret == "" {
-		providedSecret = c.Get("X-Webhook-Secret")
+	secretKey := strings.TrimSpace(database.GetSetting("sms_gateway_secret", ""))
+	if secretKey == "" {
+		return c.Status(403).JSON(fiber.Map{
+			"ok":      false,
+			"code":    "WEBHOOK_DISABLED",
+			"message": "SMS gateway secret is not configured. Set sms_gateway_secret in Admin Settings.",
+		})
 	}
-	if secretKey != "" && providedSecret != secretKey {
+	providedSecret := strings.TrimSpace(input.Secret)
+	if providedSecret == "" {
+		providedSecret = strings.TrimSpace(c.Get("X-Webhook-Secret"))
+	}
+	if !constantTimeEqual(providedSecret, secretKey) {
 		return c.Status(401).JSON(fiber.Map{
 			"ok":      false,
 			"code":    "UNAUTHORIZED",
@@ -337,78 +347,90 @@ func HandleSMSWebhook(c *fiber.Ctx) error {
 	if parsed.IsValid {
 		trxUpper := strings.ToUpper(parsed.TrxID)
 
-		// 1. Check pending Order
+		// 1. Check pending Order (atomic row-lock to prevent double approval/stock issue)
 		var order models.Order
-		if err := database.DB.Preload("ProductPlan.Product").Where("UPPER(transaction_id) = ? AND payment_status = ?", trxUpper, "pending").First(&order).Error; err == nil {
-			if order.TotalAmount <= parsed.Amount+1.0 {
-				tx := database.DB.Begin()
-				order.PaymentStatus = "paid"
+		tx := database.DB.Begin()
+		if err := withRowLock(tx).Preload("ProductPlan.Product").Where("UPPER(transaction_id) = ? AND payment_status = ?", trxUpper, "pending").First(&order).Error; err == nil && order.TotalAmount <= parsed.Amount+1.0 {
+			order.PaymentStatus = "paid"
 
-				if order.ProductPlan.Product.DeliveryType == "auto" && order.DeliveredPayload == "" {
-					reqQty := order.Quantity
-					if reqQty <= 0 {
-						reqQty = 1
-					}
-					var stocks []models.Stock
-					withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).Order("id asc").Limit(reqQty).Find(&stocks)
-					if len(stocks) > 0 {
-						now := time.Now()
-						var payloads []string
-						stockIDs := make([]uint, 0, len(stocks))
-						for i := range stocks {
-							stockIDs = append(stockIDs, stocks[i].ID)
+			if order.ProductPlan.Product.DeliveryType == "auto" && order.DeliveredPayload == "" {
+				reqQty := order.Quantity
+				if reqQty <= 0 {
+					reqQty = 1
+				}
+				var stocks []models.Stock
+				withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).Order("id asc").Limit(reqQty).Find(&stocks)
+				if len(stocks) >= reqQty {
+					now := time.Now()
+					var payloads []string
+					stockIDs := make([]uint, 0, len(stocks))
+					for i := range stocks {
+						stockIDs = append(stockIDs, stocks[i].ID)
+						if reqQty > 1 {
+							payloads = append(payloads, fmt.Sprintf("আইটেম #%d:\n%s", i+1, stocks[i].ItemContent))
+						} else {
 							payloads = append(payloads, stocks[i].ItemContent)
 						}
-						tx.Model(&models.Stock{}).Where("id IN ?", stockIDs).Updates(map[string]interface{}{
-							"is_sold":      true,
-							"sold_at":      &now,
-							"order_number": order.OrderNumber,
-						})
-
-						order.DeliveredPayload = strings.Join(payloads, "\n")
-						order.OrderStatus = "completed"
 					}
-				} else {
+					tx.Model(&models.Stock{}).Where("id IN ?", stockIDs).Updates(map[string]interface{}{
+						"is_sold":      true,
+						"sold_at":      &now,
+						"order_number": order.OrderNumber,
+					})
+
+					order.DeliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
 					order.OrderStatus = "completed"
 				}
-
-				tx.Save(&order)
-				tx.Commit()
-
-				InvalidateStoreCache()
-				sendOrderEmailIfPossible(order)
-				logEntry.Matched = true
-				logEntry.MatchNote = fmt.Sprintf("Matched Order #%s (%s)", order.OrderNumber, order.ProductName)
-				services.SendTelegramAlert(fmt.Sprintf("✅ Auto-matched SMS! Order #%s (৳%.2f) auto-approved via %s (TrxID: %s)", order.OrderNumber, parsed.Amount, parsed.Provider, parsed.TrxID))
+			} else {
+				order.OrderStatus = "completed"
 			}
+
+			tx.Save(&order)
+			tx.Commit()
+
+			InvalidateStoreCache()
+			sendOrderEmailIfPossible(order)
+			logEntry.Matched = true
+			logEntry.MatchNote = fmt.Sprintf("Matched Order #%s (%s)", order.OrderNumber, order.ProductName)
+			services.SendTelegramAlert(fmt.Sprintf("✅ Auto-matched SMS! Order #%s (৳%.2f) auto-approved via %s (TrxID: %s)", esc(order.OrderNumber), parsed.Amount, esc(parsed.Provider), esc(parsed.TrxID)))
+		} else {
+			tx.Rollback()
 		}
 
-		// 2. Check pending Wallet Deposit
+		// 2. Check pending Wallet Deposit (atomic status='pending' guard + amount verification)
 		if !logEntry.Matched {
 			var wTx models.WalletTransaction
-			if err := database.DB.Where("UPPER(trx_id) = ? AND status = ?", trxUpper, "pending").First(&wTx).Error; err == nil {
-				tx := database.DB.Begin()
-				wTx.Status = "approved"
-				wTx.Note = fmt.Sprintf("%s (Auto-approved via SMS Gateway)", wTx.Note)
-				tx.Save(&wTx)
+			tx2 := database.DB.Begin()
+			if err := withRowLock(tx2).Where("UPPER(trx_id) = ? AND status = ?", trxUpper, "pending").First(&wTx).Error; err == nil && wTx.Amount <= parsed.Amount+1.0 {
+				updRes := tx2.Model(&models.WalletTransaction{}).
+					Where("id = ? AND status = ?", wTx.ID, "pending").
+					Updates(map[string]interface{}{
+						"status": "approved",
+						"note":   fmt.Sprintf("%s (Auto-approved via SMS Gateway)", wTx.Note),
+					})
+				if updRes.Error == nil && updRes.RowsAffected == 1 {
+					tx2.Model(&models.User{}).Where("id = ?", wTx.UserID).Update("wallet_balance", gorm.Expr("wallet_balance + ?", wTx.Amount))
+					tx2.Commit()
 
-				tx.Model(&models.User{}).Where("id = ?", wTx.UserID).Update("wallet_balance", gorm.Expr("wallet_balance + ?", wTx.Amount))
-				tx.Commit()
+					InvalidateUserCache(wTx.UserID)
+					var wUser models.User
+					if err := database.DB.First(&wUser, wTx.UserID).Error; err == nil && wUser.Email != "" {
+						services.DispatchEmail(wUser.Email, "ওয়ালেট ব্যালেন্স যুক্ত হয়েছে — Elevate Vault", fmt.Sprintf(`
+							<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
+								<h2 style="color:#009b4d;">ডিপোজিট সফল হয়েছে!</h2>
+								<p>হ্যালো %s, আপনার <strong>৳%.2f</strong> টাকার ডিপোজিট (TrxID: <strong>%s</strong>) ভেরিফাই হয়ে ওয়ালেটে যুক্ত হয়েছে।</p>
+							</div>
+						`, esc(wUser.Name), wTx.Amount, esc(wTx.TrxID)))
+					}
 
-				InvalidateUserCache(wTx.UserID)
-				var wUser models.User
-				if err := database.DB.First(&wUser, wTx.UserID).Error; err == nil && wUser.Email != "" {
-					services.DispatchEmail(wUser.Email, "ওয়ালেট ব্যালেন্স যুক্ত হয়েছে — Elevate Vault", fmt.Sprintf(`
-						<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
-							<h2 style="color:#009b4d;">ডিপোজিট সফল হয়েছে!</h2>
-							<p>হ্যালো %s, আপনার <strong>৳%.2f</strong> টাকার ডিপোজিট (TrxID: <strong>%s</strong>) ভেরিফাই হয়ে ওয়ালেটে যুক্ত হয়েছে।</p>
-						</div>
-					`, wUser.Name, wTx.Amount, wTx.TrxID))
+					logEntry.Matched = true
+					logEntry.MatchNote = fmt.Sprintf("Matched Wallet Deposit #%d for User %d (৳%.2f)", wTx.ID, wTx.UserID, wTx.Amount)
+					services.SendTelegramAlert(fmt.Sprintf("💰 Auto-matched SMS! Deposit for User %d (৳%.2f) auto-credited via %s (TrxID: %s)", wTx.UserID, wTx.Amount, esc(parsed.Provider), esc(parsed.TrxID)))
+				} else {
+					tx2.Rollback()
 				}
-
-				logEntry.Matched = true
-				logEntry.MatchNote = fmt.Sprintf("Matched Wallet Deposit #%d for User %d (৳%.2f)", wTx.ID, wTx.UserID, wTx.Amount)
-				services.SendTelegramAlert(fmt.Sprintf("💰 Auto-matched SMS! Deposit for User %d (৳%.2f) auto-credited via %s (TrxID: %s)", wTx.UserID, wTx.Amount, parsed.Provider, parsed.TrxID))
+			} else {
+				tx2.Rollback()
 			}
 		}
 	}
@@ -475,8 +497,17 @@ func ApiSendChatMessage(c *fiber.Ctx) error {
 	senderName := strings.TrimSpace(c.FormValue("sender_name"))
 	senderPhone := strings.TrimSpace(c.FormValue("sender_phone"))
 
-	if sessionID == "" || message == "" {
-		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "Session ID and message are required"})
+	if len(sessionID) < 4 || len(sessionID) > 80 || message == "" {
+		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "Valid Session ID and message are required"})
+	}
+	if len(message) > 2000 {
+		message = message[:2000]
+	}
+	if len(senderName) > 80 {
+		senderName = senderName[:80]
+	}
+	if len(senderPhone) > 30 {
+		senderPhone = senderPhone[:30]
 	}
 
 	user := GetCurrentUser(c)
@@ -505,7 +536,7 @@ func ApiSendChatMessage(c *fiber.Ctx) error {
 		return c.Status(500).JSON(fiber.Map{"ok": false, "message": "Failed to save message"})
 	}
 
-	// Send instant alert to admin Telegram
+	// Send instant alert to admin Telegram (HTML-escaped)
 	services.SendTelegramAlert(fmt.Sprintf(`💬 <b>নতুন লাইভ চ্যাট মেসেজ!</b>
 ━━━━━━━━━━━━━━━━━━━━
 👤 <b>কাস্টমার:</b> %s
@@ -513,7 +544,7 @@ func ApiSendChatMessage(c *fiber.Ctx) error {
 💬 <b>মেসেজ:</b> %s
 🆔 <b>সেশন:</b> <code>%s</code>
 🕒 %s`,
-		senderName, senderPhone, message, sessionID, time.Now().Format("02 Jan 15:04")))
+		esc(senderName), esc(senderPhone), esc(message), esc(sessionID), time.Now().Format("02 Jan 15:04")))
 
 	return c.JSON(fiber.Map{
 		"ok":      true,
@@ -524,8 +555,8 @@ func ApiSendChatMessage(c *fiber.Ctx) error {
 // ApiGetChatMessages returns chat history for a session
 func ApiGetChatMessages(c *fiber.Ctx) error {
 	sessionID := strings.TrimSpace(c.Query("session_id"))
-	if sessionID == "" {
-		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "Session ID required"})
+	if len(sessionID) < 4 || len(sessionID) > 80 {
+		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "Valid Session ID required"})
 	}
 
 	var messages []models.LiveChatMessage

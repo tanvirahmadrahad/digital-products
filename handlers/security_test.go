@@ -1,7 +1,10 @@
 package handlers
 
 import (
+	"bytes"
+	"compress/gzip"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -299,5 +302,195 @@ func TestSignedSessionCookie(t *testing.T) {
 		if _, ok := verifySignedUserID(c); ok {
 			t.Fatalf("expected tampered/unsigned cookie %q to fail verification", c)
 		}
+	}
+}
+
+func TestExactOriginCSRF(t *testing.T) {
+	if !IsExactOriginAllowed("https://vpnstore.top", "vpnstore.top") {
+		t.Fatal("expected exact origin match to be allowed")
+	}
+	blocked := []string{
+		"",
+		"https://vpnstore.top.evil.com",
+		"https://evil.com/?x=https://vpnstore.top",
+		"https://sub.vpnstore.top",
+		"javascript://vpnstore.top",
+		"null",
+	}
+	for _, orig := range blocked {
+		if IsExactOriginAllowed(orig, "vpnstore.top") {
+			t.Fatalf("expected spoofed origin %q to be blocked", orig)
+		}
+	}
+}
+
+func TestSafeRedirectAndURL(t *testing.T) {
+	if got := safeRedirectPath("/dashboard", "/"); got != "/dashboard" {
+		t.Fatalf("expected /dashboard, got %q", got)
+	}
+	for _, bad := range []string{"//evil.com", "https://evil.com", "/ok\r\nHeader:1", `\/evil`} {
+		if got := safeRedirectPath(bad, "/"); got != "/" {
+			t.Fatalf("expected bad redirect %q to fall back to /, got %q", bad, got)
+		}
+	}
+	if !isSafeURLOrPath("/static/img.png") || !isSafeURLOrPath("#services") || !isSafeURLOrPath("https://vpnstore.top/a") {
+		t.Fatal("expected safe URLs/paths to pass")
+	}
+	for _, bad := range []string{"javascript:alert(1)", "data:text/html,<script>", "//evil.com/x"} {
+		if isSafeURLOrPath(bad) {
+			t.Fatalf("expected dangerous URL %q to be blocked", bad)
+		}
+	}
+}
+
+func TestCSVFormulaSanitization(t *testing.T) {
+	if csvSafeCell("=SUM(A1:A2)") != "'=SUM(A1:A2)" {
+		t.Fatal("expected '=' prefix to be neutralized")
+	}
+	if csvSafeCell("+cmd|' /C calc'!A0") != "'+cmd|' /C calc'!A0" {
+		t.Fatal("expected '+' prefix to be neutralized")
+	}
+	if csvSafeCell("@evil") != "'@evil" {
+		t.Fatal("expected '@' prefix to be neutralized")
+	}
+	if csvSafeCell("Normal Name") != "Normal Name" {
+		t.Fatal("expected normal string to remain unchanged")
+	}
+}
+
+func TestSMSWebhookFailsClosed(t *testing.T) {
+	db := setupIsolatedTestDB(t)
+	database.DB.Create(&models.SiteSetting{Key: "sms_gateway_secret", Value: ""})
+
+	app := fiber.New()
+	app.Post("/api/v1/sms-webhook", HandleSMSWebhook)
+
+	// Reset settings cache so our isolated DB value is read
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/sms-webhook", strings.NewReader(`{"sender":"bKash","message":"Tk 5000 TrxID ABC12345"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != 403 && resp.StatusCode != 401 {
+		t.Fatalf("expected SMS webhook to fail closed (403/401) when secret empty/missing, got %d", resp.StatusCode)
+	}
+
+	_ = db
+}
+
+func TestCancelPreorderIdempotentRefund(t *testing.T) {
+	db := setupIsolatedTestDB(t)
+	user := models.User{Name: "PreUser", Email: "preuser@gmail.com", Password: "h", Role: "customer", WalletBalance: 50, IsEmailVerified: true}
+	db.Create(&user)
+	InvalidateUserCache(user.ID)
+
+	order := models.Order{
+		OrderNumber:   "EDV-PRE-1",
+		UserID:        &user.ID,
+		CustomerName:  user.Name,
+		CustomerPhone: "01711111111",
+		Quantity:      1,
+		TotalAmount:   200,
+		PaymentMethod: "wallet",
+		PaymentStatus: "paid",
+		OrderStatus:   "preorder",
+		IsPreorder:    true,
+		SecretToken:   "pretok1",
+	}
+	db.Create(&order)
+
+	app := fiber.New()
+	app.Post("/order/cancel-preorder/:id", CancelPreorder)
+	cookieVal := signUserID(user.ID)
+
+	for i := 0; i < 2; i++ {
+		req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/order/cancel-preorder/%d", order.ID), nil)
+		req.Header.Set("Cookie", "vault_user_id="+cookieVal)
+		if _, err := app.Test(req); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var refreshed models.User
+	db.First(&refreshed, user.ID)
+	if refreshed.WalletBalance != 250 {
+		t.Fatalf("expected single refund balance 250, got %.2f", refreshed.WalletBalance)
+	}
+}
+
+func TestAdminResolveClaimIdempotent(t *testing.T) {
+	db := setupIsolatedTestDB(t)
+	if err := db.AutoMigrate(&models.WarrantyClaim{}); err != nil {
+		t.Fatal(err)
+	}
+	admin := models.User{Name: "Admin", Email: "admclaim@gmail.com", Password: "h", Role: "admin", IsEmailVerified: true}
+	db.Create(&admin)
+	InvalidateUserCache(admin.ID)
+
+	cat := models.Category{Name: "VPN", Slug: "vpn-c", IsActive: true}
+	db.Create(&cat)
+	prod := models.Product{CategoryID: cat.ID, Name: "Express", Slug: "express-c", DeliveryType: "auto", IsActive: true}
+	db.Create(&prod)
+	plan := models.ProductPlan{ProductID: prod.ID, Name: "1M", Duration: "30D", SalePrice: 100, IsActive: true}
+	db.Create(&plan)
+	db.Create(&models.Stock{ProductPlanID: plan.ID, ItemContent: "rep1:pass1", IsSold: false})
+	db.Create(&models.Stock{ProductPlanID: plan.ID, ItemContent: "rep2:pass2", IsSold: false})
+
+	order := models.Order{OrderNumber: "EDV-CLM-1", ProductPlanID: plan.ID, Quantity: 1, TotalAmount: 100, PaymentStatus: "paid", OrderStatus: "completed", SecretToken: "ctok1"}
+	db.Create(&order)
+	claim := models.WarrantyClaim{OrderID: order.ID, OrderNumber: order.OrderNumber, Description: "broken", Status: "pending"}
+	db.Create(&claim)
+
+	app := fiber.New()
+	app.Post("/admin/support/resolve/:id", AdminResolveWarrantyClaim)
+	cookieVal := signUserID(admin.ID)
+
+	form := url.Values{"auto_vault": {"true"}, "admin_note": {"replaced"}}.Encode()
+	for i := 0; i < 2; i++ {
+		req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/admin/support/resolve/%d", claim.ID), strings.NewReader(form))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Cookie", "vault_user_id="+cookieVal)
+		if _, err := app.Test(req); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var unsold int64
+	db.Model(&models.Stock{}).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).Count(&unsold)
+	if unsold != 1 {
+		t.Fatalf("expected 1 unsold stock after idempotent warranty resolves, got %d", unsold)
+	}
+}
+
+func TestPrecompressedGzipGuestHTML(t *testing.T) {
+	raw := []byte("<html><body>" + strings.Repeat("Elevate Digital Vault ", 50) + "</body></html>")
+	gz := precompressGzip(raw)
+	if len(gz) == 0 || len(gz) >= len(raw) {
+		t.Fatalf("expected compressed gzip smaller than raw (%d vs %d)", len(gz), len(raw))
+	}
+
+	app := fiber.New()
+	app.Get("/", func(c *fiber.Ctx) error {
+		return sendCachedGuestHTML(c, raw, gz)
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Header.Get("Content-Encoding") != "gzip" {
+		t.Fatalf("expected Content-Encoding: gzip, got %q", resp.Header.Get("Content-Encoding"))
+	}
+	gr, err := gzip.NewReader(resp.Body)
+	if err != nil {
+		t.Fatalf("invalid gzip body: %v", err)
+	}
+	out, err := io.ReadAll(gr)
+	_ = gr.Close()
+	if err != nil || !bytes.Equal(out, raw) {
+		t.Fatalf("gunzipped body mismatch: err=%v len=%d", err, len(out))
 	}
 }

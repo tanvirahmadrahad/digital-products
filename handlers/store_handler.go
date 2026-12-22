@@ -73,6 +73,7 @@ var (
 	homeCacheAt      time.Time
 	homeCacheData    fiber.Map
 	homeGuestHTML    []byte
+	homeGuestGzip    []byte
 	homeCatalogCache []ProductJSON
 
 	productCacheMu   sync.RWMutex
@@ -91,7 +92,20 @@ var (
 
 type cachedHTMLPage struct {
 	html      []byte
+	gzip      []byte
 	expiresAt time.Time
+}
+
+// sendCachedGuestHTML serves pre-rendered, pre-gzipped bytes from RAM with zero template/gzip CPU
+func sendCachedGuestHTML(c *fiber.Ctx, raw, gz []byte) error {
+	c.Set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
+	c.Set("Vary", "Cookie, Accept-Encoding")
+	c.Type("html", "utf-8")
+	if len(gz) > 0 && strings.Contains(c.Get("Accept-Encoding"), "gzip") {
+		c.Set("Content-Encoding", "gzip")
+		return c.Send(gz)
+	}
+	return c.Send(raw)
 }
 
 // RegisterStoreApp registers the Fiber app instance for background cache pre-warming
@@ -196,6 +210,7 @@ func InvalidateStoreCache() {
 	homeCacheMu.Lock()
 	homeCacheData = nil
 	homeGuestHTML = nil
+	homeGuestGzip = nil
 	homeCatalogCache = nil
 	homeCacheMu.Unlock()
 
@@ -242,11 +257,9 @@ func HomePage(c *fiber.Ctx) error {
 	homeCacheMu.RLock()
 	if user == nil && len(homeGuestHTML) > 0 && time.Since(homeCacheAt) < 15*time.Minute {
 		htmlCopy := homeGuestHTML
+		gzCopy := homeGuestGzip
 		homeCacheMu.RUnlock()
-		c.Set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
-		c.Set("Vary", "Cookie")
-		c.Type("html", "utf-8")
-		return c.Send(htmlCopy)
+		return sendCachedGuestHTML(c, htmlCopy, gzCopy)
 	}
 	if homeCacheData != nil && time.Since(homeCacheAt) < 15*time.Minute {
 		cached := make(fiber.Map, len(homeCacheData)+1)
@@ -412,18 +425,18 @@ func HomePage(c *fiber.Ctx) error {
 		}
 	}
 
+	builtGuestGzip := precompressGzip(builtGuestHTML)
+
 	homeCacheMu.Lock()
 	homeCacheData = baseData
 	homeGuestHTML = builtGuestHTML
+	homeGuestGzip = builtGuestGzip
 	homeCatalogCache = catalog
 	homeCacheAt = time.Now()
 	homeCacheMu.Unlock()
 
 	if user == nil && len(builtGuestHTML) > 0 {
-		c.Set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
-		c.Set("Vary", "Cookie")
-		c.Type("html", "utf-8")
-		return c.Send(builtGuestHTML)
+		return sendCachedGuestHTML(c, builtGuestHTML, builtGuestGzip)
 	}
 
 	renderData := make(fiber.Map, len(baseData)+1)
@@ -510,11 +523,9 @@ func ProductDetail(c *fiber.Ctx) error {
 		productCacheMu.RLock()
 		if entry, ok := productGuestHTML[slug]; ok && len(entry.html) > 0 && time.Now().Before(entry.expiresAt) {
 			htmlCopy := entry.html
+			gzCopy := entry.gzip
 			productCacheMu.RUnlock()
-			c.Set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
-			c.Set("Vary", "Cookie")
-			c.Type("html", "utf-8")
-			return c.Send(htmlCopy)
+			return sendCachedGuestHTML(c, htmlCopy, gzCopy)
 		}
 		productCacheMu.RUnlock()
 	}
@@ -578,13 +589,11 @@ func ProductDetail(c *fiber.Ctx) error {
 			var buf bytes.Buffer
 			if err := views.Render(&buf, "store/product", renderData, "layouts/main"); err == nil {
 				htmlBytes := buf.Bytes()
+				gzBytes := precompressGzip(htmlBytes)
 				productCacheMu.Lock()
-				productGuestHTML[slug] = cachedHTMLPage{html: htmlBytes, expiresAt: time.Now().Add(15 * time.Minute)}
+				productGuestHTML[slug] = cachedHTMLPage{html: htmlBytes, gzip: gzBytes, expiresAt: time.Now().Add(15 * time.Minute)}
 				productCacheMu.Unlock()
-				c.Set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
-				c.Set("Vary", "Cookie")
-				c.Type("html", "utf-8")
-				return c.Send(htmlBytes)
+				return sendCachedGuestHTML(c, htmlBytes, gzBytes)
 			}
 		}
 	}
@@ -621,9 +630,13 @@ func CreateOrder(c *fiber.Ctx) error {
 		return c.Status(400).SendString("দয়া করে একটি প্যাকেজ প্ল্যান নির্বাচন করুন।")
 	}
 
+	if !isValidPaymentMethod(paymentMethod) {
+		return c.Status(400).SendString("সঠিক পেমেন্ট মেথড নির্বাচন করুন।")
+	}
+
 	var plan models.ProductPlan
-	if err := database.DB.Preload("Product.Category").First(&plan, planID).Error; err != nil {
-		return c.Status(404).SendString("প্ল্যান পাওয়া যায়নি।")
+	if err := database.DB.Preload("Product.Category").Where("id = ? AND is_active = ?", planID, true).First(&plan).Error; err != nil || !plan.Product.IsActive {
+		return c.Status(404).SendString("প্ল্যানটি পাওয়া যায়নি অথবা বর্তমানে বন্ধ রয়েছে।")
 	}
 
 	quantityStr := strings.TrimSpace(c.FormValue("quantity"))
@@ -869,15 +882,18 @@ func CreateOrder(c *fiber.Ctx) error {
 
 // OrderSuccess shows order details and auto-delivered ID:Pass
 func OrderSuccess(c *fiber.Ctx) error {
-	orderNumber := c.Query("order_number")
-	token := c.Query("token")
+	orderNumber := strings.TrimSpace(c.Query("order_number"))
+	token := strings.TrimSpace(c.Query("token"))
+	if orderNumber == "" || token == "" {
+		return c.Redirect("/")
+	}
 
 	var order models.Order
-	err := database.DB.Where("order_number = ? AND secret_token = ?", orderNumber, token).
+	err := database.DB.Where("order_number = ?", orderNumber).
 		Preload("ProductPlan.Product.Category").
 		First(&order).Error
 
-	if err != nil {
+	if err != nil || !constantTimeEqual(token, order.SecretToken) {
 		return c.Redirect("/")
 	}
 
@@ -1141,10 +1157,10 @@ func CartCheckout(c *fiber.Ctx) error {
 			it.Quantity = 1
 		}
 		var plan models.ProductPlan
-		if err := database.DB.Preload("Product.Category").First(&plan, it.PlanID).Error; err != nil {
+		if err := database.DB.Preload("Product.Category").Where("id = ? AND is_active = ?", it.PlanID, true).First(&plan).Error; err != nil || !plan.Product.IsActive {
 			return c.Status(404).JSON(fiber.Map{
 				"success": false,
-				"message": fmt.Sprintf("প্ল্যান আইডি %d পাওয়া যায়নি।", it.PlanID),
+				"message": fmt.Sprintf("প্ল্যান আইডি %d পাওয়া যায়নি বা বন্ধ রয়েছে।", it.PlanID),
 			})
 		}
 
@@ -1307,6 +1323,10 @@ func CartCheckout(c *fiber.Ctx) error {
 				}
 				ord.OrderStatus = "completed"
 				ord.DeliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
+			} else {
+				ord.IsPreorder = true
+				ord.OrderStatus = "preorder"
+				ord.PreorderNote = "স্টক শূন্য। নতুন স্টক যুক্ত হওয়ামাত্র স্বয়ংক্রিয়ভাবে ডেলিভারি হবে।"
 			}
 		}
 
@@ -1362,9 +1382,9 @@ func CartCheckout(c *fiber.Ctx) error {
 
 // PaymentWebhook receives instant IPN webhook from payment gateway (e.g. UddoktaPay)
 func PaymentWebhook(c *fiber.Ctx) error {
-	apiKey := database.GetSetting("gateway_api_key", "")
-	headerKey := c.Get("RT-UDDOKTAPAY-API-KEY")
-	if apiKey == "" || headerKey != apiKey {
+	apiKey := strings.TrimSpace(database.GetSetting("gateway_api_key", ""))
+	headerKey := strings.TrimSpace(c.Get("RT-UDDOKTAPAY-API-KEY"))
+	if apiKey == "" || !constantTimeEqual(headerKey, apiKey) {
 		return c.Status(401).SendString("Unauthorized webhook key")
 	}
 
@@ -1374,44 +1394,54 @@ func PaymentWebhook(c *fiber.Ctx) error {
 	}
 
 	if payload.Status == "COMPLETED" {
-		orderNumber := payload.Metadata["order_number"]
+		orderNumber := strings.TrimSpace(payload.Metadata["order_number"])
 		if orderNumber != "" {
+			tx := database.DB.Begin()
 			var order models.Order
-			if err := database.DB.Preload("ProductPlan.Product").Where("order_number = ?", orderNumber).First(&order).Error; err == nil {
-				if order.PaymentStatus != "paid" {
-					tx := database.DB.Begin()
-					order.PaymentStatus = "paid"
-					order.TransactionID = payload.TransactionID
-					if payload.PaymentMethod != "" {
-						order.PaymentMethod = strings.ToLower(payload.PaymentMethod)
-					}
-
-					if order.DeliveredPayload == "" && order.ProductPlan.Product.DeliveryType == "auto" {
-						var stocks []models.Stock
-						if err := tx.Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).
-							Limit(order.Quantity).Find(&stocks).Error; err == nil && len(stocks) >= order.Quantity {
-							now := time.Now()
-							var payloads []string
-							for i := range stocks {
-								stocks[i].IsSold = true
-								stocks[i].SoldAt = &now
-								stocks[i].OrderNumber = order.OrderNumber
-								tx.Save(&stocks[i])
-								if order.Quantity > 1 {
-									payloads = append(payloads, fmt.Sprintf("আইটেম #%d:\n%s", i+1, stocks[i].ItemContent))
-								} else {
-									payloads = append(payloads, stocks[i].ItemContent)
-								}
-							}
-							order.OrderStatus = "completed"
-							order.DeliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
-						}
-					}
-					tx.Save(&order)
-					tx.Commit()
-
-					services.NotifyNewOrder(order)
+			if err := withRowLock(tx).Preload("ProductPlan.Product").Where("order_number = ?", orderNumber).First(&order).Error; err == nil && order.PaymentStatus != "paid" {
+				if paidAmt, parseErr := strconv.ParseFloat(strings.TrimSpace(payload.Amount), 64); parseErr == nil && paidAmt+1.0 < order.TotalAmount {
+					tx.Rollback()
+					return c.Status(400).SendString("Insufficient payment amount")
 				}
+				order.PaymentStatus = "paid"
+				order.TransactionID = payload.TransactionID
+				if payload.PaymentMethod != "" {
+					order.PaymentMethod = strings.ToLower(payload.PaymentMethod)
+				}
+
+				if order.DeliveredPayload == "" && order.ProductPlan.Product.DeliveryType == "auto" {
+					reqQty := order.Quantity
+					if reqQty <= 0 {
+						reqQty = 1
+					}
+					var stocks []models.Stock
+					if err := withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).
+						Order("id asc").Limit(reqQty).Find(&stocks).Error; err == nil && len(stocks) >= reqQty {
+						now := time.Now()
+						var payloads []string
+						for i := range stocks {
+							stocks[i].IsSold = true
+							stocks[i].SoldAt = &now
+							stocks[i].OrderNumber = order.OrderNumber
+							tx.Save(&stocks[i])
+							if reqQty > 1 {
+								payloads = append(payloads, fmt.Sprintf("আইটেম #%d:\n%s", i+1, stocks[i].ItemContent))
+							} else {
+								payloads = append(payloads, stocks[i].ItemContent)
+							}
+						}
+						order.OrderStatus = "completed"
+						order.DeliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
+					}
+				}
+				tx.Save(&order)
+				tx.Commit()
+
+				InvalidateStoreCache()
+				services.NotifyNewOrder(order)
+				sendOrderEmailIfPossible(order)
+			} else {
+				tx.Rollback()
 			}
 		}
 	}
