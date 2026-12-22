@@ -9,7 +9,13 @@
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">রিয়েল-টাইম প্ল্যাটফর্ম সেলস, স্টক স্বাস্থ্য ও অর্ডার স্ট্যাটাস পর্যবেক্ষণ</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            <form action="/admin/backup/telegram" method="POST" class="inline">
+                <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-brands fa-telegram text-sky-400"></i>
+                    <span>টেলিগ্রাম ব্যাকআপ</span>
+                </button>
+            </form>
             <a href="/admin/stock-vault" class="bg-[#009b4d] hover:bg-[#00753a] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5">
                 <i class="fa-solid fa-plus"></i>
                 <span>স্টক যুক্ত করুন</span>
@@ -60,7 +66,7 @@
                 </span>
             </div>
             <p class="text-lg sm:text-xl font-black text-slate-900">৳{{ printf "%.0f" .TotalSales }}</p>
-            <span class="text-[10px] text-emerald-600 font-bold block">✓ সফল পেমেন্ট</span>
+            <span class="text-[10px] text-emerald-600 font-bold block">✓ নেট লাভ: ৳{{ printf "%.0f" .NetProfit }} (খরচ: ৳{{ printf "%.0f" .TotalCost }})</span>
         </div>
 
         <!-- Today Sales -->

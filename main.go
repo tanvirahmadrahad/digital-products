@@ -262,8 +262,13 @@ func main() {
 	app.Post("/admin/banners/toggle/:id", handlers.AdminToggleBanner)
 	app.Post("/admin/banners/delete/:id", handlers.AdminDeleteBanner)
 
-	// Admin Backup Download
+	// Admin Backup Download & Telegram Backup/Report
 	app.Get("/admin/backup/download", handlers.AdminDownloadBackup)
+	app.Post("/admin/backup/telegram", handlers.AdminSendBackupTelegram)
+
+	if os.Getenv("VERCEL") != "1" {
+		go handlers.StartDailyBackupAndReportScheduler()
+	}
 
 	// Invoicing
 	app.Get("/order/invoice/:order_number", handlers.OrderInvoicePage)

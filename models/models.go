@@ -76,6 +76,7 @@ type ProductPlan struct {
 	RegularPrice     float64   `gorm:"type:decimal(10,2);default:0.00" json:"regular_price"`
 	SalePrice        float64   `gorm:"type:decimal(10,2);not null" json:"sale_price"`
 	ResellerPrice    float64   `gorm:"type:decimal(10,2);default:0.00" json:"reseller_price"`
+	CostPrice        float64   `gorm:"type:decimal(10,2);default:0.00" json:"cost_price"`
 	AllowPreorder    bool      `gorm:"default:true" json:"allow_preorder"`
 	SortOrder        int       `gorm:"default:0" json:"sort_order"`
 	IsActive         bool      `gorm:"default:true" json:"is_active"`

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"time"
@@ -120,7 +121,7 @@ func NotifyNewOrder(order models.Order) {
 	SendTelegramAlert(text)
 }
 
-// NotifyLowStock alerts admin when stock runs dangerously low
+// SendTelegramDocument uploads a file (e.g. JSON DB backup) to the configured Telegram chat
 func NotifyLowStock(productName, planName string, remainingCount int64) {
 	text := fmt.Sprintf(`⚠️ <b>স্টক অ্যালার্ট! (Low Stock Warning)</b>
 ━━━━━━━━━━━━━━━━━━━━
@@ -137,7 +138,7 @@ func NotifyLowStock(productName, planName string, remainingCount int64) {
 	SendTelegramAlert(text)
 }
 
-// NotifyWarrantyClaim alerts admin when a customer files a replacement/warranty claim
+// SendTelegramDocument uploads a file (e.g. JSON DB backup) to the configured Telegram chat
 func NotifyWarrantyClaim(claim models.WarrantyClaim) {
 	text := fmt.Sprintf(`🛡️ <b>নতুন ওয়ারেন্টি / রিপ্লেসমেন্ট ক্লেইম!</b>
 ━━━━━━━━━━━━━━━━━━━━
@@ -158,4 +159,46 @@ func NotifyWarrantyClaim(claim models.WarrantyClaim) {
 	)
 
 	SendTelegramAlert(text)
+}
+
+// SendTelegramDocument uploads a file (e.g. JSON DB backup) to the configured Telegram chat
+func SendTelegramDocument(filename string, data []byte, caption string) error {
+	botToken := database.GetSetting("telegram_bot_token", "")
+	chatID := database.GetSetting("telegram_chat_id", "")
+	if botToken == "" || chatID == "" {
+		return fmt.Errorf("telegram bot token or chat id missing")
+	}
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	_ = writer.WriteField("chat_id", chatID)
+	if caption != "" {
+		_ = writer.WriteField("caption", caption)
+	}
+	part, err := writer.CreateFormFile("document", filename)
+	if err != nil {
+		return err
+	}
+	if _, err := part.Write(data); err != nil {
+		return err
+	}
+	_ = writer.Close()
+
+	apiURL := fmt.Sprintf("https://api.telegram.org/bot%s/sendDocument", botToken)
+	req, err := http.NewRequest("POST", apiURL, &body)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("telegram sendDocument failed with status %d", resp.StatusCode)
+	}
+	return nil
 }

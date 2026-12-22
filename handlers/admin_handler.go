@@ -80,6 +80,75 @@ func AdminDashboard(c *fiber.Ctx) error {
 	var recentOrders []models.Order
 	database.DB.Preload("ProductPlan.Product").Order("id desc").Limit(8).Find(&recentOrders)
 
+	// Cost, Net Profit, 7-day & 30-day Sales Analytics
+	var totalCost float64
+	database.DB.Table("orders").
+		Joins("LEFT JOIN product_plans ON product_plans.id = orders.product_plan_id").
+		Where("orders.payment_status = ?", "paid").
+		Select("COALESCE(SUM(COALESCE(product_plans.cost_price, 0) * GREATEST(orders.quantity, 1)), 0)").
+		Scan(&totalCost)
+	netProfit := totalSales - totalCost
+
+	now := time.Now()
+	weekStart := now.AddDate(0, 0, -6)
+	weekStart = time.Date(weekStart.Year(), weekStart.Month(), weekStart.Day(), 0, 0, 0, 0, now.Location())
+	monthStart := now.AddDate(0, 0, -29)
+	var weekSales, monthSales float64
+	database.DB.Model(&models.Order{}).Where("payment_status = ? AND created_at >= ?", "paid", weekStart).Select("COALESCE(SUM(total_amount), 0)").Scan(&weekSales)
+	database.DB.Model(&models.Order{}).Where("payment_status = ? AND created_at >= ?", "paid", monthStart).Select("COALESCE(SUM(total_amount), 0)").Scan(&monthSales)
+
+	type dayBar struct {
+		Label     string
+		Revenue   float64
+		Profit    float64
+		HeightPct int
+	}
+	var paidWeekOrders []models.Order
+	database.DB.Preload("ProductPlan").Where("payment_status = ? AND created_at >= ?", "paid", weekStart).Find(&paidWeekOrders)
+	revByDay := make(map[string]float64)
+	profByDay := make(map[string]float64)
+	for _, o := range paidWeekOrders {
+		k := o.CreatedAt.Format("02 Jan")
+		revByDay[k] += o.TotalAmount
+		qty := o.Quantity
+		if qty <= 0 {
+			qty = 1
+		}
+		profByDay[k] += o.TotalAmount - (o.ProductPlan.CostPrice * float64(qty))
+	}
+	var chartDays []dayBar
+	maxRev := 1.0
+	for i := 0; i < 7; i++ {
+		d := weekStart.AddDate(0, 0, i)
+		lbl := d.Format("02 Jan")
+		r := revByDay[lbl]
+		if r > maxRev {
+			maxRev = r
+		}
+		chartDays = append(chartDays, dayBar{Label: lbl, Revenue: r, Profit: profByDay[lbl]})
+	}
+	for i := range chartDays {
+		pct := int((chartDays[i].Revenue / maxRev) * 100)
+		if chartDays[i].Revenue > 0 && pct < 10 {
+			pct = 10
+		}
+		chartDays[i].HeightPct = pct
+	}
+
+	type topProductRow struct {
+		ProductName string  `gorm:"column:product_name"`
+		OrderCount  int64   `gorm:"column:order_count"`
+		Revenue     float64 `gorm:"column:revenue"`
+	}
+	var topProducts []topProductRow
+	database.DB.Model(&models.Order{}).
+		Select("product_name, COUNT(*) as order_count, COALESCE(SUM(total_amount), 0) as revenue").
+		Where("payment_status = ?", "paid").
+		Group("product_name").
+		Order("revenue desc").
+		Limit(5).
+		Scan(&topProducts)
+
 	// Low stock plans (unsold stock <= 2)
 	var allPlans []models.ProductPlan
 	database.DB.Preload("Product").Where("is_active = ?", true).Find(&allPlans)
@@ -102,6 +171,12 @@ func AdminDashboard(c *fiber.Ctx) error {
 		"Admin":                admin,
 		"TotalSales":           totalSales,
 		"TodaySales":           todaySales,
+		"WeekSales":            weekSales,
+		"MonthSales":           monthSales,
+		"TotalCost":            totalCost,
+		"NetProfit":            netProfit,
+		"ChartDays":            chartDays,
+		"TopProducts":          topProducts,
 		"TotalOrdersCount":     totalOrdersCount,
 		"CompletedOrdersCount": completedOrdersCount,
 		"PendingOrdersCount":   pendingOrdersCount,
@@ -908,13 +983,8 @@ func AdminDeleteUser(c *fiber.Ctx) error {
 	return c.Redirect(fmt.Sprintf("/admin/users?success=ইউজার+%s-এর+অ্যাকাউন্ট+সফলভাবে+মুছে+ফেলা+হয়েছে", user.Name))
 }
 
-// AdminDownloadBackup exports a live database snapshot (JSON) directly from the active DB
-func AdminDownloadBackup(c *fiber.Ctx) error {
-	admin := GetAdminUser(c)
-	if admin == nil {
-		return c.Redirect("/admin/login")
-	}
-
+// buildBackupSnapshot builds a full JSON backup payload of the active database
+func buildBackupSnapshot(exportedBy string) ([]byte, string, error) {
 	var users []models.User
 	database.DB.Select("id, name, email, phone, role, wallet_balance, is_email_verified, is_suspended, discount_percent, flags, created_at").Find(&users)
 	var categories []models.Category
@@ -934,7 +1004,7 @@ func AdminDownloadBackup(c *fiber.Ctx) error {
 
 	snapshot := fiber.Map{
 		"exported_at":         time.Now().Format(time.RFC3339),
-		"exported_by":         admin.Email,
+		"exported_by":         exportedBy,
 		"users":               users,
 		"categories":          categories,
 		"products":            products,
@@ -946,14 +1016,82 @@ func AdminDownloadBackup(c *fiber.Ctx) error {
 	}
 
 	payload, err := json.MarshalIndent(snapshot, "", "  ")
+	filename := fmt.Sprintf("elevate_vault_backup_%s.json", time.Now().Format("2006-01-02_150405"))
+	return payload, filename, err
+}
+
+// AdminDownloadBackup exports a live database snapshot (JSON) directly from the active DB
+func AdminDownloadBackup(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	payload, filename, err := buildBackupSnapshot(admin.Email)
 	if err != nil {
 		return c.Status(500).SendString("ব্যাকআপ তৈরি করতে সমস্যা হয়েছে।")
 	}
 
-	filename := fmt.Sprintf("elevate_vault_backup_%s.json", time.Now().Format("2006-01-02_150405"))
 	c.Set("Content-Type", "application/json; charset=utf-8")
 	c.Set("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
 	return c.Send(payload)
+}
+
+// AdminSendBackupTelegram sends the DB backup + A-to-Z summary to Admin Telegram
+func AdminSendBackupTelegram(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	sendDailyTelegramBackupAndReport(admin.Email)
+	return c.Redirect("/admin/dashboard?success=টেলিগ্রামে+ডাটাবেজ+ব্যাকআপ+ও+রিপোর্ট+পাঠানো+হয়েছে!")
+}
+
+func sendDailyTelegramBackupAndReport(triggeredBy string) {
+	bdLoc := time.FixedZone("Asia/Dhaka", 6*3600)
+	nowBD := time.Now().In(bdLoc)
+	dayStart := time.Date(nowBD.Year(), nowBD.Month(), nowBD.Day(), 0, 0, 0, 0, bdLoc).Add(-24 * time.Hour)
+	if triggeredBy != "daily_cron" {
+		dayStart = time.Date(nowBD.Year(), nowBD.Month(), nowBD.Day(), 0, 0, 0, 0, bdLoc)
+	}
+
+	var sales, cost float64
+	var ordersCount, newUsers, availStock int64
+	database.DB.Model(&models.Order{}).Where("payment_status = ? AND created_at >= ?", "paid", dayStart).Select("COALESCE(SUM(total_amount), 0)").Scan(&sales)
+	database.DB.Table("orders").Joins("LEFT JOIN product_plans ON product_plans.id = orders.product_plan_id").
+		Where("orders.payment_status = ? AND orders.created_at >= ?", "paid", dayStart).
+		Select("COALESCE(SUM(COALESCE(product_plans.cost_price, 0) * GREATEST(orders.quantity, 1)), 0)").Scan(&cost)
+	database.DB.Model(&models.Order{}).Where("created_at >= ?", dayStart).Count(&ordersCount)
+	database.DB.Model(&models.User{}).Where("created_at >= ?", dayStart).Count(&newUsers)
+	database.DB.Model(&models.Stock{}).Where("is_sold = ?", false).Count(&availStock)
+
+	report := fmt.Sprintf(`📊 <b>ডেইলি A-to-Z রিপোর্ট ও ব্যাকআপ</b>
+━━━━━━━━━━━━━━━━━━━━
+📅 <b>তারিখ:</b> %s
+💰 <b>মোট বিক্রি:</b> ৳%.0f
+💸 <b>মোট খরচ (Cost):</b> ৳%.0f
+📈 <b>নেট লাভ (Profit):</b> ৳%.0f
+📦 <b>নতুন অর্ডার:</b> %d টি
+👥 <b>নতুন ইউজার:</b> %d জন
+🗄️ <b>ভল্টে স্টক:</b> %d টি`,
+		nowBD.Format("02 Jan 2006 03:04 PM"), sales, cost, sales-cost, ordersCount, newUsers, availStock)
+
+	services.SendTelegramAlert(report)
+
+	if payload, filename, err := buildBackupSnapshot(triggeredBy); err == nil {
+		_ = services.SendTelegramDocument(filename, payload, "🗄️ Daily DB Backup: "+filename)
+	}
+}
+
+// StartDailyBackupAndReportScheduler runs daily at 12:00 AM Asia/Dhaka (BD time)
+func StartDailyBackupAndReportScheduler() {
+	bdLoc := time.FixedZone("Asia/Dhaka", 6*3600)
+	for {
+		now := time.Now().In(bdLoc)
+		nextMidnight := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 5, 0, bdLoc)
+		time.Sleep(time.Until(nextMidnight))
+		sendDailyTelegramBackupAndReport("daily_cron")
+	}
 }
 
 // AdminUpdateUserBalance adds/sets user wallet balance (legacy compat)
@@ -1296,6 +1434,7 @@ func AdminAddPlan(c *fiber.Ctx) error {
 	regularPrice, _ := strconv.ParseFloat(c.FormValue("regular_price"), 64)
 	salePrice, _ := strconv.ParseFloat(c.FormValue("sale_price"), 64)
 	resellerPrice, _ := strconv.ParseFloat(c.FormValue("reseller_price"), 64)
+	costPrice, _ := strconv.ParseFloat(c.FormValue("cost_price"), 64)
 	sortOrder, _ := strconv.Atoi(c.FormValue("sort_order"))
 
 	if name == "" || salePrice <= 0 {
@@ -1317,6 +1456,7 @@ func AdminAddPlan(c *fiber.Ctx) error {
 		RegularPrice:     regularPrice,
 		SalePrice:        salePrice,
 		ResellerPrice:    resellerPrice,
+		CostPrice:        costPrice,
 		SortOrder:        sortOrder,
 		IsActive:         true,
 	}
@@ -1341,6 +1481,7 @@ func AdminEditPlan(c *fiber.Ctx) error {
 	regularPrice, _ := strconv.ParseFloat(c.FormValue("regular_price"), 64)
 	salePrice, _ := strconv.ParseFloat(c.FormValue("sale_price"), 64)
 	resellerPrice, _ := strconv.ParseFloat(c.FormValue("reseller_price"), 64)
+	costPrice, _ := strconv.ParseFloat(c.FormValue("cost_price"), 64)
 	sortOrder, _ := strconv.Atoi(c.FormValue("sort_order"))
 
 	updates := map[string]interface{}{
@@ -1350,6 +1491,7 @@ func AdminEditPlan(c *fiber.Ctx) error {
 		"regular_price":     regularPrice,
 		"sale_price":        salePrice,
 		"reseller_price":    resellerPrice,
+		"cost_price":        costPrice,
 		"sort_order":        sortOrder,
 	}
 
