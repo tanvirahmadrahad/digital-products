@@ -426,3 +426,41 @@ func OrderInvoicePage(c *fiber.Ctx) error {
 		"WhatsApp":     database.GetSetting("whatsapp_number", "8801700000000"),
 	}, "")
 }
+
+// CancelPreorder cancels a pending preorder and refunds the paid amount to the user's wallet
+func CancelPreorder(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+	if user == nil {
+		return c.Redirect("/login")
+	}
+
+	orderID := c.Params("id")
+	var order models.Order
+	if err := database.DB.Where("id = ? AND user_id = ? AND order_status = ?", orderID, user.ID, "preorder").First(&order).Error; err != nil {
+		return c.Redirect("/dashboard?error=প্রি-অর্ডারটি+পাওয়া+যায়নি+বা+ইতিমধ্যে+সম্পন্ন+হয়েছে")
+	}
+
+	tx := database.DB.Begin()
+	order.OrderStatus = "cancelled"
+	order.PaymentStatus = "refunded"
+	if err := tx.Save(&order).Error; err != nil {
+		tx.Rollback()
+		return c.Redirect("/dashboard?error=প্রি-অর্ডার+ক্যানসেল+করতে+সমস্যা+হয়েছে")
+	}
+
+	if order.TotalAmount > 0 {
+		tx.Model(&models.User{}).Where("id = ?", user.ID).Update("wallet_balance", gorm.Expr("wallet_balance + ?", order.TotalAmount))
+		tx.Create(&models.WalletTransaction{
+			UserID: user.ID,
+			Type:   "deposit",
+			Amount: order.TotalAmount,
+			Status: "approved",
+			TrxID:  "REFUND-" + order.OrderNumber,
+			Note:   fmt.Sprintf("Pre-order #%s cancelled & refunded", order.OrderNumber),
+		})
+	}
+	tx.Commit()
+	InvalidateUserCache(user.ID)
+
+	return c.Redirect("/dashboard?success=প্রি-অর্ডার+ক্যানসেল+করা+হয়েছে+এবং+টাকা+আপনার+ওয়ালেটে+রিফান্ড+করা+হয়েছে।")
+}

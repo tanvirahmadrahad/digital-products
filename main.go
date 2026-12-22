@@ -189,6 +189,7 @@ func main() {
 	// --- Customer Dashboard & Wallet Routes ---
 	app.Get("/dashboard", handlers.DashboardPage)
 	app.Post("/order/claim-warranty", handlers.SubmitWarrantyClaim)
+	app.Post("/order/cancel-preorder/:id", handlers.CancelPreorder)
 	app.Post("/api/payment/webhook", handlers.PaymentWebhook)
 	app.Get("/wallet", handlers.WalletPage)
 	app.Get("/redeem", handlers.RedeemPage)

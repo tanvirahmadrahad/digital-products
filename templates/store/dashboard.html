@@ -498,6 +498,15 @@
                                 </a>
                                 {{ end }}
 
+                                {{ if eq .OrderStatus "preorder" }}
+                                <form action="/order/cancel-preorder/{{ .ID }}" method="POST" class="inline" onsubmit="return confirm('প্রি-অর্ডার ক্যানসেল করে টাকা ওয়ালেটে ফেরত নিতে চান?')">
+                                    <button type="submit" class="inline-flex items-center gap-1.5 text-red-700 hover:text-white font-bold bg-red-50 hover:bg-red-600 border border-red-200 px-3.5 py-2 rounded-xl transition cursor-pointer">
+                                        <i class="fa-solid fa-xmark text-[11px]"></i>
+                                        <span>ক্যানসেল ও রিফান্ড</span>
+                                    </button>
+                                </form>
+                                {{ end }}
+
                                 <!-- Track Order -->
                                 <a 
                                     href="/track-order?q={{ .OrderNumber }}" 
