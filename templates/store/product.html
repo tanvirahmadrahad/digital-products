@@ -531,8 +531,11 @@
                     <!-- Header -->
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                         <div>
-                            <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                            <span x-show="selectedStock > 0" class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
                                 <i class="fa-solid fa-bolt mr-1 text-amber-500"></i> ইনস্ট্যান্ট অটো-ডেলিভারি
+                            </span>
+                            <span x-show="selectedStock <= 0" x-cloak class="text-[10px] font-black uppercase tracking-wider text-purple-800 bg-purple-50 px-2.5 py-1 rounded-full border border-purple-200">
+                                <i class="fa-solid fa-clock-rotate-left mr-1"></i> প্রি-অর্ডার (২৪ ঘণ্টার মধ্যে)
                             </span>
                             <h3 class="text-base sm:text-lg font-black text-slate-900 mt-1.5">অ্যাকাউন্ট থেকে অর্ডার নিশ্চিত করুন</h3>
                         </div>
@@ -618,9 +621,18 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2 text-[11px] text-slate-500">
+                    <div x-show="selectedStock > 0" class="flex items-center gap-2 text-[11px] text-slate-500">
                         <i class="fa-solid fa-circle-check text-emerald-600"></i>
                         <span>অর্ডার সম্পন্ন করার ১ সেকেন্ডের মধ্যে স্ক্রিনে ভল্ট ক্রেডেনশিয়াল দেখা যাবে।</span>
+                    </div>
+                    <div x-show="selectedStock <= 0" x-cloak class="bg-purple-50 border border-purple-200 rounded-xl p-3 text-[11px] text-purple-900 space-y-1">
+                        <p class="font-black text-purple-800 flex items-center gap-1.5">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                            <span>প্রি-অর্ডার ডেলিভারি বিবরণ:</span>
+                        </p>
+                        <p class="text-purple-700 leading-relaxed">
+                            অর্ডার কনফার্ম করার পর নতুন স্টক যুক্ত হওয়ামাত্র ড্যাশবোর্ড ও ইমেইলে অটোমেটিক ডেলিভারি হবে। এর কোনো নির্দিষ্ট ডেলিভারি টাইম নেই — সাধারণত <strong>২৪ ঘণ্টার মধ্যে</strong> ডেলিভারি দেওয়া হবে।
+                        </p>
                     </div>
 
                     <!-- Confirm Submit Button -->
