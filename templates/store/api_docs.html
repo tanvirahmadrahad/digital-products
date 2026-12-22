@@ -10,7 +10,7 @@
         </p>
 
         <div class="bg-slate-900 rounded-2xl p-4 text-xs font-mono text-slate-300 space-y-1">
-            <p><span class="text-slate-500">Base URL:</span> <span class="text-emerald-400 font-bold">http://127.0.0.1:8088/api/v1</span></p>
+            <p><span class="text-slate-500">Base URL:</span> <span class="text-emerald-400 font-bold">https://vpnstore.top/api/v1</span></p>
             <p><span class="text-slate-500">Authentication:</span> <span class="text-amber-400 font-bold">Header: X-API-KEY: YOUR_API_KEY</span></p>
         </div>
     </div>
@@ -23,7 +23,7 @@
             <span class="text-xs text-slate-400 ml-auto hidden sm:inline">সকল প্রোডাক্ট ও স্টক সংখ্যা</span>
         </div>
         <p class="text-xs text-slate-600">সকল সক্রিয় প্রোডাক্ট, তাদের সাব-প্ল্যান আইডি, রিসেলার মূল্য এবং বর্তমান উপলব্ধ স্টক সংখ্যা রিটার্ন করে।</p>
-        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -H "X-API-KEY: YOUR_API_KEY" http://127.0.0.1:8088/api/v1/products</pre>
+        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -H "X-API-KEY: YOUR_API_KEY" https://vpnstore.top/api/v1/products</pre>
     </div>
 
     <!-- Endpoint 2: Balance -->
@@ -34,7 +34,7 @@
             <span class="text-xs text-slate-400 ml-auto hidden sm:inline">রিসেলার ওয়ালেট ব্যালেন্স</span>
         </div>
         <p class="text-xs text-slate-600">আপনার বর্তমান অবশিষ্ট ওয়ালেট ব্যালেন্স (BDT) দেখায়।</p>
-        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -H "X-API-KEY: YOUR_API_KEY" http://127.0.0.1:8088/api/v1/balance</pre>
+        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -H "X-API-KEY: YOUR_API_KEY" https://vpnstore.top/api/v1/balance</pre>
     </div>
 
     <!-- Endpoint 3: Create Order -->
@@ -45,7 +45,7 @@
             <span class="text-xs text-slate-400 ml-auto hidden sm:inline">ইনস্ট্যান্ট স্টক ক্রয়</span>
         </div>
         <p class="text-xs text-slate-600">ওয়ালেট ব্যালেন্স থেকে স্বয়ংক্রিয়ভাবে টাকা কেটে ১ সেকেন্ডের মধ্যে লাইসেন্স বা আইডি:পাস ডেলিভারি করে।</p>
-        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -X POST http://127.0.0.1:8088/api/v1/orders \
+        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -X POST https://vpnstore.top/api/v1/orders \
   -H "X-API-KEY: YOUR_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"plan_id": 2, "customer_name": "Rahad", "customer_phone": "01700000000"}'</pre>
