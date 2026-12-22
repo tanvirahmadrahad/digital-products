@@ -42,10 +42,10 @@ func InitDB() *gorm.DB {
 			log.Fatalf("Failed to connect to Neon PostgreSQL: %v", err)
 		}
 		if sqlDB, dbErr := DB.DB(); dbErr == nil {
-			sqlDB.SetMaxIdleConns(5)
-			sqlDB.SetMaxOpenConns(25)
-			sqlDB.SetConnMaxLifetime(5 * time.Minute)
-			sqlDB.SetConnMaxIdleTime(2 * time.Minute)
+			sqlDB.SetMaxIdleConns(15)
+			sqlDB.SetMaxOpenConns(50)
+			sqlDB.SetConnMaxLifetime(10 * time.Minute)
+			sqlDB.SetConnMaxIdleTime(5 * time.Minute)
 		}
 	} else {
 		dbPath := "elevate_vault.db"

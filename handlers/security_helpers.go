@@ -95,3 +95,16 @@ func withStockLock(tx *gorm.DB) *gorm.DB {
 	}
 	return tx
 }
+
+// withRowLock applies FOR UPDATE row-level lock on PostgreSQL inside transactions
+func withRowLock(tx *gorm.DB) *gorm.DB {
+	if tx != nil && tx.Dialector != nil && tx.Dialector.Name() == "postgres" {
+		return tx.Clauses(clause.Locking{Strength: "UPDATE"})
+	}
+	return tx
+}
+
+// isFetchRequest checks if the client requested an instant AJAX JSON response instead of a full redirect
+func isFetchRequest(c *fiber.Ctx) bool {
+	return c.Get("X-Requested-With") == "fetch"
+}

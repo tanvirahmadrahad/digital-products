@@ -1,10 +1,11 @@
 <div class="space-y-6" x-data="{
     activeModal: null,
     selectedUser: null,
+    resetPassNotice: '',
     openSuspendModal(u) { this.selectedUser = u; this.activeModal = 'suspend'; },
     openUnsuspendModal(u) { this.selectedUser = u; this.activeModal = 'unsuspend'; },
-    openAddBalanceModal(u) { this.selectedUser = u; this.activeModal = 'addBalance'; },
-    openRemoveBalanceModal(u) { this.selectedUser = u; this.activeModal = 'removeBalance'; },
+    openAddBalanceModal(u) { const b = document.getElementById('bal-' + u.id); if (b) u.balance = b.innerText.replace('৳','').trim(); this.selectedUser = u; this.activeModal = 'addBalance'; },
+    openRemoveBalanceModal(u) { const b = document.getElementById('bal-' + u.id); if (b) u.balance = b.innerText.replace('৳','').trim(); this.selectedUser = u; this.activeModal = 'removeBalance'; },
     openResetPasswordModal(u) { this.selectedUser = u; this.activeModal = 'resetPassword'; },
     openDiscountModal(u) { this.selectedUser = u; this.activeModal = 'discount'; },
     openDeleteModal(u) { this.selectedUser = u; this.activeModal = 'delete'; },
@@ -35,6 +36,15 @@
                 <span>টেম্প মেইল ও ওটিপি টুল</span>
             </a>
         </div>
+    </div>
+
+    <!-- Instant AJAX Password Reset Result Banner -->
+    <div x-show="resetPassNotice" x-cloak class="bg-blue-50 border border-blue-200 text-blue-900 px-4 py-3 rounded-2xl text-xs font-bold flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+            <i class="fa-solid fa-key text-blue-600 text-sm"></i>
+            <span x-text="resetPassNotice" class="select-all"></span>
+        </div>
+        <button type="button" @click="resetPassNotice = ''" class="text-blue-400 hover:text-blue-700"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
     <!-- Feedback Alerts -->
@@ -153,7 +163,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
                     {{ range .Users }}
-                        <tr class="hover:bg-slate-50/80 transition {{ if .IsSuspended }}bg-red-50/30{{ end }}">
+                        <tr id="user-row-{{ .ID }}" class="hover:bg-slate-50/80 transition {{ if .IsSuspended }}bg-red-50/30{{ end }}">
                             <!-- 1. User Column -->
                             <td class="py-3.5 px-3">
                                 <div class="flex items-center gap-2.5">
@@ -181,7 +191,7 @@
                             </td>
 
                             <!-- 2. Role Column -->
-                            <td class="py-3.5 px-2.5">
+                            <td id="role-{{ .ID }}" class="py-3.5 px-2.5">
                                 {{ if eq .Role "admin" }}
                                     <span class="text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider bg-red-50 text-red-700 border border-red-200">
                                         Admin
@@ -202,7 +212,7 @@
 
                             <!-- 3. Wallet Column -->
                             <td class="py-3.5 px-2.5">
-                                <span class="text-xs sm:text-sm font-black text-emerald-600 block">৳{{ printf "%.2f" .WalletBalance }}</span>
+                                <span id="bal-{{ .ID }}" class="text-xs sm:text-sm font-black text-emerald-600 block">৳{{ printf "%.2f" .WalletBalance }}</span>
                             </td>
 
                             <!-- 4. Paid Column -->
@@ -223,7 +233,7 @@
                             </td>
 
                             <!-- 6. Flags Column -->
-                            <td class="py-3.5 px-2 font-mono text-[10px] text-slate-500">
+                            <td id="flags-{{ .ID }}" class="py-3.5 px-2 font-mono text-[10px] text-slate-500">
                                 {{ if .Flags }}
                                     <span class="text-slate-600 font-bold">{{ .Flags }}</span>
                                 {{ else }}
@@ -232,7 +242,7 @@
                             </td>
 
                             <!-- 7. Status Column -->
-                            <td class="py-3.5 px-2.5">
+                            <td id="status-{{ .ID }}" class="py-3.5 px-2.5">
                                 {{ if .IsSuspended }}
                                     <span class="inline-flex items-center gap-1 text-[9px] font-black bg-red-100 text-red-800 px-2 py-0.5 rounded border border-red-200">
                                         <i class="fa-solid fa-ban text-[8px]"></i>
@@ -283,6 +293,7 @@
                                     </button>
 
                                     <!-- Suspend / Unsuspend -->
+                                    <span id="sus-btn-wrap-{{ .ID }}">
                                     {{ if .IsSuspended }}
                                         <button 
                                             type="button" 
@@ -304,6 +315,7 @@
                                             <span>Suspend</span>
                                         </button>
                                     {{ end }}
+                                    </span>
 
                                     <!-- More Actions (Password Reset, Discount, Delete) -->
                                     <div class="relative" x-data="{ open: false }">
@@ -380,7 +392,30 @@
                 </div>
                 <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <form :action="'/admin/users/suspend/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+            <form @submit.prevent="
+                const fd = new FormData($el);
+                const u = selectedUser;
+                fetch('/admin/users/suspend/' + u.id, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd })
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.ok) {
+                            const row = document.getElementById('user-row-' + u.id);
+                            if (row) row.classList.add('bg-red-50/30');
+                            const st = document.getElementById('status-' + u.id);
+                            if (st) st.innerHTML = '<span class=\'inline-flex items-center gap-1 text-[9px] font-black bg-red-100 text-red-800 px-2 py-0.5 rounded border border-red-200\'><i class=\'fa-solid fa-ban text-[8px]\'></i><span>Suspended</span></span>';
+                            const wrap = document.getElementById('sus-btn-wrap-' + u.id);
+                            if (wrap) {
+                                wrap.innerHTML = '<button type=\'button\' class=\'p-1.5 px-2 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 rounded-lg text-xs font-bold transition flex items-center gap-1\'><i class=\'fa-solid fa-unlock text-[10px]\'></i><span>Unsuspend</span></button>';
+                                wrap.firstChild.onclick = () => openUnsuspendModal(u);
+                            }
+                            showAdminToast(d.message);
+                            closeModal();
+                            $el.reset();
+                        } else {
+                            showAdminToast(d.message || 'সাসপেন্ড করতে সমস্যা হয়েছে', true);
+                        }
+                    });
+            " class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">সাসপেন্ডের কারণ (Suspend Note):</label>
                     <textarea name="reason" required rows="3" placeholder="যেমন: পলিসি লঙ্ঘন, ফ্রড ট্রানজ্যাকশন, অথবা পেমেন্ট চার্জব্যাক..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-none focus:border-red-500"></textarea>
@@ -409,7 +444,30 @@
                 </div>
                 <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <form :action="'/admin/users/unsuspend/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+            <form @submit.prevent="
+                const fd = new FormData($el);
+                const u = selectedUser;
+                fetch('/admin/users/unsuspend/' + u.id, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd })
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.ok) {
+                            const row = document.getElementById('user-row-' + u.id);
+                            if (row) row.classList.remove('bg-red-50/30');
+                            const st = document.getElementById('status-' + u.id);
+                            if (st) st.innerHTML = '<span class=\'inline-flex items-center gap-1 text-[9px] font-black bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200\'><span class=\'w-1.5 h-1.5 rounded-full bg-emerald-500\'></span><span>Active</span></span>';
+                            const wrap = document.getElementById('sus-btn-wrap-' + u.id);
+                            if (wrap) {
+                                wrap.innerHTML = '<button type=\'button\' class=\'p-1.5 px-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-xs font-bold transition flex items-center gap-1\'><i class=\'fa-solid fa-ban text-[10px]\'></i><span>Suspend</span></button>';
+                                wrap.firstChild.onclick = () => openSuspendModal(u);
+                            }
+                            showAdminToast(d.message);
+                            closeModal();
+                            $el.reset();
+                        } else {
+                            showAdminToast(d.message || 'আনসাসপেন্ড করতে সমস্যা হয়েছে', true);
+                        }
+                    });
+            " class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">আনসাসপেন্ডের নোট (Unsuspend Note):</label>
                     <input type="text" name="note" placeholder="যেমন: কাস্টমার সাপোর্ট সমাধান হয়েছে..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-teal-500">
@@ -439,17 +497,20 @@
             </div>
             <form @submit.prevent="
                 const fd = new FormData($el);
-                fetch('/admin/users/add-balance/' + selectedUser.id, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd })
+                const u = selectedUser;
+                fetch('/admin/users/add-balance/' + u.id, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd })
                     .then(r => r.json())
                     .then(d => {
                         if (d.ok) {
-                            selectedUser.wallet_balance = d.new_balance;
-                            const el = document.getElementById('bal-' + selectedUser.id);
-                            if (el) el.innerText = '৳' + Number(d.new_balance).toFixed(2);
+                            const formatted = Number(d.new_balance).toFixed(2);
+                            u.balance = formatted;
+                            const el = document.getElementById('bal-' + u.id);
+                            if (el) el.innerText = '৳' + formatted;
+                            showAdminToast(d.message);
                             closeModal();
                             $el.reset();
                         } else {
-                            alert(d.message || 'ব্যালেন্স যোগ করতে সমস্যা হয়েছে');
+                            showAdminToast(d.message || 'ব্যালেন্স যোগ করতে সমস্যা হয়েছে', true);
                         }
                     });
             " class="space-y-4">
@@ -485,7 +546,25 @@
                 </div>
                 <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <form :action="'/admin/users/remove-balance/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+            <form @submit.prevent="
+                const fd = new FormData($el);
+                const u = selectedUser;
+                fetch('/admin/users/remove-balance/' + u.id, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd })
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.ok) {
+                            const formatted = Number(d.new_balance).toFixed(2);
+                            u.balance = formatted;
+                            const el = document.getElementById('bal-' + u.id);
+                            if (el) el.innerText = '৳' + formatted;
+                            showAdminToast(d.message);
+                            closeModal();
+                            $el.reset();
+                        } else {
+                            showAdminToast(d.message || 'ব্যালেন্স কাটতে সমস্যা হয়েছে', true);
+                        }
+                    });
+            " class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">কাটার পরিমাণ (Amount ৳):</label>
                     <input type="number" step="0.5" name="amount" required placeholder="যেমন: 50" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-black text-amber-600 outline-none focus:border-amber-500">
@@ -517,7 +596,22 @@
                 </div>
                 <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <form :action="'/admin/users/reset-password/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+            <form @submit.prevent="
+                const fd = new FormData($el);
+                const u = selectedUser;
+                fetch('/admin/users/reset-password/' + u.id, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd })
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.ok) {
+                            resetPassNotice = u.name + '-এর নতুন পাসওয়ার্ড: ' + d.new_password;
+                            showAdminToast(d.message);
+                            closeModal();
+                            $el.reset();
+                        } else {
+                            showAdminToast(d.message || 'পাসওয়ার্ড রিসেট ব্যর্থ হয়েছে', true);
+                        }
+                    });
+            " class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">নতুন পাসওয়ার্ড (New Password):</label>
                     <div class="relative">
@@ -548,7 +642,29 @@
                 </div>
                 <button @click="closeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <form :action="'/admin/users/discount/' + (selectedUser ? selectedUser.id : '')" method="POST" class="space-y-4">
+            <form @submit.prevent="
+                const fd = new FormData($el);
+                const u = selectedUser;
+                fetch('/admin/users/discount/' + u.id, { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: fd })
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.ok) {
+                            const rEl = document.getElementById('role-' + u.id);
+                            if (rEl) {
+                                let label = d.role === 'admin' ? 'Admin' : (d.role === 'reseller' ? 'Reseller' : 'Client');
+                                let cls = d.role === 'admin' ? 'bg-red-50 text-red-700 border-red-200' : (d.role === 'reseller' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-slate-100 text-slate-700 border-slate-200');
+                                rEl.innerHTML = '<span class=\'text-[9px] font-black px-2 py-0.5 rounded uppercase tracking-wider border ' + cls + '\'>' + label + '</span>' + (d.discount_percent > 0 ? '<span class=\'block text-[8px] font-bold text-emerald-600 mt-0.5\'>VIP -' + Math.round(d.discount_percent) + '% Off</span>' : '');
+                            }
+                            const fEl = document.getElementById('flags-' + u.id);
+                            if (fEl) fEl.innerHTML = d.flags ? '<span class=\'text-slate-600 font-bold\'></span>' : '<span class=\'text-slate-300\'>—</span>';
+                            if (fEl && d.flags) fEl.firstChild.textContent = d.flags;
+                            showAdminToast(d.message);
+                            closeModal();
+                        } else {
+                            showAdminToast(d.message || 'তথ্য আপডেট ব্যর্থ হয়েছে', true);
+                        }
+                    });
+            " class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">ভূমিকা (Role):</label>
                     <select name="role" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none">
@@ -592,7 +708,21 @@
                 <p>আপনি কি নিশ্চিতভাবে <span class="font-bold text-slate-900" x-text="selectedUser ? selectedUser.name : ''"></span> (<span class="text-slate-500 font-mono text-[11px]" x-text="selectedUser ? selectedUser.email : ''"></span>)-এর অ্যাকাউন্ট ও ডাটাবেজ রেকর্ড ডিলিট করতে চান?</p>
                 <p class="text-red-500 font-bold text-[11px]">⚠️ এই প্রক্রিয়াটি ফিরিয়ে আনা সম্ভব নয়।</p>
             </div>
-            <form :action="'/admin/users/delete/' + (selectedUser ? selectedUser.id : '')" method="POST" class="flex items-center justify-end gap-2 pt-2">
+            <form @submit.prevent="
+                const u = selectedUser;
+                fetch('/admin/users/delete/' + u.id, { method: 'POST', headers: { 'X-Requested-With': 'fetch' } })
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.ok) {
+                            const row = document.getElementById('user-row-' + u.id);
+                            if (row) row.remove();
+                            showAdminToast(d.message);
+                            closeModal();
+                        } else {
+                            showAdminToast(d.message || 'ইউজার ডিলিট ব্যর্থ হয়েছে', true);
+                        }
+                    });
+            " class="flex items-center justify-end gap-2 pt-2">
                 <button type="button" @click="closeModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">বাতিল</button>
                 <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-500 shadow-sm shadow-red-600/30">হ্যাঁ, অ্যাকাউন্ট ডিলিট করুন</button>
             </form>

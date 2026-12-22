@@ -49,15 +49,24 @@ func SettingsPage(c *fiber.Ctx) error {
 func SettingsUpdateProfile(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 	if user == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "লগইন করুন"})
+		}
 		return c.Redirect("/login")
 	}
 
 	name := strings.TrimSpace(c.FormValue("name"))
 	phone := strings.TrimSpace(c.FormValue("phone"))
 	if name == "" {
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "নাম খালি রাখা যাবে না"})
+		}
 		return c.Redirect("/settings?error=" + url.QueryEscape("নাম খালি রাখা যাবে না"))
 	}
 	if phone != "" && !isValidBDPhone(phone) {
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (01 দিয়ে শুরু)"})
+		}
 		return c.Redirect("/settings?error=" + url.QueryEscape("সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (01 দিয়ে শুরু)"))
 	}
 
@@ -66,12 +75,18 @@ func SettingsUpdateProfile(c *fiber.Ctx) error {
 		"phone": phone,
 	})
 	InvalidateUserCache(user.ID)
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "name": name, "phone": phone, "message": "প্রোফাইল তথ্য আপডেট হয়েছে!"})
+	}
 	return c.Redirect("/settings?success=" + url.QueryEscape("প্রোফাইল তথ্য আপডেট হয়েছে!"))
 }
 
 func SettingsUpdatePassword(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 	if user == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "লগইন করুন"})
+		}
 		return c.Redirect("/login")
 	}
 
@@ -80,37 +95,64 @@ func SettingsUpdatePassword(c *fiber.Ctx) error {
 	confirmPass := strings.TrimSpace(c.FormValue("confirm_password"))
 
 	if !database.CheckPassword(currentPass, user.Password) {
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "বর্তমান পাসওয়ার্ড সঠিক নয়"})
+		}
 		return c.Redirect("/settings?error=" + url.QueryEscape("বর্তমান পাসওয়ার্ড সঠিক নয়"))
 	}
 	if len(newPass) < 6 {
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে"})
+		}
 		return c.Redirect("/settings?error=" + url.QueryEscape("নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে"))
 	}
 	if newPass != confirmPass {
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "নতুন পাসওয়ার্ড দুটি মিলছে না"})
+		}
 		return c.Redirect("/settings?error=" + url.QueryEscape("নতুন পাসওয়ার্ড দুটি মিলছে না"))
 	}
 
 	database.DB.Model(&models.User{}).Where("id = ?", user.ID).Update("password", database.HashPassword(newPass))
 	InvalidateUserCache(user.ID)
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "message": "পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!"})
+	}
 	return c.Redirect("/settings?success=" + url.QueryEscape("পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!"))
 }
 
 func SettingsRequestEmailChange(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 	if user == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "লগইন করুন"})
+		}
 		return c.Redirect("/login")
 	}
 
 	newEmail := strings.ToLower(strings.TrimSpace(c.FormValue("new_email")))
 	if !isValidStrictGmail(newEmail) {
-		return c.Redirect("/settings?error=" + url.QueryEscape("শুধুমাত্র সঠিক @gmail.com দিতে হবে (+ বা . ছাড়া)"))
+		msg := "শুধুমাত্র সঠিক @gmail.com দিতে হবে (+ বা . ছাড়া)"
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": msg})
+		}
+		return c.Redirect("/settings?error=" + url.QueryEscape(msg))
 	}
 	if newEmail == strings.ToLower(user.Email) {
-		return c.Redirect("/settings?error=" + url.QueryEscape("নতুন ইমেইলটি আপনার বর্তমান ইমেইলের মতোই"))
+		msg := "নতুন ইমেইলটি আপনার বর্তমান ইমেইলের মতোই"
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": msg})
+		}
+		return c.Redirect("/settings?error=" + url.QueryEscape(msg))
 	}
 
 	var exists models.User
 	if database.DB.Where("LOWER(email) = ?", newEmail).First(&exists).Error == nil {
-		return c.Redirect("/settings?error=" + url.QueryEscape("এই ইমেইল দিয়ে ইতিমধ্যে অন্য একাউন্ট রয়েছে"))
+		msg := "এই ইমেইল দিয়ে ইতিমধ্যে অন্য একাউন্ট রয়েছে"
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": msg})
+		}
+		return c.Redirect("/settings?error=" + url.QueryEscape(msg))
 	}
 
 	token := randomToken(16)
@@ -130,7 +172,11 @@ func SettingsRequestEmailChange(c *fiber.Ctx) error {
 		</div>
 	`, user.Name, newEmail, verifyURL))
 
-	return c.Redirect("/settings?success=" + url.QueryEscape("নতুন ইমেইলে ভেরিফিকেশন লিংক পাঠানো হয়েছে! লিংকে ক্লিক করে ভেরিফাই করলেই ইমেইল পরিবর্তন হবে।"))
+	msg := "নতুন ইমেইলে ভেরিফিকেশন লিংক পাঠানো হয়েছে! লিংকে ক্লিক করে ভেরিফাই করলেই ইমেইল পরিবর্তন হবে।"
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "pending_email": newEmail, "message": msg})
+	}
+	return c.Redirect("/settings?success=" + url.QueryEscape(msg))
 }
 
 func SettingsVerifyEmailChange(c *fiber.Ctx) error {
@@ -157,46 +203,75 @@ func SettingsVerifyEmailChange(c *fiber.Ctx) error {
 func SettingsEnable2FA(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 	if user == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "লগইন করুন"})
+		}
 		return c.Redirect("/login")
 	}
 
 	code := strings.TrimSpace(c.FormValue("totp_code"))
 	if !VerifyTOTP(user.TwoFactorSecret, code) {
-		return c.Redirect("/settings?error=" + url.QueryEscape("৬-ডিজিটের 2FA কোডটি সঠিক নয়"))
+		msg := "৬-ডিজিটের 2FA কোডটি সঠিক নয়"
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": msg})
+		}
+		return c.Redirect("/settings?error=" + url.QueryEscape(msg))
 	}
 
 	database.DB.Model(&models.User{}).Where("id = ?", user.ID).Update("two_factor_enabled", true)
 	InvalidateUserCache(user.ID)
-	return c.Redirect("/settings?success=" + url.QueryEscape("টু-ফ্যাক্টর অথেনটিকেশন (2FA) সফলভাবে চালু হয়েছে!"))
+	msg := "টু-ফ্যাক্টর অথেনটিকেশন (2FA) সফলভাবে চালু হয়েছে!"
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "enabled": true, "message": msg})
+	}
+	return c.Redirect("/settings?success=" + url.QueryEscape(msg))
 }
 
 func SettingsDisable2FA(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 	if user == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "লগইন করুন"})
+		}
 		return c.Redirect("/login")
 	}
 
 	password := strings.TrimSpace(c.FormValue("password"))
 	if !database.CheckPassword(password, user.Password) {
-		return c.Redirect("/settings?error=" + url.QueryEscape("2FA বন্ধ করতে সঠিক পাসওয়ার্ড দিন"))
+		msg := "2FA বন্ধ করতে সঠিক পাসওয়ার্ড দিন"
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": msg})
+		}
+		return c.Redirect("/settings?error=" + url.QueryEscape(msg))
 	}
 
+	newSecret := generateTOTPSecret()
 	database.DB.Model(&models.User{}).Where("id = ?", user.ID).Updates(map[string]interface{}{
 		"two_factor_enabled": false,
-		"two_factor_secret":  "",
+		"two_factor_secret":  newSecret,
 	})
 	InvalidateUserCache(user.ID)
-	return c.Redirect("/settings?success=" + url.QueryEscape("টু-ফ্যাক্টর অথেনটিকেশন (2FA) বন্ধ করা হয়েছে।"))
+	msg := "টু-ফ্যাক্টর অথেনটিকেশন (2FA) বন্ধ করা হয়েছে।"
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "enabled": false, "message": msg})
+	}
+	return c.Redirect("/settings?success=" + url.QueryEscape(msg))
 }
 
 func SettingsRegenerateAPIKey(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 	if user == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "লগইন করুন"})
+		}
 		return c.Redirect("/login")
 	}
 
 	newKey := "edv_live_key_" + randomToken(16)
 	database.DB.Model(&models.User{}).Where("id = ?", user.ID).Update("api_key", newKey)
 	InvalidateUserCache(user.ID)
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "api_key": newKey, "message": "নতুন API Key জেনারেট হয়েছে! পুরনো Key বাতিল করা হয়েছে।"})
+	}
 	return c.Redirect("/settings?success=" + url.QueryEscape("নতুন API Key জেনারেট করা হয়েছে!"))
 }

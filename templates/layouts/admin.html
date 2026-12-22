@@ -5,11 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ .Title }}</title>
 
-    <!-- Fonts -->
+    <!-- Fonts (Non-blocking load) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript>
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    </noscript>
 
     <!-- Precompiled Tailwind CSS -->
     <link rel="stylesheet" href="/static/css/app.css">
@@ -150,7 +155,21 @@
         </main>
     </div>
 
+    <!-- Instant Admin Toast Notification -->
+    <div id="admin-toast" class="fixed bottom-5 right-5 z-[100] hidden items-center gap-2.5 px-4 py-3 rounded-2xl text-xs font-black shadow-2xl border transition-all duration-200 max-w-sm"></div>
+
     <script>
+        window.showAdminToast = function(msg, isError) {
+            const el = document.getElementById('admin-toast');
+            if (!el) return;
+            el.className = 'fixed bottom-5 right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-2xl text-xs font-black shadow-2xl border transition-all duration-200 max-w-sm ' +
+                (isError ? 'bg-red-600 text-white border-red-500' : 'bg-slate-900 text-emerald-300 border-emerald-500/40');
+            el.innerHTML = '<i class="fa-solid ' + (isError ? 'fa-circle-exclamation' : 'fa-circle-check') + '"></i><span></span>';
+            el.querySelector('span').textContent = msg;
+            clearTimeout(window._adminToastTimer);
+            window._adminToastTimer = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('flex'); }, 3500);
+        };
+
         (function() {
             const url = new URL(window.location.href);
             if (url.searchParams.has('success') || url.searchParams.has('error')) {

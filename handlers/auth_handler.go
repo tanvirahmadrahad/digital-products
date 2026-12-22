@@ -71,7 +71,7 @@ func GetCurrentUser(c *fiber.Ctx) *models.User {
 	}
 
 	userCacheMu.Lock()
-	userCache[uid] = cachedUserEntry{user: user, expiresAt: now.Add(20 * time.Second)}
+	userCache[uid] = cachedUserEntry{user: user, expiresAt: now.Add(2 * time.Minute)}
 	userCacheMu.Unlock()
 
 	return &user

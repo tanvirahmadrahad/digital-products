@@ -90,10 +90,17 @@ func main() {
 
 	// 3. Initialize Fiber App
 	app := fiber.New(fiber.Config{
-		Views:       engine,
-		ViewsLayout: "layouts/main",
-		AppName:     "Elevate Digital Vault v1.0",
+		Views:           engine,
+		ViewsLayout:     "layouts/main",
+		AppName:         "Elevate Digital Vault v1.0",
+		ReadBufferSize:  16384,
+		WriteBufferSize: 16384,
+		ReadTimeout:     15 * time.Second,
+		WriteTimeout:    15 * time.Second,
+		IdleTimeout:     60 * time.Second,
 	})
+	handlers.RegisterStoreApp(app)
+	go handlers.PrewarmStoreCache()
 
 	app.Use(recover.New())
 	app.Use(compress.New(compress.Config{

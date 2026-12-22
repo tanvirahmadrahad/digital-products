@@ -434,18 +434,29 @@ func AdminAddStock(c *fiber.Ctx) error {
 func AdminDeleteStock(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 
 	stockID := c.Params("id")
 	var stock models.Stock
+	deleted := false
 	if err := database.DB.First(&stock, stockID).Error; err == nil {
 		if !stock.IsSold {
 			database.DB.Delete(&stock)
 			InvalidateStoreCache()
+			deleted = true
 		}
 	}
 
+	if isFetchRequest(c) {
+		if !deleted {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "বিক্রিত বা অনুপস্থিত স্টক ডিলিট করা যাবে না"})
+		}
+		return c.JSON(fiber.Map{"ok": true, "id": stock.ID, "message": "স্টকটি সফলভাবে মুছে ফেলা হয়েছে।"})
+	}
 	return c.Redirect(c.Get("Referer", "/admin/stock-vault"))
 }
 
@@ -485,20 +496,42 @@ func AdminOrders(c *fiber.Ctx) error {
 	}, "layouts/admin")
 }
 
-// AdminApproveOrder approves pending payment and issues stock
+// AdminApproveOrder approves pending payment and issues stock idempotently
 func AdminApproveOrder(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 
 	orderID := c.Params("id")
+	tx := database.DB.Begin()
 	var order models.Order
-	if err := database.DB.Preload("ProductPlan.Product").First(&order, orderID).Error; err != nil {
+	if err := withRowLock(tx).Preload("ProductPlan.Product").First(&order, orderID).Error; err != nil {
+		tx.Rollback()
+		if isFetchRequest(c) {
+			return c.Status(404).JSON(fiber.Map{"ok": false, "message": "অর্ডার পাওয়া যায়নি"})
+		}
 		return c.Redirect("/admin/orders?error=অর্ডার+পাওয়া+যায়নি")
 	}
 
-	tx := database.DB.Begin()
+	if order.PaymentStatus == "paid" && order.OrderStatus == "completed" {
+		tx.Rollback()
+		if isFetchRequest(c) {
+			return c.JSON(fiber.Map{
+				"ok":                true,
+				"already_completed": true,
+				"order_id":          order.ID,
+				"order_status":      order.OrderStatus,
+				"delivered_payload": order.DeliveredPayload,
+				"message":           "অর্ডারটি ইতিমধ্যে সম্পন্ন হয়েছে।",
+			})
+		}
+		return c.Redirect("/admin/orders?success=অর্ডারটি+ইতিমধ্যে+সম্পন্ন+হয়েছে")
+	}
+
 	order.PaymentStatus = "paid"
 
 	// If auto delivery, assign available stock if not already assigned
@@ -537,6 +570,15 @@ func AdminApproveOrder(c *fiber.Ctx) error {
 	InvalidateStoreCache()
 	sendOrderEmailIfPossible(order)
 
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{
+			"ok":                true,
+			"order_id":          order.ID,
+			"order_status":      order.OrderStatus,
+			"delivered_payload": order.DeliveredPayload,
+			"message":           "অর্ডার অনুমোদিত এবং স্টক ডেলিভার হয়েছে!",
+		})
+	}
 	return c.Redirect("/admin/orders?success=অর্ডার+অনুমোদিত+এবং+স্টক+ডেলিভার+হয়েছে")
 }
 
@@ -745,6 +787,9 @@ func AdminUsers(c *fiber.Ctx) error {
 func AdminSuspendUser(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 	userID := c.Params("id")
@@ -755,10 +800,16 @@ func AdminSuspendUser(c *fiber.Ctx) error {
 
 	var user models.User
 	if err := database.DB.First(&user, userID).Error; err != nil {
+		if isFetchRequest(c) {
+			return c.Status(404).JSON(fiber.Map{"ok": false, "message": "ইউজার পাওয়া যায়নি"})
+		}
 		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
 	}
 
 	if user.Role == "admin" && user.ID == admin.ID {
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "নিজের এডমিন আইডি সাসপেন্ড করা সম্ভব নয়"})
+		}
 		return c.Redirect("/admin/users?error=নিজের+এডমিন+আইডি+সাসপেন্ড+করা+সম্ভব+নয়")
 	}
 
@@ -769,6 +820,10 @@ func AdminSuspendUser(c *fiber.Ctx) error {
 	database.DB.Save(&user)
 	InvalidateUserCache(user.ID)
 
+	msg := fmt.Sprintf("ইউজার %s-কে সাসপেন্ড করা হয়েছে।", user.Name)
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "id": user.ID, "suspended": true, "reason": reason, "message": msg})
+	}
 	return c.Redirect(fmt.Sprintf("/admin/users?success=ইউজার+%s-কে+সাসপেন্ড+করা+হয়েছে।+নোট:+%s", user.Name, reason))
 }
 
@@ -776,6 +831,9 @@ func AdminSuspendUser(c *fiber.Ctx) error {
 func AdminUnsuspendUser(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 	userID := c.Params("id")
@@ -783,6 +841,9 @@ func AdminUnsuspendUser(c *fiber.Ctx) error {
 
 	var user models.User
 	if err := database.DB.First(&user, userID).Error; err != nil {
+		if isFetchRequest(c) {
+			return c.Status(404).JSON(fiber.Map{"ok": false, "message": "ইউজার পাওয়া যায়নি"})
+		}
 		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
 	}
 
@@ -795,6 +856,9 @@ func AdminUnsuspendUser(c *fiber.Ctx) error {
 	msg := fmt.Sprintf("ইউজার %s-এর সাসপেনশন সফলভাবে প্রত্যাহার করা হয়েছে।", user.Name)
 	if note != "" {
 		msg += " নোট: " + note
+	}
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "id": user.ID, "suspended": false, "message": msg})
 	}
 	return c.Redirect("/admin/users?success=" + msg)
 }
@@ -862,10 +926,13 @@ func AdminAddUserBalance(c *fiber.Ctx) error {
 	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+ওয়ালেটে+৳%.2f+যোগ+করা+হয়েছে।+(নোট:+%s)", user.Name, amount, note))
 }
 
-// AdminRemoveUserBalance deducts funds from user wallet with mandatory audit note
+// AdminRemoveUserBalance deducts funds from user wallet atomically with mandatory audit note
 func AdminRemoveUserBalance(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 	userID := c.Params("id")
@@ -876,23 +943,39 @@ func AdminRemoveUserBalance(c *fiber.Ctx) error {
 	}
 
 	amount, err := strconv.ParseFloat(amountStr, 64)
-	if err != nil || amount <= 0 {
+	if err != nil || amount != amount || amount <= 0 {
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "সঠিক টাকার পরিমাণ দিন"})
+		}
 		return c.Redirect("/admin/users?error=সঠিক+টাকার+পরিমাণ+দিন")
 	}
 
 	var user models.User
 	if err := database.DB.First(&user, userID).Error; err != nil {
+		if isFetchRequest(c) {
+			return c.Status(404).JSON(fiber.Map{"ok": false, "message": "ইউজার পাওয়া যায়নি"})
+		}
 		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
 	}
 
 	if user.WalletBalance < amount {
 		amount = user.WalletBalance
 	}
+	if amount <= 0 {
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "ইউজারের ওয়ালেটে কোনো ব্যালেন্স নেই"})
+		}
+		return c.Redirect("/admin/users?error=ইউজারের+ওয়ালেটে+কোনো+ব্যালেন্স+নেই")
+	}
 
 	tx := database.DB.Begin()
-	user.WalletBalance -= amount
-	if err := tx.Save(&user).Error; err != nil {
+	res := tx.Model(&models.User{}).Where("id = ? AND wallet_balance >= ?", user.ID, amount).
+		Update("wallet_balance", gorm.Expr("wallet_balance - ?", amount))
+	if res.Error != nil || res.RowsAffected == 0 {
 		tx.Rollback()
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "ব্যালেন্স কাটা ব্যর্থ হয়েছে"})
+		}
 		return c.Redirect("/admin/users?error=ব্যালেন্স+কাটা+ব্যর্থ+হয়েছে")
 	}
 
@@ -907,6 +990,12 @@ func AdminRemoveUserBalance(c *fiber.Ctx) error {
 	tx.Commit()
 	InvalidateUserCache(user.ID)
 
+	var updated models.User
+	database.DB.Select("wallet_balance").First(&updated, user.ID)
+	msg := fmt.Sprintf("%s-এর ওয়ালেট থেকে ৳%.2f কেটে নেওয়া হয়েছে।", user.Name, amount)
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "id": user.ID, "new_balance": updated.WalletBalance, "message": msg})
+	}
 	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+ওয়ালেট+থেকে+৳%.2f+কেটে+নেওয়া+হয়েছে।+(নোট:+%s)", user.Name, amount, note))
 }
 
@@ -914,6 +1003,9 @@ func AdminRemoveUserBalance(c *fiber.Ctx) error {
 func AdminResetUserPassword(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 	userID := c.Params("id")
@@ -924,6 +1016,9 @@ func AdminResetUserPassword(c *fiber.Ctx) error {
 
 	var user models.User
 	if err := database.DB.First(&user, userID).Error; err != nil {
+		if isFetchRequest(c) {
+			return c.Status(404).JSON(fiber.Map{"ok": false, "message": "ইউজার পাওয়া যায়নি"})
+		}
 		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
 	}
 
@@ -942,6 +1037,9 @@ func AdminResetUserPassword(c *fiber.Ctx) error {
 		`, user.Name, newPassword))
 	}
 
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "id": user.ID, "new_password": newPassword, "message": fmt.Sprintf("%s-এর নতুন পাসওয়ার্ড (%s) সেট হয়েছে ও ইমেইল পাঠানো হয়েছে।", user.Name, newPassword)})
+	}
 	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+নতুন+পাসওয়ার্ড+রিসেট+করা+হয়েছে+এবং+ইমেইলে+পাঠানো+হয়েছে", user.Name))
 }
 
@@ -949,6 +1047,9 @@ func AdminResetUserPassword(c *fiber.Ctx) error {
 func AdminSetUserDiscount(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 	userID := c.Params("id")
@@ -958,6 +1059,9 @@ func AdminSetUserDiscount(c *fiber.Ctx) error {
 
 	var user models.User
 	if err := database.DB.First(&user, userID).Error; err != nil {
+		if isFetchRequest(c) {
+			return c.Status(404).JSON(fiber.Map{"ok": false, "message": "ইউজার পাওয়া যায়নি"})
+		}
 		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
 	}
 
@@ -966,7 +1070,7 @@ func AdminSetUserDiscount(c *fiber.Ctx) error {
 			user.DiscountPercent = d
 		}
 	}
-	if role != "" {
+	if role == "customer" || role == "reseller" || role == "admin" {
 		user.Role = role
 	}
 	if flags != "" {
@@ -975,6 +1079,16 @@ func AdminSetUserDiscount(c *fiber.Ctx) error {
 
 	database.DB.Save(&user)
 	InvalidateUserCache(user.ID)
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{
+			"ok":               true,
+			"id":               user.ID,
+			"role":             user.Role,
+			"discount_percent": user.DiscountPercent,
+			"flags":            user.Flags,
+			"message":          fmt.Sprintf("%s-এর রোল ও ডিসকাউন্ট তথ্য আপডেট হয়েছে।", user.Name),
+		})
+	}
 	return c.Redirect(fmt.Sprintf("/admin/users?success=%s-এর+রোল+ও+ডিসকাউন্ট+তথ্য+আপডেট+হয়েছে", user.Name))
 }
 
@@ -982,20 +1096,32 @@ func AdminSetUserDiscount(c *fiber.Ctx) error {
 func AdminDeleteUser(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 	userID := c.Params("id")
 	var user models.User
 	if err := database.DB.First(&user, userID).Error; err != nil {
+		if isFetchRequest(c) {
+			return c.Status(404).JSON(fiber.Map{"ok": false, "message": "ইউজার পাওয়া যায়নি"})
+		}
 		return c.Redirect("/admin/users?error=ইউজার+পাওয়া+যায়নি")
 	}
 
 	if user.Role == "admin" && user.ID == admin.ID {
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": "নিজের এডমিন অ্যাকাউন্ট ডিলিট করা যাবে না"})
+		}
 		return c.Redirect("/admin/users?error=নিজের+এডমিন+অ্যাকাউন্ট+ডিলিট+করা+যাবে+না")
 	}
 
 	database.DB.Delete(&user)
 	InvalidateUserCache(user.ID)
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "id": user.ID, "message": fmt.Sprintf("ইউজার %s-এর অ্যাকাউন্ট মুছে ফেলা হয়েছে।", user.Name)})
+	}
 	return c.Redirect(fmt.Sprintf("/admin/users?success=ইউজার+%s-এর+অ্যাকাউন্ট+সফলভাবে+মুছে+ফেলা+হয়েছে", user.Name))
 }
 
@@ -1406,6 +1532,9 @@ func AdminEditProduct(c *fiber.Ctx) error {
 func AdminToggleProduct(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 
@@ -1415,6 +1544,12 @@ func AdminToggleProduct(c *fiber.Ctx) error {
 		prod.IsActive = !prod.IsActive
 		database.DB.Save(&prod)
 		InvalidateStoreCache()
+		if isFetchRequest(c) {
+			return c.JSON(fiber.Map{"ok": true, "id": prod.ID, "is_active": prod.IsActive, "message": "প্রোডাক্ট স্ট্যাটাস পরিবর্তন হয়েছে"})
+		}
+	}
+	if isFetchRequest(c) {
+		return c.Status(404).JSON(fiber.Map{"ok": false, "message": "প্রোডাক্ট পাওয়া যায়নি"})
 	}
 	return c.Redirect("/admin/products?success=প্রোডাক্ট+স্ট্যাটাস+পরিবর্তন+হয়েছে")
 }
@@ -2039,6 +2174,9 @@ func AdminAddBanner(c *fiber.Ctx) error {
 func AdminToggleBanner(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 	id := c.Params("id")
@@ -2047,6 +2185,12 @@ func AdminToggleBanner(c *fiber.Ctx) error {
 		banner.IsActive = !banner.IsActive
 		database.DB.Save(&banner)
 		InvalidateStoreCache()
+		if isFetchRequest(c) {
+			return c.JSON(fiber.Map{"ok": true, "id": banner.ID, "is_active": banner.IsActive, "message": "ব্যানার স্ট্যাটাস আপডেট হয়েছে"})
+		}
+	}
+	if isFetchRequest(c) {
+		return c.Status(404).JSON(fiber.Map{"ok": false, "message": "ব্যানার পাওয়া যায়নি"})
 	}
 	return c.Redirect("/admin/banners?success=ব্যানার+স্ট্যাটাস+আপডেট+হয়েছে")
 }
@@ -2055,10 +2199,16 @@ func AdminToggleBanner(c *fiber.Ctx) error {
 func AdminDeleteBanner(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 	id := c.Params("id")
 	database.DB.Delete(&models.PromoBanner{}, id)
 	InvalidateStoreCache()
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{"ok": true, "id": id, "message": "ব্যানার ডিলিট করা হয়েছে"})
+	}
 	return c.Redirect("/admin/banners?success=ব্যানার+ডিলিট+করা+হয়েছে")
 }

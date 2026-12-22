@@ -63,7 +63,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 font-medium">
                     {{ range .Orders }}
-                        <tr class="hover:bg-slate-50/70 transition">
+                        <tr id="order-row-{{ .ID }}" class="hover:bg-slate-50/70 transition">
                             <td class="p-4 font-mono font-bold text-slate-800">
                                 {{ .OrderNumber }}
                                 <span class="block text-[10px] text-slate-400 font-normal">{{ .CreatedAt.Format "02 Jan 03:04 PM" }}</span>
@@ -83,7 +83,7 @@
                                     <span class="font-mono text-[10px] text-pink-600 bg-pink-50 px-1 rounded block mt-0.5">Trx: {{ .TransactionID }}</span>
                                 {{ end }}
                             </td>
-                            <td class="p-4">
+                            <td id="order-status-{{ .ID }}" class="p-4">
                                 {{ if eq .OrderStatus "preorder" }}
                                     <span class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-purple-100 text-purple-800 border border-purple-200">
                                         Pre-Order
@@ -98,17 +98,48 @@
                                     </span>
                                 {{ end }}
                             </td>
-                            <td class="p-4 max-w-xs truncate font-mono text-[11px] text-slate-600 select-all">
+                            <td id="order-payload-{{ .ID }}" class="p-4 max-w-xs truncate font-mono text-[11px] text-slate-600 select-all">
                                 {{ if .DeliveredPayload }}
                                     <span class="text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-200 block truncate" title="{{ .DeliveredPayload }}">{{ .DeliveredPayload }}</span>
                                 {{ else }}
                                     <span class="text-slate-300">নট ডেলিভারড</span>
                                 {{ end }}
                             </td>
-                            <td class="p-4 text-right">
+                            <td id="order-action-{{ .ID }}" class="p-4 text-right">
                                 {{ if ne .OrderStatus "completed" }}
-                                    <form action="/admin/orders/approve/{{ .ID }}" method="POST" class="inline">
-                                        <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-xs">
+                                    <form @submit.prevent="
+                                        const btn = $el.querySelector('button');
+                                        if (btn.disabled) return;
+                                        btn.disabled = true;
+                                        btn.innerText = 'প্রসেস হচ্ছে...';
+                                        fetch('/admin/orders/approve/{{ .ID }}', { method: 'POST', headers: { 'X-Requested-With': 'fetch' } })
+                                            .then(r => r.json())
+                                            .then(d => {
+                                                if (d.ok) {
+                                                    const st = document.getElementById('order-status-{{ .ID }}');
+                                                    if (st) st.innerHTML = '<span class=\'text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200\'>Completed</span>';
+                                                    if (d.delivered_payload) {
+                                                        const pEl = document.getElementById('order-payload-{{ .ID }}');
+                                                        if (pEl) {
+                                                            const sp = document.createElement('span');
+                                                            sp.className = 'text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-200 block truncate';
+                                                            sp.title = d.delivered_payload;
+                                                            sp.textContent = d.delivered_payload;
+                                                            pEl.replaceChildren(sp);
+                                                        }
+                                                    }
+                                                    const aEl = document.getElementById('order-action-{{ .ID }}');
+                                                    if (aEl) aEl.innerHTML = '<span class=\'text-emerald-600 font-bold text-xs\'><i class=\'fa-solid fa-check\'></i> সম্পন্ন</span>';
+                                                    showAdminToast(d.message);
+                                                } else {
+                                                    btn.disabled = false;
+                                                    btn.innerText = 'অনুমোদন ও ডেলিভার';
+                                                    showAdminToast(d.message || 'ত্রুটি হয়েছে', true);
+                                                }
+                                            })
+                                            .catch(() => { btn.disabled = false; btn.innerText = 'অনুমোদন ও ডেলিভার'; });
+                                    " class="inline">
+                                        <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer">
                                             অনুমোদন ও ডেলিভার
                                         </button>
                                     </form>

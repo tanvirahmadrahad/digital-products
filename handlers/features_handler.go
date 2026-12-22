@@ -75,22 +75,38 @@ func AdminBroadcastEmail(c *fiber.Ctx) error {
 func WalletCreateGift(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 	if user == nil {
+		if isFetchRequest(c) {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "লগইন করুন"})
+		}
 		return c.Redirect("/login")
 	}
 	amt, err := strconv.ParseFloat(strings.TrimSpace(c.FormValue("amount")), 64)
-	if err != nil || amt < 20 {
-		return c.Redirect("/wallet?error=" + url.QueryEscape("গিফট ভাউচার তৈরির সর্বনিম্ন পরিমাণ ৳২০"))
+	if err != nil || amt != amt || amt < 20 || amt > 100000 {
+		msg := "গিফট ভাউচারের পরিমাণ ৳২০ থেকে ৳১,০০,০০০-এর মধ্যে হতে হবে"
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": msg})
+		}
+		return c.Redirect("/wallet?error=" + url.QueryEscape(msg))
 	}
 	if user.WalletBalance < amt {
-		return c.Redirect("/wallet?error=" + url.QueryEscape("আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই"))
+		msg := "আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই"
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": msg})
+		}
+		return c.Redirect("/wallet?error=" + url.QueryEscape(msg))
 	}
 
 	code := "GIFT-" + strings.ToUpper(randomToken(4))
 	tx := database.DB.Begin()
-	if err := tx.Model(&models.User{}).Where("id = ? AND wallet_balance >= ?", user.ID, amt).
-		Update("wallet_balance", gorm.Expr("wallet_balance - ?", amt)).Error; err != nil {
+	res := tx.Model(&models.User{}).Where("id = ? AND wallet_balance >= ?", user.ID, amt).
+		Update("wallet_balance", gorm.Expr("wallet_balance - ?", amt))
+	if res.Error != nil || res.RowsAffected == 0 {
 		tx.Rollback()
-		return c.Redirect("/wallet?error=" + url.QueryEscape("ব্যালেন্স কাটতে সমস্যা হয়েছে"))
+		msg := "আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই"
+		if isFetchRequest(c) {
+			return c.Status(400).JSON(fiber.Map{"ok": false, "message": msg})
+		}
+		return c.Redirect("/wallet?error=" + url.QueryEscape(msg))
 	}
 	tx.Create(&models.RedeemCode{Code: code, Amount: amt, IsUsed: false})
 	tx.Create(&models.WalletTransaction{
@@ -104,7 +120,17 @@ func WalletCreateGift(c *fiber.Ctx) error {
 	tx.Commit()
 	InvalidateUserCache(user.ID)
 
-	return c.Redirect("/wallet?success=" + url.QueryEscape(fmt.Sprintf("গিফট ভাউচার তৈরি হয়েছে! কোড: %s (৳%.0f) — যেকোনো বন্ধুকে শেয়ার করুন।", code, amt)))
+	msg := fmt.Sprintf("গিফট ভাউচার তৈরি হয়েছে! কোড: %s (৳%.0f) — যেকোনো বন্ধুকে শেয়ার করুন।", code, amt)
+	if isFetchRequest(c) {
+		return c.JSON(fiber.Map{
+			"ok":          true,
+			"code":        code,
+			"amount":      amt,
+			"new_balance": user.WalletBalance - amt,
+			"message":     msg,
+		})
+	}
+	return c.Redirect("/wallet?success=" + url.QueryEscape(msg))
 }
 
 // TicketsPage renders customer support tickets

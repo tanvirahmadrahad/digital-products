@@ -1,14 +1,19 @@
 package handlers
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"html/template"
+	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"elevate-digital-vault/database"
@@ -67,21 +72,148 @@ var (
 	homeCacheMu      sync.RWMutex
 	homeCacheAt      time.Time
 	homeCacheData    fiber.Map
+	homeGuestHTML    []byte
 	homeCatalogCache []ProductJSON
+
 	productCacheMu   sync.RWMutex
 	productCache     = make(map[string]cachedProductEntry)
+	productGuestHTML = make(map[string]cachedHTMLPage)
+
+	stockCacheMu    sync.RWMutex
+	stockCountCache = make(map[uint]int64)
+	stockTotalCache = make(map[uint]int64)
+	stockCacheAt    time.Time
+	stockCacheFull  bool
+
+	storeAppRef   *fiber.App
+	prewarmActive atomic.Bool
 )
 
-// InvalidateStoreCache clears homepage, search, and product detail caches on catalog/stock changes
+type cachedHTMLPage struct {
+	html      []byte
+	expiresAt time.Time
+}
+
+// RegisterStoreApp registers the Fiber app instance for background cache pre-warming
+func RegisterStoreApp(app *fiber.App) {
+	storeAppRef = app
+}
+
+// getCachedStockCounts serves plan stock counts from memory (15m TTL) to eliminate Singapore DB RTTs on reads
+func getCachedStockCounts(planIDs []uint) (map[uint]int64, map[uint]int64) {
+	unsold := make(map[uint]int64, len(planIDs))
+	total := make(map[uint]int64, len(planIDs))
+	if len(planIDs) == 0 {
+		return unsold, total
+	}
+
+	stockCacheMu.RLock()
+	if stockCacheFull && time.Since(stockCacheAt) < 15*time.Minute {
+		for _, id := range planIDs {
+			unsold[id] = stockCountCache[id]
+			total[id] = stockTotalCache[id]
+		}
+		stockCacheMu.RUnlock()
+		return unsold, total
+	}
+	stockCacheMu.RUnlock()
+
+	freshUnsold, freshTotal := database.GetStockCountsByPlanIDs(planIDs)
+	stockCacheMu.Lock()
+	for _, id := range planIDs {
+		stockCountCache[id] = freshUnsold[id]
+		stockTotalCache[id] = freshTotal[id]
+	}
+	if stockCacheAt.IsZero() {
+		stockCacheAt = time.Now()
+	}
+	stockCacheMu.Unlock()
+	return freshUnsold, freshTotal
+}
+
+// PrewarmStoreCache warms all active products, batched stock counts, and guest storefront HTML in RAM
+func PrewarmStoreCache() {
+	if !prewarmActive.CompareAndSwap(false, true) {
+		return
+	}
+	defer prewarmActive.Store(false)
+
+	var products []models.Product
+	if err := database.DB.Where("is_active = ?", true).
+		Preload("Category").
+		Preload("Plans", func(db *gorm.DB) *gorm.DB {
+			return db.Where("is_active = ?", true).Order("sort_order asc")
+		}).
+		Order("sort_order asc, id asc").
+		Find(&products).Error; err == nil {
+
+		allPlanIDs := make([]uint, 0, len(products)*2)
+		newProductCache := make(map[string]cachedProductEntry, len(products))
+		expires := time.Now().Add(15 * time.Minute)
+		for _, p := range products {
+			newProductCache[p.Slug] = cachedProductEntry{product: p, expiresAt: expires}
+			for _, pl := range p.Plans {
+				allPlanIDs = append(allPlanIDs, pl.ID)
+			}
+		}
+
+		unsoldMap, totalMap := database.GetStockCountsByPlanIDs(allPlanIDs)
+		stockCacheMu.Lock()
+		stockCountCache = unsoldMap
+		stockTotalCache = totalMap
+		stockCacheAt = time.Now()
+		stockCacheFull = true
+		stockCacheMu.Unlock()
+
+		productCacheMu.Lock()
+		productCache = newProductCache
+		productCacheMu.Unlock()
+	}
+
+	// Warm HomePage cache + rendered guest HTML via Fiber's in-process handler if registered
+	if storeAppRef != nil {
+		req := httptest.NewRequest("GET", "/", nil)
+		resp, err := storeAppRef.Test(req, 15000)
+		if err == nil && resp != nil && resp.Body != nil {
+			_ = resp.Body.Close()
+		}
+		// Warm top product detail pages so first clicks respond in microseconds
+		for i, p := range products {
+			if i >= 12 {
+				break
+			}
+			pReq := httptest.NewRequest("GET", "/product/"+p.Slug, nil)
+			pResp, pErr := storeAppRef.Test(pReq, 10000)
+			if pErr == nil && pResp != nil && pResp.Body != nil {
+				_ = pResp.Body.Close()
+			}
+		}
+	}
+}
+
+// InvalidateStoreCache clears homepage, search, stock count, and product detail caches on catalog/stock changes
 func InvalidateStoreCache() {
 	homeCacheMu.Lock()
 	homeCacheData = nil
+	homeGuestHTML = nil
 	homeCatalogCache = nil
 	homeCacheMu.Unlock()
 
 	productCacheMu.Lock()
 	productCache = make(map[string]cachedProductEntry)
+	productGuestHTML = make(map[string]cachedHTMLPage)
 	productCacheMu.Unlock()
+
+	stockCacheMu.Lock()
+	stockCacheFull = false
+	stockCacheAt = time.Time{}
+	stockCountCache = make(map[uint]int64)
+	stockTotalCache = make(map[uint]int64)
+	stockCacheMu.Unlock()
+
+	if storeAppRef != nil {
+		go PrewarmStoreCache()
+	}
 }
 
 func sendOrderEmailIfPossible(order models.Order) {
@@ -90,7 +222,7 @@ func sendOrderEmailIfPossible(order models.Order) {
 	}
 	credBlock := ""
 	if order.DeliveredPayload != "" {
-		credBlock = fmt.Sprintf(`<div style="background:#0f172a;color:#34d399;padding:14px;border-radius:10px;font-family:monospace;white-space:pre-wrap;margin:14px 0;">%s</div>`, order.DeliveredPayload)
+		credBlock = fmt.Sprintf(`<div style="background:#0f172a;color:#34d399;padding:14px;border-radius:10px;font-family:monospace;white-space:pre-wrap;margin:14px 0;">%s</div>`, html.EscapeString(order.DeliveredPayload))
 	}
 	services.DispatchEmail(order.CustomerEmail, fmt.Sprintf("অর্ডার কনফার্মেশন #%s — Elevate Digital Vault", order.OrderNumber), fmt.Sprintf(`
 		<div style="font-family:sans-serif;max-width:540px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
@@ -98,9 +230,9 @@ func sendOrderEmailIfPossible(order models.Order) {
 			<p>হ্যালো %s, আপনার অর্ডারটি সফলভাবে গৃহীত হয়েছে।</p>
 			<p><strong>প্রোডাক্ট:</strong> %s (%s)<br><strong>পরিমাণ:</strong> %d<br><strong>মোট মূল্য:</strong> ৳%.2f<br><strong>স্ট্যাটাস:</strong> %s</p>
 			%s
-			<a href="https://digital-products-sand.vercel.app/order/invoice/%s" style="display:inline-block;background:#009b4d;color:#fff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:bold;">ইনভয়েস দেখুন</a>
+			<a href="https://vpnstore.top/order/invoice/%s" style="display:inline-block;background:#009b4d;color:#fff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:bold;">ইনভয়েস দেখুন</a>
 		</div>
-	`, order.OrderNumber, order.CustomerName, order.ProductName, order.PlanName, order.Quantity, order.TotalAmount, order.OrderStatus, credBlock, order.OrderNumber))
+	`, html.EscapeString(order.OrderNumber), html.EscapeString(order.CustomerName), html.EscapeString(order.ProductName), html.EscapeString(order.PlanName), order.Quantity, order.TotalAmount, html.EscapeString(order.OrderStatus), credBlock, url.PathEscape(order.OrderNumber)))
 }
 
 // HomePage renders the primary storefront with Category & Duration interactive hub
@@ -108,7 +240,15 @@ func HomePage(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 
 	homeCacheMu.RLock()
-	if homeCacheData != nil && time.Since(homeCacheAt) < 2*time.Minute {
+	if user == nil && len(homeGuestHTML) > 0 && time.Since(homeCacheAt) < 15*time.Minute {
+		htmlCopy := homeGuestHTML
+		homeCacheMu.RUnlock()
+		c.Set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
+		c.Set("Vary", "Cookie")
+		c.Type("html", "utf-8")
+		return c.Send(htmlCopy)
+	}
+	if homeCacheData != nil && time.Since(homeCacheAt) < 15*time.Minute {
 		cached := make(fiber.Map, len(homeCacheData)+1)
 		for k, v := range homeCacheData {
 			cached[k] = v
@@ -259,11 +399,32 @@ func HomePage(c *fiber.Ctx) error {
 		"WhatsApp":        database.GetSetting("whatsapp_number", "8801700000000"),
 	}
 
+	var builtGuestHTML []byte
+	if views := c.App().Config().Views; views != nil {
+		guestData := make(fiber.Map, len(baseData)+1)
+		for k, v := range baseData {
+			guestData[k] = v
+		}
+		guestData["User"] = nil
+		var buf bytes.Buffer
+		if err := views.Render(&buf, "store/index", guestData, "layouts/main"); err == nil {
+			builtGuestHTML = buf.Bytes()
+		}
+	}
+
 	homeCacheMu.Lock()
 	homeCacheData = baseData
+	homeGuestHTML = builtGuestHTML
 	homeCatalogCache = catalog
 	homeCacheAt = time.Now()
 	homeCacheMu.Unlock()
+
+	if user == nil && len(builtGuestHTML) > 0 {
+		c.Set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
+		c.Set("Vary", "Cookie")
+		c.Type("html", "utf-8")
+		return c.Send(builtGuestHTML)
+	}
 
 	renderData := make(fiber.Map, len(baseData)+1)
 	for k, v := range baseData {
@@ -340,9 +501,23 @@ func SearchAPI(c *fiber.Ctx) error {
 	return c.JSON(results)
 }
 
-// ProductDetail renders the product page with cached metadata & batched 1-query stock counts
+// ProductDetail renders the product page with cached metadata & cached stock counts
 func ProductDetail(c *fiber.Ctx) error {
 	slug := c.Params("slug")
+	user := GetCurrentUser(c)
+
+	if user == nil {
+		productCacheMu.RLock()
+		if entry, ok := productGuestHTML[slug]; ok && len(entry.html) > 0 && time.Now().Before(entry.expiresAt) {
+			htmlCopy := entry.html
+			productCacheMu.RUnlock()
+			c.Set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
+			c.Set("Vary", "Cookie")
+			c.Type("html", "utf-8")
+			return c.Send(htmlCopy)
+		}
+		productCacheMu.RUnlock()
+	}
 
 	var product models.Product
 	foundCached := false
@@ -369,23 +544,21 @@ func ProductDetail(c *fiber.Ctx) error {
 			return c.Redirect("/")
 		}
 		productCacheMu.Lock()
-		productCache[slug] = cachedProductEntry{product: product, expiresAt: time.Now().Add(60 * time.Second)}
+		productCache[slug] = cachedProductEntry{product: product, expiresAt: time.Now().Add(15 * time.Minute)}
 		productCacheMu.Unlock()
 	}
 
-	// Single batched GROUP BY query for all plans (replaces N+1 loop!)
+	// Served from 15m RAM stock count cache (falls back to 1 batched GROUP BY query if missing)
 	planIDs := make([]uint, len(product.Plans))
 	for i := range product.Plans {
 		planIDs[i] = product.Plans[i].ID
 	}
-	unsoldMap, _ := database.GetStockCountsByPlanIDs(planIDs)
+	unsoldMap, _ := getCachedStockCounts(planIDs)
 	for i := range product.Plans {
 		product.Plans[i].AvailableStockCount = unsoldMap[product.Plans[i].ID]
 	}
 
-	user := GetCurrentUser(c)
-
-	return c.Render("store/product", fiber.Map{
+	renderData := fiber.Map{
 		"Title":        product.Name + " — Elevate Digital Vault",
 		"Product":      product,
 		"User":         user,
@@ -398,7 +571,25 @@ func ProductDetail(c *fiber.Ctx) error {
 		"NagadNumber":  database.GetSetting("nagad_number", "01700-000000 (Personal)"),
 		"RocketNumber": database.GetSetting("rocket_number", "01700-000000-8 (Personal)"),
 		"BanglaQR":     database.GetSetting("bangla_qr_url", ""),
-	}, "layouts/main")
+	}
+
+	if user == nil {
+		if views := c.App().Config().Views; views != nil {
+			var buf bytes.Buffer
+			if err := views.Render(&buf, "store/product", renderData, "layouts/main"); err == nil {
+				htmlBytes := buf.Bytes()
+				productCacheMu.Lock()
+				productGuestHTML[slug] = cachedHTMLPage{html: htmlBytes, expiresAt: time.Now().Add(15 * time.Minute)}
+				productCacheMu.Unlock()
+				c.Set("Cache-Control", "public, max-age=15, stale-while-revalidate=60")
+				c.Set("Vary", "Cookie")
+				c.Type("html", "utf-8")
+				return c.Send(htmlBytes)
+			}
+		}
+	}
+
+	return c.Render("store/product", renderData, "layouts/main")
 }
 
 // CreateOrder processes checkout atomically
@@ -437,12 +628,22 @@ func CreateOrder(c *fiber.Ctx) error {
 
 	quantityStr := strings.TrimSpace(c.FormValue("quantity"))
 	quantity := 1
-	if q, err := strconv.Atoi(quantityStr); err == nil && q > 1 {
+	if quantityStr != "" {
+		q, err := strconv.Atoi(quantityStr)
+		if err != nil || q <= 0 {
+			return c.Status(400).SendString("সঠিক পরিমাণ (Quantity) প্রদান করুন।")
+		}
 		quantity = q
 	}
 
 	isSMM := plan.Product.Category.Slug == "social-service"
 	smmLink := strings.TrimSpace(c.FormValue("smm_link"))
+	if !isSMM && quantity > 100 {
+		return c.Status(400).SendString("একবারে সর্বোচ্চ ১০০টি অর্ডার করা যাবে।")
+	}
+	if isSMM && (quantity < 10 || quantity > 100000) {
+		return c.Status(400).SendString("SMM অর্ডারের পরিমাণ ১০ থেকে ১,০০,০০০-এর মধ্যে হতে হবে।")
+	}
 
 	// Validate available stock limit: allow pre-order if stock is 0 (skip for SMM API orders)
 	isPreorder := false
@@ -520,12 +721,13 @@ func CreateOrder(c *fiber.Ctx) error {
 		}
 	}
 
-	// Anti-Fraud check: if transactionID is provided, verify it has not been used before in paid/completed order or approved wallet deposit
+	// Anti-Fraud check: if transactionID is provided, verify it has not been used before (case-insensitive)
 	if transactionID != "" {
+		upperTrx := strings.ToUpper(transactionID)
 		var duplicateCount int64
-		database.DB.Model(&models.Order{}).Where("transaction_id = ? AND (payment_status = 'paid' OR order_status = 'completed')", transactionID).Count(&duplicateCount)
+		database.DB.Model(&models.Order{}).Where("UPPER(transaction_id) = ? AND (payment_status = 'paid' OR order_status = 'completed')", upperTrx).Count(&duplicateCount)
 		var duplicateWalletCount int64
-		database.DB.Model(&models.WalletTransaction{}).Where("trx_id = ? AND status = 'approved'", transactionID).Count(&duplicateWalletCount)
+		database.DB.Model(&models.WalletTransaction{}).Where("UPPER(trx_id) = ? AND status = 'approved'", upperTrx).Count(&duplicateWalletCount)
 		if duplicateCount > 0 || duplicateWalletCount > 0 {
 			var uid *uint
 			uEmail := ""
@@ -577,10 +779,11 @@ func CreateOrder(c *fiber.Ctx) error {
 	// If Wallet payment: deduct instantly and mark paid
 	if paymentMethod == "wallet" {
 		order.PaymentStatus = "paid"
-		if err := tx.Model(&models.User{}).Where("id = ?", user.ID).
-			Update("wallet_balance", gorm.Expr("wallet_balance - ?", totalAmount)).Error; err != nil {
+		deductRes := tx.Model(&models.User{}).Where("id = ? AND wallet_balance >= ?", user.ID, totalAmount).
+			Update("wallet_balance", gorm.Expr("wallet_balance - ?", totalAmount))
+		if deductRes.Error != nil || deductRes.RowsAffected == 0 {
 			tx.Rollback()
-			return c.Status(500).SendString("ওয়ালেট ব্যালেন্স কাটতে ব্যর্থ হয়েছে।")
+			return c.Redirect("/wallet?error=অপর্যাপ্ত+ওয়ালেট+ব্যালেন্স!+দয়া+করে+টাকা+যোগ+করুন")
 		}
 
 		// Record wallet transaction
@@ -597,9 +800,9 @@ func CreateOrder(c *fiber.Ctx) error {
 	// Auto delivery stock check (atomic FOR UPDATE SKIP LOCKED on PostgreSQL)
 	if plan.Product.DeliveryType == "auto" {
 		var stocks []models.Stock
-		if err := withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).
-			Order("id asc").Limit(quantity).Find(&stocks).Error; err == nil && len(stocks) == quantity {
-			
+		err := withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).
+			Order("id asc").Limit(quantity).Find(&stocks).Error
+		if err == nil && len(stocks) == quantity {
 			// If payment is paid (e.g. via wallet), mark stock sold right away!
 			if order.PaymentStatus == "paid" {
 				now := time.Now()
@@ -619,6 +822,10 @@ func CreateOrder(c *fiber.Ctx) error {
 				order.OrderStatus = "completed"
 				order.DeliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
 			}
+		} else if !isPreorder && !isSMM && order.PaymentStatus == "paid" {
+			// Concurrent buyer claimed remaining stock before our lock: refund/abort instead of taking payment with zero stock
+			tx.Rollback()
+			return c.Status(409).SendString("দুঃখিত! স্টক এই মুহূর্তে শেষ হয়ে গেছে। অনুগ্রহ করে পুনরায় চেষ্টা করুন।")
 		}
 	}
 
@@ -961,6 +1168,12 @@ func CartCheckout(c *fiber.Ctx) error {
 		} else {
 			subtotal = unitPrice * float64(actualQty)
 		}
+		if actualQty <= 0 || (!isSMM && actualQty > 100) || (isSMM && actualQty > 100000) {
+			return c.Status(400).JSON(fiber.Map{
+				"success": false,
+				"message": "অবৈধ পরিমাণ (Quantity) প্রদান করা হয়েছে।",
+			})
+		}
 		rawTotal += subtotal
 
 		validatedItems = append(validatedItems, ValidatedItem{
@@ -1017,13 +1230,14 @@ func CartCheckout(c *fiber.Ctx) error {
 	// Atomic DB transaction
 	tx := database.DB.Begin()
 
-	// Deduct wallet balance
-	if err := tx.Model(&models.User{}).Where("id = ?", user.ID).
-		Update("wallet_balance", gorm.Expr("wallet_balance - ?", finalTotal)).Error; err != nil {
+	// Deduct wallet balance atomically with wallet_balance >= finalTotal guard
+	deductRes := tx.Model(&models.User{}).Where("id = ? AND wallet_balance >= ?", user.ID, finalTotal).
+		Update("wallet_balance", gorm.Expr("wallet_balance - ?", finalTotal))
+	if deductRes.Error != nil || deductRes.RowsAffected == 0 {
 		tx.Rollback()
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(400).JSON(fiber.Map{
 			"success": false,
-			"message": "ওয়ালেট ব্যালেন্স কাটতে ব্যর্থ হয়েছে।",
+			"message": "অপর্যাপ্ত ওয়ালেট ব্যালেন্স! দয়া করে টাকা যোগ করুন।",
 		})
 	}
 

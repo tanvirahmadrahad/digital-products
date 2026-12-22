@@ -174,11 +174,12 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 		}
 	}
 
-	// Deduct balance
-	if err := tx.Model(&models.User{}).Where("id = ?", user.ID).
-		Update("wallet_balance", gorm.Expr("wallet_balance - ?", cost)).Error; err != nil {
+	// Deduct balance atomically with wallet_balance >= cost guard
+	deductRes := tx.Model(&models.User{}).Where("id = ? AND wallet_balance >= ?", user.ID, cost).
+		Update("wallet_balance", gorm.Expr("wallet_balance - ?", cost))
+	if deductRes.Error != nil || deductRes.RowsAffected == 0 {
 		tx.Rollback()
-		return c.Status(500).JSON(fiber.Map{"status": "error", "message": "Failed to deduct balance."})
+		return c.Status(400).JSON(fiber.Map{"status": "error", "message": "Insufficient wallet balance."})
 	}
 
 	orderNumber := fmt.Sprintf("API-%d-%s", time.Now().Unix()%1000000, strings.ToUpper(randomToken(2)))

@@ -109,13 +109,16 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 	senderPhone := strings.TrimSpace(c.FormValue("sender_phone"))
 
 	amount, err := strconv.ParseFloat(amountStr, 64)
+	if err != nil || amount != amount || amount > 500000 {
+		return c.Redirect("/wallet?error=সঠিক+টাকার+পরিমাণ+দিন+(সর্বোচ্চ+৫,০০,০০০+টাকা)")
+	}
 	if currency == "usdt" {
-		if err != nil || amount < 0.1 {
+		if amount < 0.1 {
 			return c.Redirect("/wallet?error=সর্বনিম্ন+ডিপোজিট+0.1+USDT")
 		}
 		amount = amount * 125.0 // 1 USDT = 125 BDT
 	} else {
-		if err != nil || amount < 20 {
+		if amount < 20 {
 			return c.Redirect("/wallet?error=সর্বনিম্ন+ডিপোজিট+২০+টাকা")
 		}
 	}
@@ -124,9 +127,10 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 		return c.Redirect("/wallet?error=ট্রানজেকশন+আইডি+ও+প্রেরকের+নম্বর+দিন")
 	}
 
-	// Anti-Fraud check: ensure TrxID hasn't been approved previously
+	// Anti-Fraud check: ensure TrxID hasn't been approved previously (case-insensitive)
+	upperTrx := strings.ToUpper(trxID)
 	var dupWalletCount int64
-	database.DB.Model(&models.WalletTransaction{}).Where("trx_id = ? AND status = 'approved'", trxID).Count(&dupWalletCount)
+	database.DB.Model(&models.WalletTransaction{}).Where("UPPER(trx_id) = ? AND status = 'approved'", upperTrx).Count(&dupWalletCount)
 	if dupWalletCount > 0 {
 		database.DB.Create(&models.SecurityAlert{
 			IPAddress:  c.IP(),
@@ -260,16 +264,20 @@ func WalletRedeemSubmit(c *fiber.Ctx) error {
 		return c.Redirect("/wallet?error=দুঃখিত!+ভাউচার+কোডটি+ভুল+অথবা+ইতিমধ্যে+ব্যবহৃত+হয়েছে।")
 	}
 
-	// Transaction to safely credit balance and mark code as used
+	// Atomic transaction to mark code used only if still unused (prevents race double-claim)
 	now := time.Now()
 	tx := database.DB.Begin()
 
-	redeem.IsUsed = true
-	redeem.UsedByID = &user.ID
-	redeem.UsedAt = &now
-	if err := tx.Save(&redeem).Error; err != nil {
+	claimRes := tx.Model(&models.RedeemCode{}).
+		Where("id = ? AND is_used = ?", redeem.ID, false).
+		Updates(map[string]interface{}{
+			"is_used":    true,
+			"used_by_id": &user.ID,
+			"used_at":    &now,
+		})
+	if claimRes.Error != nil || claimRes.RowsAffected == 0 {
 		tx.Rollback()
-		return c.Redirect("/wallet?error=ভাউচার+ক্লেম+করতে+সমস্যা+হয়েছে।")
+		return c.Redirect("/wallet?error=দুঃখিত!+ভাউচার+কোডটি+ইতিমধ্যে+ব্যবহৃত+হয়েছে।")
 	}
 
 	if err := tx.Model(&models.User{}).Where("id = ?", user.ID).
@@ -350,14 +358,18 @@ func ClaimRedeemCodeAPI(c *fiber.Ctx) error {
 	now := time.Now()
 	tx := database.DB.Begin()
 
-	redeem.IsUsed = true
-	redeem.UsedByID = &user.ID
-	redeem.UsedAt = &now
-	if err := tx.Save(&redeem).Error; err != nil {
+	claimRes := tx.Model(&models.RedeemCode{}).
+		Where("id = ? AND is_used = ?", redeem.ID, false).
+		Updates(map[string]interface{}{
+			"is_used":    true,
+			"used_by_id": &user.ID,
+			"used_at":    &now,
+		})
+	if claimRes.Error != nil || claimRes.RowsAffected == 0 {
 		tx.Rollback()
 		return c.JSON(fiber.Map{
 			"success": false,
-			"message": "ভাউচার ক্লেম করতে সমস্যা হয়েছে।",
+			"message": "দুঃখিত! ভাউচার কোডটি ইতিমধ্যে ব্যবহৃত হয়েছে।",
 		})
 	}
 

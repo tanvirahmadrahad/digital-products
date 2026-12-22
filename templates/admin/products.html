@@ -35,7 +35,7 @@
     <!-- Products Grid -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {{ range .Products }}
-            <div class="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between hover:border-emerald-500/40 transition">
+            <div x-data="{ active: {{ if .IsActive }}true{{ else }}false{{ end }}, busy: false }" class="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between hover:border-emerald-500/40 transition">
                 
                 <!-- Product Card Body -->
                 <div class="p-5 space-y-3">
@@ -47,7 +47,7 @@
                                 <h3 class="text-sm font-black text-slate-900 leading-tight">{{ .Name }}</h3>
                             </div>
                         </div>
-                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase shrink-0 {{ if .IsActive }}bg-emerald-100 text-emerald-800{{ else }}bg-slate-100 text-slate-500{{ end }}">
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase shrink-0" :class="active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'" x-text="active ? 'সক্রিয়' : 'বন্ধ'">
                             {{ if .IsActive }}সক্রিয়{{ else }}বন্ধ{{ end }}
                         </span>
                     </div>
@@ -116,13 +116,29 @@
                             <i class="fa-solid fa-pen-to-square"></i>
                         </button>
 
-                        <form action="/admin/products/toggle/{{ .ID }}" method="POST" onsubmit="return confirm('স্ট্যাটাস পরিবর্তন করতে চান?');">
+                        <form @submit.prevent="
+                            if (busy) return;
+                            busy = true;
+                            fetch('/admin/products/toggle/{{ .ID }}', { method: 'POST', headers: { 'X-Requested-With': 'fetch' } })
+                                .then(r => r.json())
+                                .then(d => {
+                                    busy = false;
+                                    if (d.ok) {
+                                        active = d.is_active;
+                                        showAdminToast(d.message);
+                                    } else {
+                                        showAdminToast(d.message || 'ত্রুটি হয়েছে', true);
+                                    }
+                                })
+                                .catch(() => { busy = false; });
+                        ">
                             <button 
                                 type="submit" 
-                                class="p-2 rounded-xl text-xs border transition {{ if .IsActive }}bg-red-50 text-red-600 border-red-200 hover:bg-red-100{{ else }}bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100{{ end }}"
-                                title="{{ if .IsActive }}বন্ধ করুন{{ else }}সক্রিয় করুন{{ end }}"
+                                :class="active ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100' : 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100'"
+                                class="p-2 rounded-xl text-xs border transition cursor-pointer"
+                                :title="active ? 'বন্ধ করুন' : 'সক্রিয় করুন'"
                             >
-                                <i class="fa-solid {{ if .IsActive }}fa-eye-slash{{ else }}fa-eye{{ end }}"></i>
+                                <i class="fa-solid" :class="active ? 'fa-eye-slash' : 'fa-eye'"></i>
                             </button>
                         </form>
                     </div>

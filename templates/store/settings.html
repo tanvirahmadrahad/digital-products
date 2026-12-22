@@ -30,8 +30,8 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-        <!-- 1. Profile Info (Collapsible Edit) -->
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4" x-data="{ editing: false }">
+        <!-- 1. Profile Info (Collapsible Edit + Instant Save) -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4" x-data="{ editing: false, name: '{{ .User.Name }}', phone: '{{ .User.Phone }}', busy: false }">
             <div class="flex items-center justify-between gap-2">
                 <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
                     <i class="fa-solid fa-id-card text-emerald-600"></i>
@@ -42,26 +42,41 @@
                 </button>
             </div>
             <div x-show="!editing" class="space-y-1.5 text-xs bg-slate-50 border border-slate-200 rounded-2xl p-4">
-                <p><span class="text-slate-500">নাম:</span> <strong class="text-slate-900">{{ .User.Name }}</strong></p>
-                <p><span class="text-slate-500">মোবাইল:</span> <strong class="text-slate-900">{{ if .User.Phone }}{{ .User.Phone }}{{ else }}যুক্ত করা হয়নি{{ end }}</strong></p>
+                <p><span class="text-slate-500">নাম:</span> <strong class="text-slate-900" x-text="name">{{ .User.Name }}</strong></p>
+                <p><span class="text-slate-500">মোবাইল:</span> <strong class="text-slate-900" x-text="phone || 'যুক্ত করা হয়নি'">{{ if .User.Phone }}{{ .User.Phone }}{{ else }}যুক্ত করা হয়নি{{ end }}</strong></p>
             </div>
-            <form x-show="editing" x-cloak action="/settings/profile" method="POST" class="space-y-3">
+            <form x-show="editing" x-cloak @submit.prevent="
+                if (busy) return;
+                busy = true;
+                fetch('/settings/profile', { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: new FormData($el) })
+                    .then(r => r.json())
+                    .then(d => {
+                        busy = false;
+                        if (d.ok) {
+                            name = d.name;
+                            phone = d.phone;
+                            editing = false;
+                            if (typeof showToast === 'function') showToast(d.message);
+                        } else {
+                            alert(d.message || 'আপডেট ব্যর্থ হয়েছে');
+                        }
+                    })
+                    .catch(() => { busy = false; });
+            " class="space-y-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">পূর্ণ নাম:</label>
-                    <input type="text" name="name" value="{{ .User.Name }}" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-[#009b4d]">
+                    <input type="text" name="name" :value="name" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-[#009b4d]">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">মোবাইল নম্বর (01 দিয়ে ১১ ডিজিট):</label>
-                    <input type="tel" name="phone" value="{{ .User.Phone }}" maxlength="11" pattern="01[0-9]{9}" placeholder="017XXXXXXXX" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-[#009b4d]">
+                    <input type="tel" name="phone" :value="phone" maxlength="11" pattern="01[0-9]{9}" placeholder="017XXXXXXXX" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-[#009b4d]">
                 </div>
-                <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer">
-                    তথ্য সেভ করুন
-                </button>
+                <button type="submit" :disabled="busy" class="bg-[#009b4d] hover:bg-[#00753a] disabled:opacity-60 text-white px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer" x-text="busy ? 'সেভ হচ্ছে...' : 'তথ্য সেভ করুন'"></button>
             </form>
         </div>
 
-        <!-- 2. Email Change (Collapsible) -->
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4" x-data="{ openEmail: false }">
+        <!-- 2. Email Change (Collapsible + Instant Send) -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4" x-data="{ openEmail: false, pendingEmail: '{{ .User.PendingEmail }}', busy: false }">
             <div class="flex items-center justify-between gap-2">
                 <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
                     <i class="fa-solid fa-envelope-circle-check text-emerald-600"></i>
@@ -75,24 +90,37 @@
                 <span class="text-slate-500">বর্তমান ইমেইল:</span>
                 <strong class="text-slate-900 ml-1">{{ .User.Email }}</strong>
             </div>
-            {{ if .User.PendingEmail }}
-                <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3.5 py-2 text-[11px] font-bold">
-                    পেন্ডিং ইমেইল: <strong>{{ .User.PendingEmail }}</strong> — ভেরিফাই লিংকে ক্লিক করলে এটি আপডেট হবে।
-                </div>
-            {{ end }}
-            <form x-show="openEmail" x-cloak action="/settings/email" method="POST" class="space-y-3">
+            <div x-show="pendingEmail" x-cloak class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3.5 py-2 text-[11px] font-bold">
+                পেন্ডিং ইমেইল: <strong x-text="pendingEmail"></strong> — ভেরিফাই লিংকে ক্লিক করলে এটি আপডেট হবে।
+            </div>
+            <form x-show="openEmail" x-cloak @submit.prevent="
+                if (busy) return;
+                busy = true;
+                fetch('/settings/email', { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: new FormData($el) })
+                    .then(r => r.json())
+                    .then(d => {
+                        busy = false;
+                        if (d.ok) {
+                            pendingEmail = d.pending_email;
+                            openEmail = false;
+                            $el.reset();
+                            if (typeof showToast === 'function') showToast(d.message);
+                        } else {
+                            alert(d.message || 'সমস্যা হয়েছে');
+                        }
+                    })
+                    .catch(() => { busy = false; });
+            " class="space-y-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">নতুন @gmail.com লিখুন (+ বা . ছাড়া):</label>
                     <input type="email" name="new_email" required pattern="[a-z0-9]{3,}@gmail\.com" placeholder="newuser@gmail.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-[#009b4d]">
                 </div>
-                <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer">
-                    ভেরিফিকেশন লিংক পাঠান
-                </button>
+                <button type="submit" :disabled="busy" class="bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer" x-text="busy ? 'পাঠানো হচ্ছে...' : 'ভেরিফিকেশন লিংক পাঠান'"></button>
             </form>
         </div>
 
-        <!-- 3. Password Change (Collapsible) -->
-        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4" x-data="{ openPass: false }">
+        <!-- 3. Password Change (Collapsible + Instant Save) -->
+        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4" x-data="{ openPass: false, busy: false }">
             <div class="flex items-center justify-between gap-2">
                 <h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
                     <i class="fa-solid fa-key text-emerald-600"></i>
@@ -103,7 +131,23 @@
                 </button>
             </div>
             <p x-show="!openPass" class="text-xs text-slate-500">নিরাপত্তার জন্য নিয়মিত পাসওয়ার্ড পরিবর্তন করুন।</p>
-            <form x-show="openPass" x-cloak action="/settings/password" method="POST" class="space-y-3">
+            <form x-show="openPass" x-cloak @submit.prevent="
+                if (busy) return;
+                busy = true;
+                fetch('/settings/password', { method: 'POST', headers: { 'X-Requested-With': 'fetch' }, body: new FormData($el) })
+                    .then(r => r.json())
+                    .then(d => {
+                        busy = false;
+                        if (d.ok) {
+                            $el.reset();
+                            openPass = false;
+                            if (typeof showToast === 'function') showToast(d.message);
+                        } else {
+                            alert(d.message || 'পাসওয়ার্ড পরিবর্তন ব্যর্থ হয়েছে');
+                        }
+                    })
+                    .catch(() => { busy = false; });
+            " class="space-y-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">বর্তমান পাসওয়ার্ড:</label>
                     <input type="password" name="current_password" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#009b4d]">
@@ -118,9 +162,7 @@
                         <input type="password" name="confirm_password" required minlength="6" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-[#009b4d]">
                     </div>
                 </div>
-                <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer">
-                    পাসওয়ার্ড আপডেট করুন
-                </button>
+                <button type="submit" :disabled="busy" class="bg-[#009b4d] hover:bg-[#00753a] disabled:opacity-60 text-white px-5 py-2.5 rounded-xl text-xs font-black transition cursor-pointer" x-text="busy ? 'আপডেট হচ্ছে...' : 'পাসওয়ার্ড আপডেট করুন'"></button>
             </form>
         </div>
 
@@ -187,7 +229,20 @@
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
             <a href="/api-docs" class="bg-slate-100 hover:bg-slate-200 text-slate-800 px-4 py-2.5 rounded-xl text-xs font-bold transition">API ডকস দেখুন</a>
-            <form action="/settings/api-key/regenerate" method="POST" class="inline" onsubmit="return confirm('নতুন API Key জেনারেট করলে পুরনো Key আর কাজ করবে না। নিশ্চিত?')">
+            <form @submit.prevent="
+                if (!confirm('নতুন API Key জেনারেট করলে পুরনো Key আর কাজ করবে না। নিশ্চিত?')) return;
+                fetch('/settings/api-key/regenerate', { method: 'POST', headers: { 'X-Requested-With': 'fetch' } })
+                    .then(r => r.json())
+                    .then(d => {
+                        if (d.ok) {
+                            apiKey = d.api_key;
+                            showKey = true;
+                            if (typeof showToast === 'function') showToast(d.message);
+                        } else {
+                            alert(d.message || 'সমস্যা হয়েছে');
+                        }
+                    });
+            " class="inline">
                 <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer transition">Revoke &amp; নতুন Key</button>
             </form>
         </div>

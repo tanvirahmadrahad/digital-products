@@ -1,9 +1,9 @@
-<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12 space-y-8">
 
     <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
         <div>
             <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Vault Balance</span>
-            <h1 class="text-3xl font-black text-slate-900 mt-1">৳{{ printf "%.2f" .User.WalletBalance }}</h1>
+            <h1 id="wallet-balance-display" class="text-3xl font-black text-slate-900 mt-1">৳{{ printf "%.2f" .User.WalletBalance }}</h1>
             <p class="text-xs text-slate-500 mt-1">যেকোনো ভিপিএন ও ডিজিটাল সার্ভিস মুহূর্তের মধ্যে কিনতে ওয়ালেট ব্যবহার করুন</p>
         </div>
 
@@ -315,16 +315,59 @@
         {{ end }}
     </div>
 
-</div>
-
-    <!-- Wallet-to-Gift Voucher Card -->
-    <div class="bg-gradient-to-br from-white to-amber-50/40 rounded-3xl border border-amber-200/80 p-6 sm:p-8 shadow-sm space-y-4">
+    <!-- Wallet-to-Gift Voucher Card (Instant Zero-Reload Creation) -->
+    <div x-data="{
+        loading: false,
+        giftCode: '',
+        giftMsg: '',
+        errMsg: '',
+        copied: false,
+        async createGift(form) {
+            if (this.loading) return;
+            this.loading = true;
+            this.errMsg = '';
+            try {
+                const res = await fetch('/wallet/create-gift', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'fetch' },
+                    body: new FormData(form)
+                });
+                const d = await res.json();
+                if (d.ok) {
+                    this.giftCode = d.code;
+                    this.giftMsg = d.message;
+                    const balEl = document.getElementById('wallet-balance-display');
+                    if (balEl && d.new_balance !== undefined) balEl.innerText = '৳' + Number(d.new_balance).toFixed(2);
+                    form.reset();
+                    if (typeof showToast === 'function') showToast(d.message);
+                } else {
+                    this.errMsg = d.message || 'ভাউচার তৈরি করতে সমস্যা হয়েছে';
+                }
+            } catch (e) {
+                this.errMsg = 'নেটওয়ার্ক ত্রুটি হয়েছে।';
+            } finally {
+                this.loading = false;
+            }
+        }
+    }" class="bg-gradient-to-br from-white to-amber-50/40 rounded-3xl border border-amber-200/80 p-6 sm:p-8 shadow-sm space-y-4">
         <div>
             <h3 class="text-base font-black text-slate-900">🎁 ওয়ালেট থেকে গিফট ভাউচার তৈরি করুন</h3>
             <p class="text-xs text-slate-500 mt-0.5">আপনার ওয়ালেট ব্যালেন্স থেকে গিফট কোড তৈরি করে যেকোনো বন্ধুকে পাঠান</p>
         </div>
-        <form action="/wallet/create-gift" method="POST" class="flex flex-col sm:flex-row gap-2.5">
-            <input type="number" name="amount" min="20" step="1" required placeholder="টাকার পরিমাণ লিখুন (সর্বনিম্ন ৳২০)" class="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-amber-500">
-            <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white px-6 py-2.5 rounded-xl text-xs font-black cursor-pointer shrink-0">গিফট কোড তৈরি করুন</button>
+        <div x-show="giftCode" x-cloak class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div class="font-bold text-emerald-900">
+                <span x-text="giftMsg"></span>
+                <code class="ml-1 bg-white px-2.5 py-1 rounded-lg border border-emerald-300 font-mono text-emerald-700 select-all" x-text="giftCode"></code>
+            </div>
+            <button type="button" @click="navigator.clipboard.writeText(giftCode); copied = true; setTimeout(() => copied = false, 2000)" class="px-3 py-1.5 rounded-xl bg-[#009b4d] text-white font-bold text-[11px] cursor-pointer shrink-0">
+                <span x-text="copied ? 'Copied!' : 'কোড কপি করুন'"></span>
+            </button>
+        </div>
+        <div x-show="errMsg" x-cloak class="bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-xl text-xs font-bold" x-text="errMsg"></div>
+        <form @submit.prevent="createGift($el)" class="flex flex-col sm:flex-row gap-2.5">
+            <input type="number" name="amount" min="20" max="100000" step="1" required placeholder="টাকার পরিমাণ লিখুন (সর্বনিম্ন ৳২০)" class="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-amber-500">
+            <button type="submit" :disabled="loading" class="bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white px-6 py-2.5 rounded-xl text-xs font-black cursor-pointer shrink-0" x-text="loading ? 'তৈরি হচ্ছে...' : 'গিফট কোড তৈরি করুন'"></button>
         </form>
     </div>
+
+</div>

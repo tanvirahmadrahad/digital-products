@@ -52,7 +52,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     {{ range .Banners }}
-                        <tr class="hover:bg-slate-50/70">
+                        <tr x-data="{ active: {{ if .IsActive }}true{{ else }}false{{ end }}, removed: false }" x-show="!removed" class="hover:bg-slate-50/70">
                             <td class="p-4 font-mono font-bold">{{ .SortOrder }}</td>
                             <td class="p-4">
                                 <span class="font-black text-slate-900 block">{{ .Title }}</span>
@@ -64,15 +64,24 @@
                                 <span class="text-slate-500">{{ .ButtonLink }}</span>
                             </td>
                             <td class="p-4">
-                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black {{ if .IsActive }}bg-emerald-100 text-emerald-800{{ else }}bg-slate-100 text-slate-500{{ end }}">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black" :class="active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'" x-text="active ? 'Active' : 'Hidden'">
                                     {{ if .IsActive }}Active{{ else }}Hidden{{ end }}
                                 </span>
                             </td>
                             <td class="p-4 text-right space-x-2">
-                                <form action="/admin/banners/toggle/{{ .ID }}" method="POST" class="inline">
+                                <form @submit.prevent="
+                                    fetch('/admin/banners/toggle/{{ .ID }}', { method: 'POST', headers: { 'X-Requested-With': 'fetch' } })
+                                        .then(r => r.json())
+                                        .then(d => { if (d.ok) { active = d.is_active; showAdminToast(d.message); } else { showAdminToast(d.message || 'ত্রুটি', true); } });
+                                " class="inline">
                                     <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">টগল</button>
                                 </form>
-                                <form action="/admin/banners/delete/{{ .ID }}" method="POST" class="inline" onsubmit="return confirm('নিশ্চিতভাবে ডিলিট করতে চান?')">
+                                <form @submit.prevent="
+                                    if (!confirm('নিশ্চিতভাবে ডিলিট করতে চান?')) return;
+                                    fetch('/admin/banners/delete/{{ .ID }}', { method: 'POST', headers: { 'X-Requested-With': 'fetch' } })
+                                        .then(r => r.json())
+                                        .then(d => { if (d.ok) { removed = true; showAdminToast(d.message); } else { showAdminToast(d.message || 'ত্রুটি', true); } });
+                                " class="inline">
                                     <button type="submit" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-bold cursor-pointer">ডিলিট</button>
                                 </form>
                             </td>
