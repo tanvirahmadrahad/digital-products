@@ -277,7 +277,7 @@ func HomePage(c *fiber.Ctx) error {
 // SearchAPI returns instant autocomplete search results (0 DB queries when catalog is cached)
 func SearchAPI(c *fiber.Ctx) error {
 	query := strings.ToLower(strings.TrimSpace(c.Query("q")))
-	if len(query) < 2 {
+	if len(query) < 1 {
 		return c.JSON([]fiber.Map{})
 	}
 

@@ -82,7 +82,7 @@
 
                 <!-- Dropdown Search Results -->
                 <div 
-                    x-show="open && (results.length > 0 || loading || (query.length >= 2 && results.length === 0))" 
+                    x-show="open && (results.length > 0 || loading || (query.length >= 1 && results.length === 0))" 
                     @click.outside="open = false" 
                     x-cloak 
                     class="absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 overflow-hidden animate-in fade-in slide-in-from-top-2"
@@ -822,7 +822,7 @@
                 loading: false,
                 results: [],
                 search() {
-                    if (this.query.trim().length < 2) {
+                    if (this.query.trim().length < 1) {
                         this.results = [];
                         this.loading = false;
                         return;
