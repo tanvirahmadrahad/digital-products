@@ -173,6 +173,8 @@ func main() {
 	// --- Authentication Routes ---
 	app.Get("/login", handlers.LoginPage)
 	app.Post("/login", authLimiter, handlers.LoginSubmit)
+	app.Get("/login/2fa", handlers.Login2FAPage)
+	app.Post("/login/2fa", authLimiter, handlers.Login2FASubmit)
 	app.Get("/register", handlers.RegisterPage)
 	app.Post("/register", authLimiter, handlers.RegisterSubmit)
 	app.Get("/verify-email", handlers.VerifyEmailHandler)
@@ -194,6 +196,14 @@ func main() {
 	app.Post("/wallet/redeem", authLimiter, handlers.WalletRedeemSubmit)
 	app.Post("/api/redeem/claim", authLimiter, handlers.ClaimRedeemCodeAPI)
 	app.Get("/referral", handlers.ReferralPage)
+	app.Get("/settings", handlers.SettingsPage)
+	app.Post("/settings/profile", handlers.SettingsUpdateProfile)
+	app.Post("/settings/password", authLimiter, handlers.SettingsUpdatePassword)
+	app.Post("/settings/email", authLimiter, handlers.SettingsRequestEmailChange)
+	app.Get("/settings/verify-email", handlers.SettingsVerifyEmailChange)
+	app.Post("/settings/2fa/enable", authLimiter, handlers.SettingsEnable2FA)
+	app.Post("/settings/2fa/disable", authLimiter, handlers.SettingsDisable2FA)
+	app.Post("/settings/api-key/regenerate", authLimiter, handlers.SettingsRegenerateAPIKey)
 
 	// --- Developer REST API v1 ---
 	api := app.Group("/api/v1", handlers.ApiAuthMiddleware)

@@ -17,8 +17,12 @@ type User struct {
 	ApiKey          string     `gorm:"size:100;uniqueIndex" json:"api_key"`
 	ReferralCode    string     `gorm:"size:50" json:"referral_code"`
 	Flags           string     `gorm:"size:100;default:'Verified'" json:"flags"` // e.g. "VerifiedGoogle", "Verified", "VIP", "Reseller"
-	IsEmailVerified bool       `gorm:"default:true" json:"is_email_verified"`
-	VerifyToken     string     `gorm:"size:100;index" json:"-"`
+	IsEmailVerified  bool       `gorm:"default:true" json:"is_email_verified"`
+	VerifyToken      string     `gorm:"size:100;index" json:"-"`
+	PendingEmail     string     `gorm:"size:150" json:"pending_email"`
+	EmailChangeToken string     `gorm:"size:100;index" json:"-"`
+	TwoFactorEnabled bool       `gorm:"default:false" json:"two_factor_enabled"`
+	TwoFactorSecret  string     `gorm:"size:64" json:"-"`
 	IsSuspended     bool       `gorm:"default:false;index" json:"is_suspended"`
 	SuspendedReason string     `gorm:"size:255" json:"suspended_reason"`
 	SuspendedAt     *time.Time `json:"suspended_at"`
@@ -253,7 +257,16 @@ type StockNotification struct {
 	ID            uint      `gorm:"primaryKey" json:"id"`
 	ProductPlanID uint      `gorm:"index;not null" json:"product_plan_id"`
 	ProductPlan   ProductPlan `gorm:"foreignKey:ProductPlanID" json:"product_plan,omitempty"`
-	Email         string    `gorm:"size:150;index;not null" json:"email"`
-	Notified      bool      `gorm:"default:false;index" json:"notified"`
-	CreatedAt     time.Time `json:"created_at"`
+	Email         string      `gorm:"size:150;index;not null" json:"email"`
+	Notified      bool        `gorm:"default:false;index" json:"notified"`
+	CreatedAt     time.Time   `json:"created_at"`
+}
+
+type LoginLog struct {
+	ID        uint      `gorm:"primaryKey" json:"id"`
+	UserID    uint      `gorm:"index;not null" json:"user_id"`
+	IPAddress string    `gorm:"size:60" json:"ip_address"`
+	UserAgent string    `gorm:"size:255" json:"user_agent"`
+	Status    string    `gorm:"size:30;default:'success'" json:"status"`
+	CreatedAt time.Time `json:"created_at"`
 }

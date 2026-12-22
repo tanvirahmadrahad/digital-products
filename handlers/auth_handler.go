@@ -135,6 +135,80 @@ func LoginSubmit(c *fiber.Ctx) error {
 		return c.Redirect("/verify-pending?email=" + url.QueryEscape(user.Email) + "&error=" + url.QueryEscape("আপনার ইমেইল এখনো ভেরিফাই করা হয়নি! নিচে থেকে ভেরিফিকেশন লিংক রিসেন্ড করুন।"))
 	}
 
+	ip := c.Get("CF-Connecting-IP")
+	if ip == "" {
+		ip = c.IP()
+	}
+	ua := c.Get("User-Agent")
+	if len(ua) > 250 {
+		ua = ua[:250]
+	}
+
+	if user.TwoFactorEnabled {
+		c.Cookie(&fiber.Cookie{
+			Name:     "vault_2fa_uid",
+			Value:    signUserID(user.ID),
+			Expires:  time.Now().Add(5 * time.Minute),
+			HTTPOnly: true,
+			Secure:   isHTTPSRequest(c),
+			SameSite: "Lax",
+		})
+		database.DB.Create(&models.LoginLog{UserID: user.ID, IPAddress: ip, UserAgent: ua, Status: "2fa_pending"})
+		return c.Redirect("/login/2fa?redirect=" + url.QueryEscape(redirectURL))
+	}
+
+	database.DB.Create(&models.LoginLog{UserID: user.ID, IPAddress: ip, UserAgent: ua, Status: "success"})
+	SetSessionCookie(c, user.ID, 7*24*time.Hour)
+
+	if user.Role == "admin" {
+		return c.Redirect("/admin/stock-vault")
+	}
+	if redirectURL != "" && strings.HasPrefix(redirectURL, "/") && !strings.HasPrefix(redirectURL, "//") {
+		return c.Redirect(redirectURL)
+	}
+	return c.Redirect("/dashboard")
+}
+
+func Login2FAPage(c *fiber.Ctx) error {
+	if _, ok := verifySignedUserID(c.Cookies("vault_2fa_uid")); !ok {
+		return c.Redirect("/login")
+	}
+	return c.Render("store/login_2fa", fiber.Map{
+		"Title":        "2FA ভেরিফিকেশন — Elevate Digital Vault",
+		"Redirect":     c.Query("redirect"),
+		"Error":        c.Query("error"),
+		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
+		"SiteTagline":  database.GetSetting("site_tagline", "১০০% পার্সোনাল রেডি অ্যাকাউন্ট ও আধুনিক অটোমেটেড সাবস্ক্রিপশন প্ল্যাটফর্ম"),
+		"SupportPhone": database.GetSetting("support_phone", "+880 1700-000000"),
+		"SupportEmail": database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
+		"WhatsApp":     database.GetSetting("whatsapp_number", "8801700000000"),
+	}, "layouts/main")
+}
+
+func Login2FASubmit(c *fiber.Ctx) error {
+	uid, ok := verifySignedUserID(c.Cookies("vault_2fa_uid"))
+	if !ok {
+		return c.Redirect("/login?error=" + url.QueryEscape("2FA সেশনের মেয়াদ শেষ হয়েছে, আবার লগইন করুন"))
+	}
+	var user models.User
+	if err := database.DB.First(&user, uid).Error; err != nil {
+		return c.Redirect("/login")
+	}
+	code := strings.TrimSpace(c.FormValue("totp_code"))
+	redirectURL := strings.TrimSpace(c.FormValue("redirect"))
+	if !VerifyTOTP(user.TwoFactorSecret, code) {
+		return c.Redirect("/login/2fa?redirect=" + url.QueryEscape(redirectURL) + "&error=" + url.QueryEscape("৬-ডিজিটের 2FA কোডটি সঠিক নয়"))
+	}
+	c.Cookie(&fiber.Cookie{Name: "vault_2fa_uid", Value: "", Expires: time.Now().Add(-1 * time.Hour), HTTPOnly: true})
+	ip := c.Get("CF-Connecting-IP")
+	if ip == "" {
+		ip = c.IP()
+	}
+	ua := c.Get("User-Agent")
+	if len(ua) > 250 {
+		ua = ua[:250]
+	}
+	database.DB.Create(&models.LoginLog{UserID: user.ID, IPAddress: ip, UserAgent: ua, Status: "success"})
 	SetSessionCookie(c, user.ID, 7*24*time.Hour)
 
 	if user.Role == "admin" {

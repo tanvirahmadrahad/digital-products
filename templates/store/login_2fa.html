@@ -1,0 +1,23 @@
+<div class="min-h-[75vh] py-12 px-4 flex items-center justify-center bg-slate-50">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-8 text-center space-y-5">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#009b4d] flex items-center justify-center text-2xl mx-auto">
+            <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+            <h1 class="text-xl font-black text-slate-900">টু-ফ্যাক্টর অথেনটিকেশন (2FA)</h1>
+            <p class="text-xs text-slate-500 mt-1">আপনার Authenticator অ্যাপ থেকে ৬-ডিজিটের কোডটি লিখুন</p>
+        </div>
+
+        {{ if .Error }}
+            <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-xl text-xs font-bold">{{ .Error }}</div>
+        {{ end }}
+
+        <form action="/login/2fa" method="POST" class="space-y-4">
+            <input type="hidden" name="redirect" value="{{ .Redirect }}">
+            <input type="text" name="totp_code" required maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="000000" class="w-full text-center tracking-[0.4em] font-mono text-xl font-black bg-slate-50 border border-slate-200 rounded-2xl py-3.5 outline-none focus:border-[#009b4d]">
+            <button type="submit" class="w-full bg-[#009b4d] hover:bg-[#00753a] text-white py-3 rounded-2xl font-black text-xs sm:text-sm shadow-lg transition cursor-pointer">
+                ভেরিফাই ও লগইন করুন
+            </button>
+        </form>
+    </div>
+</div>
