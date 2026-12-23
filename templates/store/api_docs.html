@@ -322,8 +322,14 @@ curl_close($ch);</pre>
                             <tr>
                                 <td class="px-4 py-2.5 font-mono font-bold text-slate-900">plan_id</td>
                                 <td class="px-4 py-2.5 font-mono text-slate-500">integer</td>
-                                <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-bold">Required</span></td>
-                                <td class="px-4 py-2.5"><code>GET /products</code> থেকে পাওয়া প্ল্যানের আইডি।</td>
+                                <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-bold">Required*</span></td>
+                                <td class="px-4 py-2.5"><code>GET /products</code> থেকে পাওয়া প্ল্যানের আইডি (অথবা <code>product_slug</code> দিন)।</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono font-bold text-slate-900">product_slug + plan_name</td>
+                                <td class="px-4 py-2.5 font-mono text-slate-500">string</td>
+                                <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">Alternative</span></td>
+                                <td class="px-4 py-2.5"><code>plan_id</code> ছাড়াই অর্ডার করতে যেমন <code>"product_slug": "nord-vpn", "plan_name": "30 Days"</code> দিন।</td>
                             </tr>
                             <tr>
                                 <td class="px-4 py-2.5 font-mono font-bold text-slate-900">quantity</td>

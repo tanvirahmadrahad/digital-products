@@ -47,6 +47,8 @@ func ApiAuthMiddleware(c *fiber.Ctx) error {
 }
 
 func ApiGetProducts(c *fiber.Ctx) error {
+	q := strings.ToLower(strings.TrimSpace(c.Query("q")))
+
 	var products []models.Product
 	database.DB.Where("is_active = ?", true).
 		Preload("Category").
@@ -67,6 +69,7 @@ func ApiGetProducts(c *fiber.Ctx) error {
 
 	type ProductOut struct {
 		ID           uint      `json:"product_id"`
+		Slug         string    `json:"slug"`
 		Name         string    `json:"name"`
 		Category     string    `json:"category"`
 		DeliveryType string    `json:"delivery_type"`
@@ -83,6 +86,12 @@ func ApiGetProducts(c *fiber.Ctx) error {
 
 	var output []ProductOut
 	for _, p := range products {
+		if q != "" {
+			haystack := strings.ToLower(p.Name + " " + p.Slug + " " + p.Category.Name)
+			if !strings.Contains(haystack, q) {
+				continue
+			}
+		}
 		var plansOut []PlanOut
 		for _, pl := range p.Plans {
 			stockCount := apiAvailMap[pl.ID]
@@ -98,6 +107,7 @@ func ApiGetProducts(c *fiber.Ctx) error {
 		}
 		output = append(output, ProductOut{
 			ID:           p.ID,
+			Slug:         p.Slug,
 			Name:         p.Name,
 			Category:     p.Category.Name,
 			DeliveryType: p.DeliveryType,
@@ -128,16 +138,18 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 
 	type OrderReq struct {
 		PlanID        uint   `json:"plan_id"`
+		ProductSlug   string `json:"product_slug"`
+		PlanName      string `json:"plan_name"`
 		Quantity      int    `json:"quantity"`
 		CustomerName  string `json:"customer_name"`
 		CustomerPhone string `json:"customer_phone"`
 	}
 
 	var req OrderReq
-	if err := c.BodyParser(&req); err != nil || req.PlanID == 0 {
+	if err := c.BodyParser(&req); err != nil || (req.PlanID == 0 && strings.TrimSpace(req.ProductSlug) == "") {
 		return c.Status(400).JSON(fiber.Map{
 			"status":  "error",
-			"message": "Invalid request payload. 'plan_id' is required.",
+			"message": "Invalid request payload. Provide 'plan_id' or 'product_slug'.",
 		})
 	}
 	qty := req.Quantity
@@ -175,11 +187,44 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 	}
 
 	var plan models.ProductPlan
-	if err := database.DB.Preload("Product").Where("id = ? AND is_active = ?", req.PlanID, true).First(&plan).Error; err != nil || !plan.Product.IsActive {
-		return c.Status(404).JSON(fiber.Map{
-			"status":  "error",
-			"message": "Product plan not found or inactive.",
-		})
+	if req.PlanID > 0 {
+		if err := database.DB.Preload("Product").Where("id = ? AND is_active = ?", req.PlanID, true).First(&plan).Error; err != nil || !plan.Product.IsActive {
+			return c.Status(404).JSON(fiber.Map{
+				"status":  "error",
+				"message": "Product plan not found or inactive.",
+			})
+		}
+	} else {
+		slug := strings.ToLower(strings.TrimSpace(req.ProductSlug))
+		var prod models.Product
+		if err := database.DB.Preload("Plans", "is_active = ?", true).Where("LOWER(slug) = ? AND is_active = ?", slug, true).First(&prod).Error; err != nil {
+			return c.Status(404).JSON(fiber.Map{
+				"status":  "error",
+				"message": "Product not found for given product_slug.",
+			})
+		}
+		targetPlan := strings.ToLower(strings.TrimSpace(req.PlanName))
+		var matched *models.ProductPlan
+		if targetPlan == "" && len(prod.Plans) == 1 {
+			matched = &prod.Plans[0]
+		} else {
+			for i := range prod.Plans {
+				pName := strings.ToLower(strings.TrimSpace(prod.Plans[i].Name))
+				pDur := strings.ToLower(strings.TrimSpace(prod.Plans[i].Duration))
+				if targetPlan != "" && (pName == targetPlan || pDur == targetPlan || strings.Contains(pName, targetPlan)) {
+					matched = &prod.Plans[i]
+					break
+				}
+			}
+		}
+		if matched == nil {
+			return c.Status(400).JSON(fiber.Map{
+				"status":  "error",
+				"message": "Matching plan not found. Provide 'plan_name' (e.g. '30 Days') or check GET /api/v1/products.",
+			})
+		}
+		plan = *matched
+		plan.Product = prod
 	}
 
 	// Unit cost is reseller price if available, else sale price
