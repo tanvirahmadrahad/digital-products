@@ -1,54 +1,508 @@
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10" x-data="{ lang: 'curl', copiedId: '', copyText(text, id) { navigator.clipboard.writeText(text); this.copiedId = id; setTimeout(() => { if (this.copiedId === id) this.copiedId = ''; }, 1800); } }">
 
-    <div class="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm space-y-3">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#009b4d] text-xs font-bold">
-            <i class="fa-solid fa-code"></i> REST API v1.0
-        </div>
-        <h1 class="text-2xl sm:text-3xl font-black text-slate-900">Elevate Vault Developer REST API</h1>
-        <p class="text-xs sm:text-sm text-slate-500 max-w-2xl leading-relaxed">
-            আপনার নিজস্ব টেলিগ্রাম বট, ডিসকর্ড বট বা ই-কমার্স সাইটে অটো-অর্ডারিং ও ডিজিটাল স্টক ডেলিভারি কানেক্ট করুন।
-        </p>
+    <!-- Hero Header -->
+    <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-3xl p-6 sm:p-10 text-white shadow-xl border border-slate-800 mb-8">
+        <div class="absolute -top-24 -right-24 w-72 h-72 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -left-24 w-72 h-72 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
-        <div class="bg-slate-900 rounded-2xl p-4 text-xs font-mono text-slate-300 space-y-1">
-            <p><span class="text-slate-500">Base URL:</span> <span class="text-emerald-400 font-bold">https://vpnstore.top/api/v1</span></p>
-            <p><span class="text-slate-500">Authentication:</span> <span class="text-amber-400 font-bold">Header: X-API-KEY: YOUR_API_KEY</span></p>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <div class="space-y-3 max-w-2xl">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-black uppercase tracking-wider">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>REST API v1.0 • Live</span>
+                </div>
+                <h1 class="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
+                    Elevate Vault <span class="text-emerald-400">Developer API</span>
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    আপনার টেলিগ্রাম বট, ডিসকর্ড বট, রিসেলার প্যানেল বা ই-কমার্স ওয়েবসাইটে ১ সেকেন্ডে অটো-অর্ডারিং ও ডিজিটাল স্টক ডেলিভারি কানেক্ট করুন।
+                </p>
+                <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                    <a href="/settings" class="inline-flex items-center gap-2 bg-[#009b4d] hover:bg-[#00753a] text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-lg shadow-emerald-900/40">
+                        <i class="fa-solid fa-key"></i>
+                        <span>API Key নিন (Settings)</span>
+                    </a>
+                    <a href="#endpoints" class="inline-flex items-center gap-2 bg-white/10 hover:bg-white/15 border border-white/15 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition">
+                        <i class="fa-solid fa-book-open"></i>
+                        <span>Endpoints দেখুন</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Base URL Box -->
+            <div class="bg-slate-950/70 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 sm:p-5 w-full lg:w-[390px] space-y-3 shrink-0">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Production Base URL</span>
+                    <button type="button" @click="copyText('https://vpnstore.top/api/v1', 'base')" class="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer">
+                        <i class="fa-solid" :class="copiedId === 'base' ? 'fa-check' : 'fa-copy'"></i>
+                        <span x-text="copiedId === 'base' ? 'Copied' : 'Copy'"></span>
+                    </button>
+                </div>
+                <div class="font-mono text-xs sm:text-sm font-bold text-emerald-300 bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 break-all">
+                    https://vpnstore.top/api/v1
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[11px] pt-1">
+                    <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-800">
+                        <span class="text-slate-400 block text-[10px]">Format</span>
+                        <span class="font-mono font-bold text-white">JSON (UTF-8)</span>
+                    </div>
+                    <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-800">
+                        <span class="text-slate-400 block text-[10px]">Currency</span>
+                        <span class="font-mono font-bold text-amber-300">BDT (৳)</span>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- Endpoint 1: Products -->
-    <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
-        <div class="flex items-center gap-3">
-            <span class="bg-emerald-100 text-emerald-800 font-black px-3 py-1 rounded-lg text-xs font-mono">GET</span>
-            <span class="font-mono text-xs sm:text-sm font-bold text-slate-800">/api/v1/products</span>
-            <span class="text-xs text-slate-400 ml-auto hidden sm:inline">সকল প্রোডাক্ট ও স্টক সংখ্যা</span>
-        </div>
-        <p class="text-xs text-slate-600">সকল সক্রিয় প্রোডাক্ট, তাদের সাব-প্ল্যান আইডি, রিসেলার মূল্য এবং বর্তমান উপলব্ধ স্টক সংখ্যা রিটার্ন করে।</p>
-        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -H "X-API-KEY: YOUR_API_KEY" https://vpnstore.top/api/v1/products</pre>
-    </div>
+    <!-- Main Layout: Sidebar + Content -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
 
-    <!-- Endpoint 2: Balance -->
-    <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
-        <div class="flex items-center gap-3">
-            <span class="bg-emerald-100 text-emerald-800 font-black px-3 py-1 rounded-lg text-xs font-mono">GET</span>
-            <span class="font-mono text-xs sm:text-sm font-bold text-slate-800">/api/v1/balance</span>
-            <span class="text-xs text-slate-400 ml-auto hidden sm:inline">রিসেলার ওয়ালেট ব্যালেন্স</span>
-        </div>
-        <p class="text-xs text-slate-600">আপনার বর্তমান অবশিষ্ট ওয়ালেট ব্যালেন্স (BDT) দেখায়।</p>
-        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -H "X-API-KEY: YOUR_API_KEY" https://vpnstore.top/api/v1/balance</pre>
-    </div>
+        <!-- Sticky Sidebar -->
+        <aside class="lg:col-span-3 lg:sticky lg:top-24 bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div>
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 mb-2">Getting Started</p>
+                <nav class="space-y-1 text-xs font-bold">
+                    <a href="#authentication" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-600 hover:bg-emerald-50 hover:text-[#009b4d] transition">
+                        <i class="fa-solid fa-shield-halved w-4 text-center"></i>
+                        <span>Authentication</span>
+                    </a>
+                    <a href="#errors" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-600 hover:bg-emerald-50 hover:text-[#009b4d] transition">
+                        <i class="fa-solid fa-triangle-exclamation w-4 text-center"></i>
+                        <span>Error Codes</span>
+                    </a>
+                </nav>
+            </div>
 
-    <!-- Endpoint 3: Create Order -->
-    <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
-        <div class="flex items-center gap-3">
-            <span class="bg-blue-100 text-blue-800 font-black px-3 py-1 rounded-lg text-xs font-mono">POST</span>
-            <span class="font-mono text-xs sm:text-sm font-bold text-slate-800">/api/v1/orders</span>
-            <span class="text-xs text-slate-400 ml-auto hidden sm:inline">ইনস্ট্যান্ট স্টক ক্রয়</span>
-        </div>
-        <p class="text-xs text-slate-600">ওয়ালেট ব্যালেন্স থেকে স্বয়ংক্রিয়ভাবে টাকা কেটে ১ সেকেন্ডের মধ্যে লাইসেন্স বা আইডি:পাস ডেলিভারি করে।</p>
-        <pre class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono overflow-x-auto">curl -X POST https://vpnstore.top/api/v1/orders \
+            <div class="border-t border-slate-100 pt-4">
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 mb-2">Endpoints</p>
+                <nav class="space-y-1 text-xs font-bold">
+                    <a href="#ep-products" class="flex items-center justify-between px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+                        <span class="font-mono text-[11px] truncate">/products</span>
+                        <span class="text-[9px] font-black px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">GET</span>
+                    </a>
+                    <a href="#ep-balance" class="flex items-center justify-between px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+                        <span class="font-mono text-[11px] truncate">/balance</span>
+                        <span class="text-[9px] font-black px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">GET</span>
+                    </a>
+                    <a href="#ep-create-order" class="flex items-center justify-between px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+                        <span class="font-mono text-[11px] truncate">/orders</span>
+                        <span class="text-[9px] font-black px-2 py-0.5 rounded bg-blue-100 text-blue-800">POST</span>
+                    </a>
+                    <a href="#ep-get-order" class="flex items-center justify-between px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+                        <span class="font-mono text-[11px] truncate">/orders/:id</span>
+                        <span class="text-[9px] font-black px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">GET</span>
+                    </a>
+                </nav>
+            </div>
+
+            <!-- Global Language Switcher -->
+            <div class="border-t border-slate-100 pt-4">
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 mb-2">Code Language</p>
+                <div class="grid grid-cols-2 gap-1.5 px-1">
+                    <button type="button" @click="lang = 'curl'" :class="lang === 'curl' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer">cURL</button>
+                    <button type="button" @click="lang = 'python'" :class="lang === 'python' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer">Python</button>
+                    <button type="button" @click="lang = 'node'" :class="lang === 'node' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer">Node.js</button>
+                    <button type="button" @click="lang = 'php'" :class="lang === 'php' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'" class="py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer">PHP</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Docs Content -->
+        <div id="endpoints" class="lg:col-span-9 space-y-6">
+
+            <!-- Authentication -->
+            <section id="authentication" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-lock"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-black text-slate-900">Authentication</h2>
+                        <p class="text-xs text-slate-500">প্রতিটি API রিকোয়েস্টে নিচের যেকোনো একটি হেডার পাঠাতে হবে।</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1.5">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">Recommended</span>
+                        <p class="font-mono text-xs font-bold text-slate-900 pt-1">X-API-KEY: YOUR_API_KEY</p>
+                        <p class="text-[11px] text-slate-500">সরাসরি কাস্টম হেডারে API কী পাঠান।</p>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1.5">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-600 bg-slate-200 px-2 py-0.5 rounded">Alternative</span>
+                        <p class="font-mono text-xs font-bold text-slate-900 pt-1">Authorization: Bearer YOUR_API_KEY</p>
+                        <p class="text-[11px] text-slate-500">স্ট্যান্ডার্ড Bearer টোকেন হেডারও সাপোর্ট করে।</p>
+                    </div>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+                    <i class="fa-solid fa-circle-info text-amber-600 mt-0.5 shrink-0"></i>
+                    <span>আপনার API কী কখনো পাবলিক GitHub বা ফ্রন্টএন্ড কোডে রাখবেন না। সন্দেহ হলে <a href="/settings" class="font-bold underline hover:text-amber-950">Settings</a> থেকে সাথে সাথে <strong>Regenerate / Revoke</strong> করে নিন।</span>
+                </div>
+            </section>
+
+            <!-- Endpoint 1: GET /products -->
+            <section id="ep-products" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="bg-emerald-100 text-emerald-800 font-black px-3 py-1 rounded-lg text-xs font-mono">GET</span>
+                    <h2 class="font-mono text-sm sm:text-base font-black text-slate-900">/api/v1/products</h2>
+                    <span class="text-xs text-slate-400 sm:ml-auto">সকল সক্রিয় প্রোডাক্ট ও স্টক</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    সকল সক্রিয় প্রোডাক্ট, তাদের ক্যাটাগরি, ডেলিভারি ধরন (`auto` / `manual`), প্রতিটি প্ল্যানের `plan_id`, খুচরা/রিসেলার মূল্য এবং লাইভ স্টক সংখ্যা রিটার্ন করে।
+                </p>
+
+                <!-- Code Tabs -->
+                <div class="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+                    <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950 border-b border-slate-800">
+                        <span class="text-[11px] font-mono font-bold text-slate-400">Request Example</span>
+                        <div class="flex items-center gap-1.5">
+                            <template x-for="t in ['curl','python','node','php']" :key="t">
+                                <button type="button" @click="lang = t" :class="lang === t ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase transition cursor-pointer" x-text="t"></button>
+                            </template>
+                        </div>
+                    </div>
+                    <pre x-show="lang === 'curl'" class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">curl -X GET "https://vpnstore.top/api/v1/products" \
+  -H "X-API-KEY: YOUR_API_KEY"</pre>
+                    <pre x-show="lang === 'python'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">import requests
+
+url = "https://vpnstore.top/api/v1/products"
+headers = {"X-API-KEY": "YOUR_API_KEY"}
+res = requests.get(url, headers=headers, timeout=15)
+print(res.json())</pre>
+                    <pre x-show="lang === 'node'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">const res = await fetch("https://vpnstore.top/api/v1/products", {
+  headers: { "X-API-KEY": "YOUR_API_KEY" }
+});
+const data = await res.json();
+console.log(data);</pre>
+                    <pre x-show="lang === 'php'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">&lt;?php
+$ch = curl_init("https://vpnstore.top/api/v1/products");
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_HTTPHEADER, ["X-API-KEY: YOUR_API_KEY"]);
+$response = curl_exec($ch);
+curl_close($ch);
+echo $response;</pre>
+                </div>
+
+                <!-- Response -->
+                <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <div class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-600">Response</span>
+                        <span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded font-mono">200 OK</span>
+                    </div>
+                    <pre class="p-4 text-xs font-mono text-slate-800 overflow-x-auto">{
+  "status": "success",
+  "products": [
+    {
+      "product_id": 1,
+      "name": "Nord VPN Premium",
+      "category": "Premium VPN",
+      "delivery_type": "auto",
+      "plans": [
+        {
+          "plan_id": 2,
+          "name": "30 Days",
+          "duration": "30 Days",
+          "regular_price": 200,
+          "retail_price": 150,
+          "reseller_price": 120,
+          "available_stock_count": 14
+        }
+      ]
+    }
+  ]
+}</pre>
+                </div>
+            </section>
+
+            <!-- Endpoint 2: GET /balance -->
+            <section id="ep-balance" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="bg-emerald-100 text-emerald-800 font-black px-3 py-1 rounded-lg text-xs font-mono">GET</span>
+                    <h2 class="font-mono text-sm sm:text-base font-black text-slate-900">/api/v1/balance</h2>
+                    <span class="text-xs text-slate-400 sm:ml-auto">ওয়ালেট ব্যালেন্স চেক</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    আপনার অ্যাকাউন্টের বর্তমান ওয়ালেট ব্যালেন্স (`BDT`) ও ইউজার তথ্য রিটার্ন করে।
+                </p>
+
+                <div class="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+                    <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950 border-b border-slate-800">
+                        <span class="text-[11px] font-mono font-bold text-slate-400">Request Example</span>
+                        <div class="flex items-center gap-1.5">
+                            <template x-for="t in ['curl','python','node','php']" :key="t">
+                                <button type="button" @click="lang = t" :class="lang === t ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase transition cursor-pointer" x-text="t"></button>
+                            </template>
+                        </div>
+                    </div>
+                    <pre x-show="lang === 'curl'" class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">curl -X GET "https://vpnstore.top/api/v1/balance" \
+  -H "X-API-KEY: YOUR_API_KEY"</pre>
+                    <pre x-show="lang === 'python'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">import requests
+
+res = requests.get(
+    "https://vpnstore.top/api/v1/balance",
+    headers={"X-API-KEY": "YOUR_API_KEY"},
+    timeout=15
+)
+print(res.json())</pre>
+                    <pre x-show="lang === 'node'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">const res = await fetch("https://vpnstore.top/api/v1/balance", {
+  headers: { "X-API-KEY": "YOUR_API_KEY" }
+});
+console.log(await res.json());</pre>
+                    <pre x-show="lang === 'php'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">&lt;?php
+$ch = curl_init("https://vpnstore.top/api/v1/balance");
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_HTTPHEADER, ["X-API-KEY: YOUR_API_KEY"]);
+echo curl_exec($ch);
+curl_close($ch);</pre>
+                </div>
+
+                <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <div class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-600">Response</span>
+                        <span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded font-mono">200 OK</span>
+                    </div>
+                    <pre class="p-4 text-xs font-mono text-slate-800 overflow-x-auto">{
+  "status": "success",
+  "user_id": 12,
+  "name": "Demo Partner",
+  "email": "partner@gmail.com",
+  "wallet_balance": 1540.00,
+  "currency": "BDT"
+}</pre>
+                </div>
+            </section>
+
+            <!-- Endpoint 3: POST /orders -->
+            <section id="ep-create-order" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="bg-blue-100 text-blue-800 font-black px-3 py-1 rounded-lg text-xs font-mono">POST</span>
+                    <h2 class="font-mono text-sm sm:text-base font-black text-slate-900">/api/v1/orders</h2>
+                    <span class="text-xs text-slate-400 sm:ml-auto">ইনস্ট্যান্ট অর্ডার তৈরি</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    ওয়ালেট ব্যালেন্স থেকে টাকা কেটে (রিসেলার মূল্য থাকলে রিসেলার মূল্য, না থাকলে খুচরা মূল্য) সাথে সাথে স্টক থেকে আইডি:পাস বা লাইসেন্স ডেলিভারি করে। `manual` ডেলিভারি প্রোডাক্টের ক্ষেত্রে অর্ডার স্ট্যাটাস `processing` হয়।
+                </p>
+
+                <!-- Parameters Table -->
+                <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider">
+                            <tr>
+                                <th class="px-4 py-2.5 font-black">Parameter</th>
+                                <th class="px-4 py-2.5 font-black">Type</th>
+                                <th class="px-4 py-2.5 font-black">Required</th>
+                                <th class="px-4 py-2.5 font-black">Description</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700">
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono font-bold text-slate-900">plan_id</td>
+                                <td class="px-4 py-2.5 font-mono text-slate-500">integer</td>
+                                <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-bold">Required</span></td>
+                                <td class="px-4 py-2.5"><code>GET /products</code> থেকে পাওয়া প্ল্যানের আইডি।</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono font-bold text-slate-900">customer_name</td>
+                                <td class="px-4 py-2.5 font-mono text-slate-500">string</td>
+                                <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">Optional</span></td>
+                                <td class="px-4 py-2.5">খালি রাখলে আপনার অ্যাকাউন্টের নাম ব্যবহার হবে।</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono font-bold text-slate-900">customer_phone</td>
+                                <td class="px-4 py-2.5 font-mono text-slate-500">string</td>
+                                <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">Optional</span></td>
+                                <td class="px-4 py-2.5">খালি রাখলে আপনার অ্যাকাউন্টের নম্বর ব্যবহার হবে।</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+                    <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950 border-b border-slate-800">
+                        <span class="text-[11px] font-mono font-bold text-slate-400">Request Example</span>
+                        <div class="flex items-center gap-1.5">
+                            <template x-for="t in ['curl','python','node','php']" :key="t">
+                                <button type="button" @click="lang = t" :class="lang === t ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase transition cursor-pointer" x-text="t"></button>
+                            </template>
+                        </div>
+                    </div>
+                    <pre x-show="lang === 'curl'" class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">curl -X POST "https://vpnstore.top/api/v1/orders" \
   -H "X-API-KEY: YOUR_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"plan_id": 2, "customer_name": "Rahad", "customer_phone": "01700000000"}'</pre>
-    </div>
+                    <pre x-show="lang === 'python'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">import requests
 
+payload = {
+    "plan_id": 2,
+    "customer_name": "Rahad",
+    "customer_phone": "01700000000"
+}
+res = requests.post(
+    "https://vpnstore.top/api/v1/orders",
+    headers={"X-API-KEY": "YOUR_API_KEY"},
+    json=payload,
+    timeout=15
+)
+print(res.json())</pre>
+                    <pre x-show="lang === 'node'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">const res = await fetch("https://vpnstore.top/api/v1/orders", {
+  method: "POST",
+  headers: {
+    "X-API-KEY": "YOUR_API_KEY",
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({
+    plan_id: 2,
+    customer_name: "Rahad",
+    customer_phone: "01700000000"
+  })
+});
+console.log(await res.json());</pre>
+                    <pre x-show="lang === 'php'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">&lt;?php
+$ch = curl_init("https://vpnstore.top/api/v1/orders");
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_POST, true);
+curl_setopt($ch, CURLOPT_HTTPHEADER, [
+    "X-API-KEY: YOUR_API_KEY",
+    "Content-Type: application/json"
+]);
+curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
+    "plan_id" => 2,
+    "customer_name" => "Rahad",
+    "customer_phone" => "01700000000"
+]));
+echo curl_exec($ch);
+curl_close($ch);</pre>
+                </div>
+
+                <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <div class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-600">Response</span>
+                        <span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded font-mono">200 OK</span>
+                    </div>
+                    <pre class="p-4 text-xs font-mono text-slate-800 overflow-x-auto">{
+  "status": "success",
+  "message": "Order created successfully.",
+  "order_number": "API-824193-AB",
+  "product_name": "Nord VPN Premium",
+  "plan_name": "30 Days",
+  "cost": 120,
+  "remaining_balance": 1420,
+  "credentials": "account@example.com:SecretPass123"
+}</pre>
+                </div>
+            </section>
+
+            <!-- Endpoint 4: GET /orders/:order_number -->
+            <section id="ep-get-order" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="bg-emerald-100 text-emerald-800 font-black px-3 py-1 rounded-lg text-xs font-mono">GET</span>
+                    <h2 class="font-mono text-sm sm:text-base font-black text-slate-900">/api/v1/orders/:order_number</h2>
+                    <span class="text-xs text-slate-400 sm:ml-auto">অর্ডার স্ট্যাটাস ও ক্রেডেনশিয়াল</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    আপনার তৈরি করা যেকোনো অর্ডারের বর্তমান পেমেন্ট স্ট্যাটাস, অর্ডার স্ট্যাটাস এবং ডেলিভারি হওয়া ক্রেডেনশিয়াল পুনরায় দেখতে পারবেন।
+                </p>
+
+                <div class="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+                    <div class="flex items-center justify-between px-4 py-2.5 bg-slate-950 border-b border-slate-800">
+                        <span class="text-[11px] font-mono font-bold text-slate-400">Request Example</span>
+                        <div class="flex items-center gap-1.5">
+                            <template x-for="t in ['curl','python','node','php']" :key="t">
+                                <button type="button" @click="lang = t" :class="lang === t ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase transition cursor-pointer" x-text="t"></button>
+                            </template>
+                        </div>
+                    </div>
+                    <pre x-show="lang === 'curl'" class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">curl -X GET "https://vpnstore.top/api/v1/orders/API-824193-AB" \
+  -H "X-API-KEY: YOUR_API_KEY"</pre>
+                    <pre x-show="lang === 'python'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">import requests
+
+order_no = "API-824193-AB"
+res = requests.get(
+    f"https://vpnstore.top/api/v1/orders/{order_no}",
+    headers={"X-API-KEY": "YOUR_API_KEY"},
+    timeout=15
+)
+print(res.json())</pre>
+                    <pre x-show="lang === 'node'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">const orderNo = "API-824193-AB";
+const res = await fetch(`https://vpnstore.top/api/v1/orders/${orderNo}`, {
+  headers: { "X-API-KEY": "YOUR_API_KEY" }
+});
+console.log(await res.json());</pre>
+                    <pre x-show="lang === 'php'" x-cloak class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">&lt;?php
+$orderNo = "API-824193-AB";
+$ch = curl_init("https://vpnstore.top/api/v1/orders/" . urlencode($orderNo));
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_HTTPHEADER, ["X-API-KEY: YOUR_API_KEY"]);
+echo curl_exec($ch);
+curl_close($ch);</pre>
+                </div>
+
+                <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <div class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-600">Response</span>
+                        <span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded font-mono">200 OK</span>
+                    </div>
+                    <pre class="p-4 text-xs font-mono text-slate-800 overflow-x-auto">{
+  "status": "success",
+  "order_number": "API-824193-AB",
+  "product_name": "Nord VPN Premium",
+  "plan_name": "30 Days",
+  "amount": 120,
+  "payment_status": "paid",
+  "order_status": "completed",
+  "credentials": "account@example.com:SecretPass123",
+  "created_at": "2026-12-23T09:42:00Z"
+}</pre>
+                </div>
+            </section>
+
+            <!-- Error Codes -->
+            <section id="errors" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
+                <h2 class="text-lg font-black text-slate-900">Error Codes Reference</h2>
+                <p class="text-xs text-slate-500">যেকোনো ত্রুটিতে সার্ভার নিচের ফরম্যাটে JSON রিটার্ন করে: <code>{"status": "error", "message": "..."}</code></p>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[10px] tracking-wider">
+                            <tr>
+                                <th class="px-4 py-2.5 font-black">HTTP Code</th>
+                                <th class="px-4 py-2.5 font-black">Meaning</th>
+                                <th class="px-4 py-2.5 font-black">Common Reason</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700">
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono font-black text-amber-700">400</td>
+                                <td class="px-4 py-2.5 font-bold">Bad Request</td>
+                                <td class="px-4 py-2.5"><code>plan_id</code> না দেওয়া, অপর্যাপ্ত ব্যালেন্স অথবা স্টক খালি।</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono font-black text-red-700">401</td>
+                                <td class="px-4 py-2.5 font-bold">Unauthorized</td>
+                                <td class="px-4 py-2.5">API Key দেওয়া হয়নি অথবা ভুল/রিভোক করা কী।</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono font-black text-red-700">403</td>
+                                <td class="px-4 py-2.5 font-bold">Forbidden</td>
+                                <td class="px-4 py-2.5">অ্যাকাউন্ট সাসপেন্ড করা হয়েছে।</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono font-black text-slate-700">404</td>
+                                <td class="px-4 py-2.5 font-bold">Not Found</td>
+                                <td class="px-4 py-2.5">প্ল্যান বা অর্ডার নম্বর পাওয়া যায়নি।</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono font-black text-slate-700">500</td>
+                                <td class="px-4 py-2.5 font-bold">Server Error</td>
+                                <td class="px-4 py-2.5">অস্থায়ী সার্ভার সমস্যা — কিছুক্ষণ পর পুনরায় চেষ্টা করুন।</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </div>
+    </div>
 </div>
