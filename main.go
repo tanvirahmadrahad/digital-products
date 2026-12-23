@@ -327,6 +327,9 @@ func main() {
 	app.Post("/admin/tickets/reply/:id", handlers.AdminReplyTicket)
 	app.Get("/admin/sms-logs", handlers.AdminSMSLogsPage)
 	app.Post("/admin/sms-logs/match", handlers.AdminMatchSMSLog)
+	app.Get("/admin/deposits", handlers.AdminDepositsPage)
+	app.Post("/admin/deposits/approve/:id", handlers.AdminApproveDeposit)
+	app.Post("/admin/deposits/reject/:id", handlers.AdminRejectDeposit)
 
 	if os.Getenv("VERCEL") != "1" {
 		go handlers.StartDailyBackupAndReportScheduler()

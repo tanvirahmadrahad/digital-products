@@ -498,3 +498,112 @@ func StartRenewalReminderScheduler() {
 		runRenewalReminderPass()
 	}
 }
+
+// AdminDepositsPage lists all wallet deposit requests for manual Approve / Reject
+func AdminDepositsPage(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	var deposits []models.WalletTransaction
+	database.DB.Preload("User").Where("type = ?", "deposit").Order("id desc").Limit(150).Find(&deposits)
+
+	var pendingCount, approvedCount, rejectedCount int
+	for _, d := range deposits {
+		switch d.Status {
+		case "pending":
+			pendingCount++
+		case "approved":
+			approvedCount++
+		case "rejected":
+			rejectedCount++
+		}
+	}
+
+	return c.Render("admin/deposits", fiber.Map{
+		"Title":         "Wallet Deposits — Elevate Admin",
+		"Admin":         admin,
+		"Deposits":      deposits,
+		"TotalCount":    len(deposits),
+		"PendingCount":  pendingCount,
+		"ApprovedCount": approvedCount,
+		"RejectedCount": rejectedCount,
+		"Success":       c.Query("success"),
+		"Error":         c.Query("error"),
+	}, "layouts/admin")
+}
+
+// AdminApproveDeposit atomically approves a pending deposit and credits user wallet_balance
+func AdminApproveDeposit(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	id := c.Params("id")
+
+	tx := database.DB.Begin()
+	var wTx models.WalletTransaction
+	if err := withRowLock(tx).Where("id = ? AND type = ? AND status = ?", id, "deposit", "pending").First(&wTx).Error; err != nil {
+		tx.Rollback()
+		return c.Redirect("/admin/deposits?error=" + url.QueryEscape("পেন্ডিং ডিপোজিট পাওয়া যায়নি বা ইতিমধ্যে প্রসেস হয়েছে"))
+	}
+
+	upd := tx.Model(&models.WalletTransaction{}).
+		Where("id = ? AND status = ?", wTx.ID, "pending").
+		Updates(map[string]interface{}{
+			"status": "approved",
+			"note":   fmt.Sprintf("%s (Approved by Admin)", wTx.Note),
+		})
+	if upd.Error != nil || upd.RowsAffected != 1 {
+		tx.Rollback()
+		return c.Redirect("/admin/deposits?error=" + url.QueryEscape("অ্যাপ্রুভ করতে সমস্যা হয়েছে"))
+	}
+
+	tx.Model(&models.User{}).Where("id = ?", wTx.UserID).Update("wallet_balance", gorm.Expr("wallet_balance + ?", wTx.Amount))
+	tx.Commit()
+	InvalidateUserCache(wTx.UserID)
+
+	var u models.User
+	if database.DB.First(&u, wTx.UserID).Error == nil && u.Email != "" {
+		services.DispatchEmail(u.Email, "ওয়ালেট ব্যালেন্স যুক্ত হয়েছে — Elevate Vault", fmt.Sprintf(`
+			<h2 style="color:#009b4d;margin-top:0;">ডিপোজিট অ্যাপ্রুভড হয়েছে!</h2>
+			<p>হ্যালো <strong>%s</strong>, আপনার <strong>৳%.2f</strong> টাকার ডিপোজিট (TrxID: <strong>%s</strong>) অ্যাপ্রুভ হয়ে ওয়ালেটে যুক্ত হয়েছে।</p>
+		`, esc(u.Name), wTx.Amount, esc(wTx.TrxID)))
+	}
+	return c.Redirect("/admin/deposits?success=" + url.QueryEscape(fmt.Sprintf("ডিপোজিট #%d (৳%.2f) অ্যাপ্রুভ ও ব্যালেন্স ক্রেডিট হয়েছে", wTx.ID, wTx.Amount)))
+}
+
+// AdminRejectDeposit rejects a pending wallet deposit
+func AdminRejectDeposit(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+	id := c.Params("id")
+
+	var wTx models.WalletTransaction
+	if err := database.DB.Where("id = ? AND type = ? AND status = ?", id, "deposit", "pending").First(&wTx).Error; err != nil {
+		return c.Redirect("/admin/deposits?error=" + url.QueryEscape("পেন্ডিং ডিপোজিট পাওয়া যায়নি"))
+	}
+
+	upd := database.DB.Model(&models.WalletTransaction{}).
+		Where("id = ? AND status = ?", wTx.ID, "pending").
+		Updates(map[string]interface{}{
+			"status": "rejected",
+			"note":   fmt.Sprintf("%s (Rejected by Admin)", wTx.Note),
+		})
+	if upd.Error != nil || upd.RowsAffected != 1 {
+		return c.Redirect("/admin/deposits?error=" + url.QueryEscape("রিজেক্ট করতে সমস্যা হয়েছে"))
+	}
+
+	var u models.User
+	if database.DB.First(&u, wTx.UserID).Error == nil && u.Email != "" {
+		services.DispatchEmail(u.Email, "ওয়ালেট ডিপোজিট বাতিল হয়েছে — Elevate Vault", fmt.Sprintf(`
+			<h2 style="color:#dc2626;margin-top:0;">ডিপোজিট অনুরোধ বাতিল হয়েছে</h2>
+			<p>হ্যালো <strong>%s</strong>, আপনার <strong>৳%.2f</strong> টাকার ডিপোজিট (TrxID: <strong>%s</strong>) যাচাইয়ে ম্যাচ না হওয়ায় বাতিল করা হয়েছে।</p>
+			<p>সঠিক তথ্য থাকলে অনুগ্রহ করে সাপোর্ট টিকিটে যোগাযোগ করুন।</p>
+		`, esc(u.Name), wTx.Amount, esc(wTx.TrxID)))
+	}
+	return c.Redirect("/admin/deposits?success=" + url.QueryEscape(fmt.Sprintf("ডিপোজিট #%d রিজেক্ট করা হয়েছে", wTx.ID)))
+}

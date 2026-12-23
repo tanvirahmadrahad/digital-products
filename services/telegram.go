@@ -120,7 +120,15 @@ func TestTelegramConnection(botToken, chatID, channelID string) (bool, string) {
 // NotifyNewOrder sends an instant alert on order creation
 func NotifyNewOrder(order models.Order) {
 	timeStr := order.CreatedAt.Format("02 Jan 2006, 03:04 PM")
-	text := fmt.Sprintf(`🔔 <b>নতুন অর্ডার এসেছে!</b>
+	header := "🔔 <b>নতুন সেল / অর্ডার এসেছে! (New Sale)</b>"
+	if order.IsPreorder || order.OrderStatus == "preorder" {
+		header = "⏳ <b>নতুন প্রি-অর্ডার এসেছে! (New Pre-Order)</b>"
+	}
+	emailStr := order.CustomerEmail
+	if emailStr == "" {
+		emailStr = "N/A"
+	}
+	text := fmt.Sprintf(`%s
 ━━━━━━━━━━━━━━━━━━━━
 📦 <b>অর্ডার নম্বর:</b> <code>%s</code>
 🏷️ <b>প্রোডাক্ট:</b> %s
@@ -129,8 +137,10 @@ func NotifyNewOrder(order models.Order) {
 💰 <b>মূল্য:</b> ৳%.2f
 💳 <b>পেমেন্ট মেথড:</b> %s
 📱 <b>গ্রাহক:</b> %s (%s)
+📧 <b>ইমেইল:</b> %s
 ⚡ <b>ডেলিভারি স্ট্যাটাস:</b> %s
 📅 <b>অর্ডার সময়:</b> %s`,
+		header,
 		html.EscapeString(order.OrderNumber),
 		html.EscapeString(order.ProductName),
 		html.EscapeString(order.PlanName),
@@ -139,6 +149,7 @@ func NotifyNewOrder(order models.Order) {
 		html.EscapeString(order.PaymentMethod),
 		html.EscapeString(order.CustomerName),
 		html.EscapeString(order.CustomerPhone),
+		html.EscapeString(emailStr),
 		html.EscapeString(order.OrderStatus),
 		timeStr,
 	)
