@@ -1,19 +1,21 @@
-<div class="space-y-6" x-data="{ addModalOpen: false, editModalOpen: false, activeProd: {} }">
+<style>
+  .ap-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 768px) { .ap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1180px) { .ap-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
 
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
-                <i class="fa-solid fa-boxes-stacked text-blue-600"></i>
-                <span>প্রোডাক্ট ও প্ল্যান ম্যানেজমেন্ট</span>
-            </h1>
-            <p class="text-xs text-slate-500 mt-0.5">নতুন ডিজিটাল সার্ভিস যুক্ত করুন, দাম ও মেয়াদ নির্ধারণ করুন</p>
+<div class="space-y-6" x-data="{ addModalOpen: false, editModalOpen: false, activeProd: {}, q: '', statusFilter: 'all', deliveryFilter: 'all' }">
+
+    <!-- Executive Header -->
+    <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-3xl p-6 text-white shadow-lg border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-0.5 rounded-full">
+                <i class="fa-solid fa-boxes-stacked"></i> Catalog &amp; Plans ({{ len .Products }})
+            </span>
+            <h1 class="text-xl sm:text-2xl font-black tracking-tight">প্রোডাক্ট ও প্ল্যান ম্যানেজমেন্ট</h1>
+            <p class="text-xs text-slate-300">সার্ভিস খুঁজুন, অ্যাক্টিভ/বন্ধ টগল করুন, অথবা প্ল্যান ও স্টক ম্যানেজ করুন</p>
         </div>
-        <button 
-            type="button" 
-            @click="addModalOpen = true" 
-            class="bg-[#009b4d] hover:bg-[#00753a] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-        >
+        <button type="button" @click="addModalOpen = true" class="bg-[#009b4d] hover:bg-[#00753a] text-white text-xs font-black px-5 py-3 rounded-2xl shadow-md transition flex items-center gap-2 cursor-pointer shrink-0">
             <i class="fa-solid fa-plus"></i>
             <span>নতুন প্রোডাক্ট যোগ করুন</span>
         </button>
@@ -32,52 +34,65 @@
         </div>
     {{ end }}
 
+    <!-- Search & Filter Bar -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" x-model="q" placeholder="প্রোডাক্টের নাম বা ক্যাটাগরি দিয়ে খুঁজুন..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-4 py-2 text-xs font-bold outline-none focus:border-emerald-500">
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+            <button type="button" @click="statusFilter = 'all'" :class="statusFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'" class="px-3 py-1.5 rounded-xl transition cursor-pointer">সব</button>
+            <button type="button" @click="statusFilter = 'active'" :class="statusFilter === 'active' ? 'bg-[#009b4d] text-white' : 'bg-slate-100 text-slate-600'" class="px-3 py-1.5 rounded-xl transition cursor-pointer">সক্রিয়</button>
+            <button type="button" @click="statusFilter = 'inactive'" :class="statusFilter === 'inactive' ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-600'" class="px-3 py-1.5 rounded-xl transition cursor-pointer">বন্ধ</button>
+            <span class="text-slate-300 px-1">|</span>
+            <button type="button" @click="deliveryFilter = deliveryFilter === 'auto' ? 'all' : 'auto'" :class="deliveryFilter === 'auto' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'" class="px-3 py-1.5 rounded-xl transition cursor-pointer">⚡ Auto</button>
+            <button type="button" @click="deliveryFilter = deliveryFilter === 'manual' ? 'all' : 'manual'" :class="deliveryFilter === 'manual' ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600'" class="px-3 py-1.5 rounded-xl transition cursor-pointer">⏳ Manual</button>
+        </div>
+    </div>
+
     <!-- Products Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="ap-grid">
         {{ range .Products }}
-            <div x-data="{ active: {{ if .IsActive }}true{{ else }}false{{ end }}, busy: false }" class="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between hover:border-emerald-500/40 transition">
-                
-                <!-- Product Card Body -->
+            <div x-data="{ active: {{ if .IsActive }}true{{ else }}false{{ end }}, busy: false }"
+                 data-search="{{ .Name }} {{ .Category.Name }} {{ .ShortDescription }}"
+                 x-show="(!q.trim() || ($el.dataset.search || '').toLowerCase().includes(q.trim().toLowerCase())) && (statusFilter === 'all' || (statusFilter === 'active' && active) || (statusFilter === 'inactive' && !active)) && (deliveryFilter === 'all' || deliveryFilter === '{{ .DeliveryType }}')"
+                 class="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden flex flex-col justify-between hover:border-emerald-400 hover:shadow-md transition-all">
+
                 <div class="p-5 space-y-3">
                     <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-center gap-3">
-                            <img src="{{ .Thumbnail }}" alt="{{ .Name }}" class="w-12 h-12 rounded-2xl object-cover bg-slate-100 border border-slate-100 shrink-0" onerror="this.src='/static/images/placeholder.png'">
-                            <div>
-                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{{ .Category.Name }}</span>
-                                <h3 class="text-sm font-black text-slate-900 leading-tight">{{ .Name }}</h3>
+                        <div class="flex items-center gap-3 min-w-0">
+                            <img src="{{ .Thumbnail }}" alt="{{ .Name }}" class="w-12 h-12 rounded-2xl object-cover bg-slate-100 border border-slate-200 shrink-0" onerror="this.src='/static/images/placeholder.png'">
+                            <div class="min-w-0">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block truncate">{{ .Category.Name }}</span>
+                                <h3 class="text-sm font-black text-slate-900 leading-tight truncate">{{ .Name }}</h3>
                             </div>
                         </div>
-                        <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase shrink-0" :class="active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'" x-text="active ? 'সক্রিয়' : 'বন্ধ'">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase shrink-0" :class="active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'" x-text="active ? 'সক্রিয়' : 'বন্ধ'">
                             {{ if .IsActive }}সক্রিয়{{ else }}বন্ধ{{ end }}
                         </span>
                     </div>
 
                     <p class="text-xs text-slate-500 line-clamp-2">{{ .ShortDescription }}</p>
 
-                    <!-- Delivery & Badge -->
                     <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                         {{ if .Badge }}
-                            <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200">
-                                ★ {{ .Badge }}
-                            </span>
+                            <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200">★ {{ .Badge }}</span>
                         {{ end }}
                         <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
-                            {{ if eq .DeliveryType "auto" }}⚡ ১ সেকেন্ড অটো ডেলিভারি{{ else }}⏳ ম্যানুয়াল ভেরিফিকেশন{{ end }}
+                            {{ if eq .DeliveryType "auto" }}⚡ অটো ডেলিভারি{{ else }}⏳ ম্যানুয়াল{{ end }}
                         </span>
                     </div>
 
                     <!-- Plans Pill List -->
                     <div class="pt-2 border-t border-slate-100 space-y-1.5">
-                        <span class="text-[10px] font-bold text-slate-400 uppercase block">প্ল্যানসমূহ ও স্টক:</span>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase block">প্ল্যান ও স্টক:</span>
                         <div class="flex flex-wrap gap-1.5">
                             {{ range .Plans }}
-                                <span class="inline-flex items-center gap-1 text-[11px] bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-lg text-slate-700 font-bold">
+                                <a href="/admin/stock-vault?duration=all&plan_id={{ .ID }}" class="inline-flex items-center gap-1 text-[11px] bg-slate-50 hover:bg-emerald-50 border border-slate-200 px-2 py-0.5 rounded-lg text-slate-700 font-bold transition">
                                     <span>{{ .Duration }}</span>
                                     <span class="text-emerald-700 font-black">৳{{ printf "%.0f" .SalePrice }}</span>
-                                    <span class="text-[9px] px-1 rounded {{ if gt .AvailableStockCount 0 }}bg-emerald-100 text-emerald-800{{ else }}bg-red-100 text-red-700{{ end }}">
-                                        {{ .AvailableStockCount }} স্টক
-                                    </span>
-                                </span>
+                                    <span class="text-[9px] px-1 rounded {{ if gt .AvailableStockCount 0 }}bg-emerald-100 text-emerald-800{{ else }}bg-red-100 text-red-700{{ end }}">{{ .AvailableStockCount }}</span>
+                                </a>
                             {{ else }}
                                 <span class="text-[11px] text-slate-400 italic">কোনো প্ল্যান যুক্ত নেই</span>
                             {{ end }}
@@ -85,34 +100,39 @@
                     </div>
                 </div>
 
-                <!-- Product Card Actions Footer -->
-                <div class="p-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <a 
-                        href="/admin/products/{{ .ID }}/plans" 
-                        class="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-white border border-slate-200 px-3 py-1.5 rounded-xl hover:border-emerald-500 transition shadow-2xs flex items-center gap-1"
-                    >
+                <!-- Card Actions Footer -->
+                <div class="p-3 bg-slate-50/90 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <a href="/admin/products/{{ .ID }}/plans" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-white border border-slate-200 px-3 py-1.5 rounded-xl hover:border-emerald-500 transition flex items-center gap-1.5">
                         <i class="fa-solid fa-list-check text-xs"></i>
                         <span>প্ল্যানসমূহ ({{ len .Plans }})</span>
                     </a>
 
                     <div class="flex items-center gap-1.5">
-                        <button 
-                            type="button" 
-                            @click="activeProd = { 
-                                id: '{{ .ID }}', 
-                                name: '{{ .Name }}', 
-                                category_id: '{{ .CategoryID }}', 
-                                thumbnail: '{{ .Thumbnail }}', 
-                                badge: '{{ .Badge }}', 
-                                delivery_type: '{{ .DeliveryType }}', 
-                                delivery_time_text: '{{ .DeliveryTimeText }}', 
-                                short_description: '{{ .ShortDescription }}', 
-                                full_description: '{{ .FullDescription }}', 
-                                sort_order: '{{ .SortOrder }}' 
-                            }; editModalOpen = true" 
-                            class="text-slate-600 hover:text-slate-900 bg-white border border-slate-200 p-2 rounded-xl text-xs transition"
-                            title="এডিট করুন"
-                        >
+                        <button type="button"
+                            data-id="{{ .ID }}"
+                            data-name="{{ .Name }}"
+                            data-cat="{{ .CategoryID }}"
+                            data-thumb="{{ .Thumbnail }}"
+                            data-badge="{{ .Badge }}"
+                            data-dtype="{{ .DeliveryType }}"
+                            data-dtime="{{ .DeliveryTimeText }}"
+                            data-sdesc="{{ .ShortDescription }}"
+                            data-fdesc="{{ .FullDescription }}"
+                            data-sort="{{ .SortOrder }}"
+                            @click="activeProd = {
+                                id: $el.dataset.id,
+                                name: $el.dataset.name,
+                                category_id: $el.dataset.cat,
+                                thumbnail: $el.dataset.thumb,
+                                badge: $el.dataset.badge,
+                                delivery_type: $el.dataset.dtype,
+                                delivery_time_text: $el.dataset.dtime,
+                                short_description: $el.dataset.sdesc,
+                                full_description: $el.dataset.fdesc,
+                                sort_order: $el.dataset.sort
+                            }; editModalOpen = true"
+                            class="text-slate-600 hover:text-slate-900 bg-white border border-slate-200 p-2 rounded-xl text-xs transition cursor-pointer"
+                            title="এডিট করুন">
                             <i class="fa-solid fa-pen-to-square"></i>
                         </button>
 
@@ -123,27 +143,20 @@
                                 .then(r => r.json())
                                 .then(d => {
                                     busy = false;
-                                    if (d.ok) {
-                                        active = d.is_active;
-                                        showAdminToast(d.message);
-                                    } else {
-                                        showAdminToast(d.message || 'ত্রুটি হয়েছে', true);
-                                    }
+                                    if (d.ok) { active = d.is_active; showAdminToast(d.message); }
+                                    else { showAdminToast(d.message || 'ত্রুটি হয়েছে', true); }
                                 })
                                 .catch(() => { busy = false; });
                         ">
-                            <button 
-                                type="submit" 
+                            <button type="submit"
                                 :class="active ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100' : 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100'"
                                 class="p-2 rounded-xl text-xs border transition cursor-pointer"
-                                :title="active ? 'বন্ধ করুন' : 'সক্রিয় করুন'"
-                            >
+                                :title="active ? 'বন্ধ করুন' : 'সক্রিয় করুন'">
                                 <i class="fa-solid" :class="active ? 'fa-eye-slash' : 'fa-eye'"></i>
                             </button>
                         </form>
                     </div>
                 </div>
-
             </div>
         {{ end }}
     </div>
@@ -156,9 +169,7 @@
                     <i class="fa-solid fa-plus-circle text-emerald-600"></i>
                     <span>নতুন প্রোডাক্ট যুক্ত করুন</span>
                 </h3>
-                <button type="button" @click="addModalOpen = false" class="text-slate-400 hover:text-slate-600 text-lg">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
+                <button type="button" @click="addModalOpen = false" class="text-slate-400 hover:text-slate-600 text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <form action="/admin/products/add" method="POST" class="space-y-3.5 text-xs">
@@ -166,7 +177,6 @@
                     <label class="block font-bold text-slate-700 mb-1">প্রোডাক্টের নাম:</label>
                     <input type="text" name="name" required placeholder="যেমন: Express VPN Premium" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 font-bold outline-none focus:border-emerald-500">
                 </div>
-
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">ক্যাটাগরি:</label>
@@ -181,19 +191,17 @@
                         <input type="text" name="slug" placeholder="ফাঁকা রাখলে নাম অনুযায়ী হবে" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 outline-none">
                     </div>
                 </div>
-
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">থাম্বনেইল ইমেজ URL:</label>
                     <input type="url" name="thumbnail" placeholder="https://example.com/logo.png" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 outline-none">
                 </div>
-
                 <div class="grid grid-cols-3 gap-2">
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">ব্যাজ (Badge):</label>
+                        <label class="block font-bold text-slate-700 mb-1">ব্যাজ:</label>
                         <input type="text" name="badge" placeholder="HOT, POPULAR" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-900 outline-none">
                     </div>
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">ডেলিভারি ধরন:</label>
+                        <label class="block font-bold text-slate-700 mb-1">ডেলিভারি:</label>
                         <select name="delivery_type" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2 py-2 text-slate-900 font-bold outline-none">
                             <option value="auto">Auto (১ সেকেন্ড)</option>
                             <option value="manual">Manual</option>
@@ -204,20 +212,17 @@
                         <input type="number" name="sort_order" value="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-slate-900 outline-none">
                     </div>
                 </div>
-
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">সংক্ষিপ্ত বিবরণ (Short Description):</label>
+                    <label class="block font-bold text-slate-700 mb-1">সংক্ষিপ্ত বিবরণ:</label>
                     <input type="text" name="short_description" placeholder="১ বাক্যে প্রোডাক্টের সুবিধা লিখুন" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 outline-none">
                 </div>
-
                 <div>
-                    <label class="block font-bold text-slate-700 mb-1">বিস্তারিত বিবরণ (Full Description):</label>
+                    <label class="block font-bold text-slate-700 mb-1">বিস্তারিত বিবরণ:</label>
                     <textarea name="full_description" rows="3" placeholder="প্রোডাক্টের ফিচার ও রুলস..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 outline-none"></textarea>
                 </div>
-
                 <div class="pt-2 flex justify-end gap-2">
-                    <button type="button" @click="addModalOpen = false" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 font-bold">বাতিল</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl text-white bg-[#009b4d] hover:bg-[#00753a] font-bold shadow-xs">প্রোডাক্ট তৈরি করুন</button>
+                    <button type="button" @click="addModalOpen = false" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 font-bold cursor-pointer">বাতিল</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-white bg-[#009b4d] hover:bg-[#00753a] font-bold shadow-xs cursor-pointer">প্রোডাক্ট তৈরি করুন</button>
                 </div>
             </form>
         </div>
@@ -231,9 +236,7 @@
                     <i class="fa-solid fa-pen-to-square text-blue-600"></i>
                     <span>প্রোডাক্ট এডিট করুন</span>
                 </h3>
-                <button type="button" @click="editModalOpen = false" class="text-slate-400 hover:text-slate-600 text-lg">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
+                <button type="button" @click="editModalOpen = false" class="text-slate-400 hover:text-slate-600 text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <form :action="'/admin/products/edit/' + activeProd.id" method="POST" class="space-y-3.5 text-xs">
@@ -241,7 +244,6 @@
                     <label class="block font-bold text-slate-700 mb-1">প্রোডাক্টের নাম:</label>
                     <input type="text" name="name" required x-model="activeProd.name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 font-bold outline-none focus:border-emerald-500">
                 </div>
-
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">ক্যাটাগরি:</label>
@@ -252,16 +254,14 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1">ব্যাজ (Badge):</label>
+                        <label class="block font-bold text-slate-700 mb-1">ব্যাজ:</label>
                         <input type="text" name="badge" x-model="activeProd.badge" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 outline-none">
                     </div>
                 </div>
-
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">থাম্বনেইল ইমেজ URL:</label>
                     <input type="url" name="thumbnail" x-model="activeProd.thumbnail" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 outline-none">
                 </div>
-
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">ডেলিভারি ধরন:</label>
@@ -275,20 +275,17 @@
                         <input type="number" name="sort_order" x-model="activeProd.sort_order" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 outline-none">
                     </div>
                 </div>
-
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">সংক্ষিপ্ত বিবরণ:</label>
                     <input type="text" name="short_description" x-model="activeProd.short_description" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 outline-none">
                 </div>
-
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">বিস্তারিত বিবরণ:</label>
                     <textarea name="full_description" rows="3" x-model="activeProd.full_description" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 outline-none"></textarea>
                 </div>
-
                 <div class="pt-2 flex justify-end gap-2">
-                    <button type="button" @click="editModalOpen = false" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 font-bold">বাতিল</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl text-white bg-blue-600 hover:bg-blue-700 font-bold shadow-xs">আপডেট সেভ করুন</button>
+                    <button type="button" @click="editModalOpen = false" class="px-4 py-2 rounded-xl text-slate-600 bg-slate-100 font-bold cursor-pointer">বাতিল</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-white bg-blue-600 hover:bg-blue-700 font-bold shadow-xs cursor-pointer">আপডেট সেভ করুন</button>
                 </div>
             </form>
         </div>
