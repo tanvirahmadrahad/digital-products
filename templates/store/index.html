@@ -579,78 +579,110 @@
         </div>
     </section>
 
-    <!-- FAQ SECTION (Clean & Compact) -->
+    <!-- FAQ SECTION (Modern Highlighted Accordion) -->
     <section class="max-w-4xl mx-auto space-y-6 pt-4">
         <div class="text-center space-y-2">
-            <span class="text-[11px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 inline-flex items-center gap-1.5">
+            <span class="text-[11px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3.5 py-1 rounded-full border border-emerald-200 inline-flex items-center gap-1.5">
                 <i class="fa-solid fa-circle-question text-emerald-600"></i> হেল্প ও প্রশ্নোত্তর
             </span>
             <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">সচরাচর জিজ্ঞাসিত প্রশ্ন (FAQ)</h2>
-            <p class="text-xs sm:text-sm text-slate-500">Elevate Digital Vault প্ল্যাটফর্ম সম্পর্কে বিস্তারিত তথ্য ও সাধারণ প্রশ্নের উত্তর</p>
+            <p class="text-xs sm:text-sm text-slate-500">Elevate Digital Vault প্ল্যাটফর্ম সম্পর্কে সবচেয়ে বেশি জিজ্ঞাসিত প্রশ্নের উত্তর</p>
         </div>
 
         <div class="space-y-3" x-data="{ openFaq: 1 }">
             <!-- 01 -->
-            <div class="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
-                <button @click="openFaq = openFaq === 1 ? null : 1" class="w-full flex items-center justify-between p-4 sm:p-5 text-left font-bold text-xs sm:text-sm text-slate-900">
+            <div :class="openFaq === 1 ? 'border-emerald-400 shadow-md' : 'border-slate-200/90 shadow-xs hover:border-emerald-300'" class="bg-white border rounded-2xl overflow-hidden transition-all duration-200">
+                <button type="button" @click="openFaq = openFaq === 1 ? null : 1" :class="openFaq === 1 ? 'bg-emerald-50/50' : ''" class="w-full flex items-center justify-between p-4 sm:p-5 text-left font-bold text-xs sm:text-sm text-slate-900 transition-colors cursor-pointer">
                     <span class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-black shrink-0">01</span>
+                        <span :class="openFaq === 1 ? 'bg-[#009b4d] text-white' : 'bg-emerald-100 text-emerald-800'" class="w-7 h-7 rounded-xl text-xs flex items-center justify-center font-black shrink-0 transition-colors">01</span>
                         <span>অটো-ডেলিভারি প্রোডাক্ট কত সময়ে পাওয়া যায়?</span>
                     </span>
                     <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-200 shrink-0 ml-2" :class="openFaq === 1 ? 'rotate-180 text-emerald-600' : ''"></i>
                 </button>
-                <div x-show="openFaq === 1" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-slate-100 pt-3 leading-relaxed">
-                    Elevate Digital Vault-এর অটো-ডেলিভারি সিস্টেমে পেমেন্ট সফল হওয়ার মাত্র <strong>১ সেকেন্ডের মধ্যে</strong> সরাসরি আপনার ব্রাউজার স্ক্রিনে এবং ইউজার ড্যাশবোর্ডে লগইন আইডি ও পাসওয়ার্ড প্রদর্শিত হবে। কোনো মানুষের অনুমোদনের জন্য অপেক্ষা করার প্রয়োজন নেই।
+                <div x-show="openFaq === 1" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-emerald-100 pt-3.5 leading-relaxed">
+                    অর্ডার কনফার্ম হওয়ার মাত্র <strong>১ সেকেন্ডের মধ্যে</strong> সরাসরি আপনার স্ক্রিনে, ইউজার ড্যাশবোর্ডে এবং ইমেইলে লগইন আইডি ও পাসওয়ার্ড চলে যাবে। কোনো মানুষের অনুমোদনের অপেক্ষা করতে হয় না।
                 </div>
             </div>
 
             <!-- 02 -->
-            <div class="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
-                <button @click="openFaq = openFaq === 2 ? null : 2" class="w-full flex items-center justify-between p-4 sm:p-5 text-left font-bold text-xs sm:text-sm text-slate-900">
+            <div :class="openFaq === 2 ? 'border-emerald-400 shadow-md' : 'border-slate-200/90 shadow-xs hover:border-emerald-300'" class="bg-white border rounded-2xl overflow-hidden transition-all duration-200">
+                <button type="button" @click="openFaq = openFaq === 2 ? null : 2" :class="openFaq === 2 ? 'bg-emerald-50/50' : ''" class="w-full flex items-center justify-between p-4 sm:p-5 text-left font-bold text-xs sm:text-sm text-slate-900 transition-colors cursor-pointer">
                     <span class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-black shrink-0">02</span>
-                        <span>VPN বা একাউন্টে সমস্যা হলে কি রিপ্লেসমেন্ট দেওয়া হয়?</span>
+                        <span :class="openFaq === 2 ? 'bg-[#009b4d] text-white' : 'bg-emerald-100 text-emerald-800'" class="w-7 h-7 rounded-xl text-xs flex items-center justify-center font-black shrink-0 transition-colors">02</span>
+                        <span>স্টক খালি থাকলে প্রি-অর্ডার কীভাবে কাজ করে?</span>
                     </span>
                     <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-200 shrink-0 ml-2" :class="openFaq === 2 ? 'rotate-180 text-emerald-600' : ''"></i>
                 </button>
-                <div x-show="openFaq === 2" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-slate-100 pt-3 leading-relaxed">
-                    হ্যাঁ, সম্পূর্ণ মেয়াদের জন্য আমাদের <strong>১০০% ফুল রিপ্লেসমেন্ট ওয়ারেন্টি</strong> থাকে। মেয়াদের ভেতর কোনো ক্রেডেনশিয়াল বা সার্ভিস বিভ্রাট ঘটলে আমাদের হোয়াটসঅ্যাপ সাপোর্টে আপনার অর্ডার নম্বর জানালে দ্রুত যাচাই করে নতুন সচল অ্যাকাউন্ট প্রদান করা হয়।
+                <div x-show="openFaq === 2" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-emerald-100 pt-3.5 leading-relaxed">
+                    কোনো প্ল্যানের স্টক খালি থাকলে আপনি পছন্দমতো পরিমাণ দিয়ে <strong>প্রি-অর্ডার</strong> করতে পারবেন। সর্বোচ্চ <strong>২৪ ঘণ্টার মধ্যে</strong> নতুন স্টক যোগ হওয়ার সাথে সাথেই সিস্টেম অটোমেটিক আপনার অর্ডার সম্পন্ন করে ইমেইলে পাঠিয়ে দেবে। চাইলে ড্যাশবোর্ড থেকে যেকোনো সময় ক্যানসেল করে ওয়ালেটে রিফান্ডও নিতে পারবেন।
                 </div>
             </div>
 
             <!-- 03 -->
-            <div class="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-300 transition-colors">
-                <button @click="openFaq = openFaq === 3 ? null : 3" class="w-full flex items-center justify-between p-4 sm:p-5 text-left font-bold text-xs sm:text-sm text-slate-900">
+            <div :class="openFaq === 3 ? 'border-emerald-400 shadow-md' : 'border-slate-200/90 shadow-xs hover:border-emerald-300'" class="bg-white border rounded-2xl overflow-hidden transition-all duration-200">
+                <button type="button" @click="openFaq = openFaq === 3 ? null : 3" :class="openFaq === 3 ? 'bg-emerald-50/50' : ''" class="w-full flex items-center justify-between p-4 sm:p-5 text-left font-bold text-xs sm:text-sm text-slate-900 transition-colors cursor-pointer">
                     <span class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-black shrink-0">03</span>
-                        <span>বিকাশ বা নগদে পেমেন্ট করার পর কী করতে হবে?</span>
+                        <span :class="openFaq === 3 ? 'bg-[#009b4d] text-white' : 'bg-emerald-100 text-emerald-800'" class="w-7 h-7 rounded-xl text-xs flex items-center justify-center font-black shrink-0 transition-colors">03</span>
+                        <span>VPN বা অ্যাকাউন্টে সমস্যা হলে কি রিপ্লেসমেন্ট দেওয়া হয়?</span>
                     </span>
                     <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-200 shrink-0 ml-2" :class="openFaq === 3 ? 'rotate-180 text-emerald-600' : ''"></i>
                 </button>
-                <div x-show="openFaq === 3" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-slate-100 pt-3 leading-relaxed">
-                    বিকাশ, নগদ বা রকেটে দেওয়া নম্বরে টাকা পাঠিয়ে ট্রানজেকশন আইডি (TrxID) ফর্মে লিখে সাবমিট করলেই সিস্টেম স্বয়ংক্রিয়ভাবে স্টক আনলক করে দেয়। এছাড়াও যেকোনো সময় আপনার কেনা পণ্যের হিস্টোরি ও অর্ডার স্ট্যাটাস 'অর্ডার ট্র্যাক' পেজে ট্র্যাক করতে পারবেন।
+                <div x-show="openFaq === 3" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-emerald-100 pt-3.5 leading-relaxed">
+                    হ্যাঁ, সম্পূর্ণ মেয়াদের জন্য আমাদের <strong>১০০% ফুল রিপ্লেসমেন্ট ওয়ারেন্টি</strong> আছে। ড্যাশবোর্ড বা সাপোর্ট টিকিটের মাধ্যমে ওয়ারেন্টি ক্লেইম করলেই দ্রুত যাচাই করে নতুন সচল অ্যাকাউন্ট দেওয়া হয়।
+                </div>
+            </div>
+
+            <!-- 04 -->
+            <div :class="openFaq === 4 ? 'border-emerald-400 shadow-md' : 'border-slate-200/90 shadow-xs hover:border-emerald-300'" class="bg-white border rounded-2xl overflow-hidden transition-all duration-200">
+                <button type="button" @click="openFaq = openFaq === 4 ? null : 4" :class="openFaq === 4 ? 'bg-emerald-50/50' : ''" class="w-full flex items-center justify-between p-4 sm:p-5 text-left font-bold text-xs sm:text-sm text-slate-900 transition-colors cursor-pointer">
+                    <span class="flex items-center gap-3">
+                        <span :class="openFaq === 4 ? 'bg-[#009b4d] text-white' : 'bg-emerald-100 text-emerald-800'" class="w-7 h-7 rounded-xl text-xs flex items-center justify-center font-black shrink-0 transition-colors">04</span>
+                        <span>বিকাশ, নগদ বা USDT দিয়ে ওয়ালেট রিচার্জ করব কীভাবে?</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-200 shrink-0 ml-2" :class="openFaq === 4 ? 'rotate-180 text-emerald-600' : ''"></i>
+                </button>
+                <div x-show="openFaq === 4" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-emerald-100 pt-3.5 leading-relaxed">
+                    লগইন করে <strong>Wallet</strong> পেজে পরিমাণ লিখলে নতুন পেমেন্ট চেকআউট পেজ ওপেন হবে। সেখানে দেওয়া নম্বরে সেন্ড মানি করে <strong>Transaction ID (TrxID)</strong> সাবমিট করলেই এসএমএস গেটওয়ের মাধ্যমে অটো-ভেরিফাই হয়ে ব্যালেন্স যোগ হয়ে যাবে।
+                </div>
+            </div>
+
+            <!-- 05 -->
+            <div :class="openFaq === 5 ? 'border-emerald-400 shadow-md' : 'border-slate-200/90 shadow-xs hover:border-emerald-300'" class="bg-white border rounded-2xl overflow-hidden transition-all duration-200">
+                <button type="button" @click="openFaq = openFaq === 5 ? null : 5" :class="openFaq === 5 ? 'bg-emerald-50/50' : ''" class="w-full flex items-center justify-between p-4 sm:p-5 text-left font-bold text-xs sm:text-sm text-slate-900 transition-colors cursor-pointer">
+                    <span class="flex items-center gap-3">
+                        <span :class="openFaq === 5 ? 'bg-[#009b4d] text-white' : 'bg-emerald-100 text-emerald-800'" class="w-7 h-7 rounded-xl text-xs flex items-center justify-center font-black shrink-0 transition-colors">05</span>
+                        <span>রিসেলার বা টেলিগ্রাম বটের জন্য কি REST API সুবিধা আছে?</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-200 shrink-0 ml-2" :class="openFaq === 5 ? 'rotate-180 text-emerald-600' : ''"></i>
+                </button>
+                <div x-show="openFaq === 5" x-cloak class="px-5 pb-5 text-xs text-slate-600 border-t border-emerald-100 pt-3.5 leading-relaxed">
+                    হ্যাঁ! <a href="/settings" class="text-[#009b4d] font-bold hover:underline">Settings</a> থেকে আপনার API Key নিয়ে <a href="/api-docs" class="text-[#009b4d] font-bold hover:underline">Developer API Docs</a> অনুযায়ী আপনার টেলিগ্রাম বট বা ওয়েবসাইটে ১ সেকেন্ডেই অটো-অর্ডার কানেক্ট করতে পারবেন।
                 </div>
             </div>
         </div>
 
         <!-- Help Desk Callout Bar -->
-        <div class="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-slate-50 border border-emerald-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950 text-white border border-slate-800 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-4">
             <div class="flex items-center gap-3.5 text-center sm:text-left">
-                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shrink-0 shadow-sm">
+                <div class="w-11 h-11 rounded-2xl bg-[#009b4d] text-white flex items-center justify-center text-lg shrink-0 shadow-md">
                     <i class="fa-solid fa-headset"></i>
                 </div>
                 <div>
-                    <h4 class="font-bold text-slate-900 text-xs sm:text-sm">আরও কিছু জানার আছে?</h4>
-                    <p class="text-[11px] text-slate-500">আমাদের সম্পূর্ণ FAQ পেজ দেখুন অথবা সরাসরি হোয়াটসঅ্যাপে মেসেজ দিন</p>
+                    <h4 class="font-black text-white text-sm">আরও কিছু জানার আছে বা সহায়তা প্রয়োজন?</h4>
+                    <p class="text-[11px] text-slate-300 mt-0.5">সকল প্রশ্নোত্তর দেখুন, সাপোর্ট টিকিট খুলুন অথবা লাইভ চ্যাটে কথা বলুন</p>
                 </div>
             </div>
-            <div class="flex items-center gap-2.5 shrink-0">
-                <a href="/faq" class="px-4 py-2 rounded-xl bg-white text-slate-700 hover:text-emerald-700 border border-slate-200 font-bold text-xs transition">
+            <div class="flex flex-wrap items-center justify-center gap-2.5 shrink-0">
+                <a href="/faq" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 font-bold text-xs transition">
                     সকল FAQ প্রশ্নোত্তর
                 </a>
-                {{ if whatsappEnabled }}<a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Help" target="_blank" class="px-4 py-2 rounded-xl bg-[#009b4d] hover:bg-[#00753a] text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5">
+                <a href="/tickets" class="px-4 py-2.5 rounded-xl bg-[#009b4d] hover:bg-[#00753a] text-white font-black text-xs shadow-md transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-ticket-simple"></i>
+                    <span>সাপোর্ট টিকিট</span>
+                </a>
+                {{ if whatsappEnabled }}<a href="https://wa.me/{{ .WhatsApp }}?text=Hello%20Elevate%20Vault%20Help" target="_blank" class="px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/30 font-bold text-xs transition flex items-center gap-1.5">
                     <i class="fa-brands fa-whatsapp text-sm"></i>
-                    <span>হোয়াটসঅ্যাপ সাপোর্ট</span>
+                    <span>WhatsApp</span>
                 </a>{{ end }}
             </div>
         </div>
