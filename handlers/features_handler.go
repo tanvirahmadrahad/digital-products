@@ -145,10 +145,30 @@ func TicketsPage(c *fiber.Ctx) error {
 	var tickets []models.SupportTicket
 	database.DB.Where("user_id = ?", user.ID).Order("id desc").Find(&tickets)
 
+	var recentOrders []models.Order
+	database.DB.Where("user_id = ?", user.ID).Order("id desc").Limit(25).Find(&recentOrders)
+
+	var openCount, repliedCount, closedCount int
+	for _, t := range tickets {
+		switch t.Status {
+		case "open":
+			openCount++
+		case "replied":
+			repliedCount++
+		case "closed":
+			closedCount++
+		}
+	}
+
 	return c.Render("store/tickets", fiber.Map{
 		"Title":        "সাপোর্ট টিকিট — Elevate Digital Vault",
 		"User":         user,
 		"Tickets":      tickets,
+		"RecentOrders": recentOrders,
+		"OpenCount":    openCount,
+		"RepliedCount": repliedCount,
+		"ClosedCount":  closedCount,
+		"TotalCount":   len(tickets),
 		"Success":      c.Query("success"),
 		"Error":        c.Query("error"),
 		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
@@ -183,24 +203,56 @@ func CreateTicketSubmit(c *fiber.Ctx) error {
 	return c.Redirect("/tickets?success=" + url.QueryEscape("আপনার সাপোর্ট টিকিট জমা হয়েছে!"))
 }
 
+func CloseTicketSubmit(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+	if user == nil {
+		return c.Redirect("/login")
+	}
+	id := c.Params("id")
+	database.DB.Model(&models.SupportTicket{}).
+		Where("id = ? AND user_id = ?", id, user.ID).
+		Updates(map[string]interface{}{"status": "closed", "updated_at": time.Now()})
+	return c.Redirect("/tickets?success=" + url.QueryEscape("টিকিটটি সমাধান হিসেবে বন্ধ করা হয়েছে"))
+}
+
 func AdminTicketsPage(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
 		return c.Redirect("/admin/login")
 	}
 	var tickets []models.SupportTicket
-	database.DB.Preload("User").Order("id desc").Limit(100).Find(&tickets)
+	database.DB.Preload("User").Order("id desc").Limit(150).Find(&tickets)
+
+	var openCount, repliedCount, closedCount int
+	for _, t := range tickets {
+		switch t.Status {
+		case "open":
+			openCount++
+		case "replied":
+			repliedCount++
+		case "closed":
+			closedCount++
+		}
+	}
+
 	return c.Render("admin/tickets", fiber.Map{
-		"Title":   "Support Tickets — Elevate Admin",
-		"Admin":   admin,
-		"Tickets": tickets,
-		"Success": c.Query("success"),
+		"Title":        "Support Tickets — Elevate Admin",
+		"Admin":        admin,
+		"Tickets":      tickets,
+		"OpenCount":    openCount,
+		"RepliedCount": repliedCount,
+		"ClosedCount":  closedCount,
+		"TotalCount":   len(tickets),
+		"Success":      c.Query("success"),
 	}, "layouts/admin")
 }
 
 func AdminReplyTicket(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if strings.Contains(c.Get("Accept"), "application/json") || c.Get("X-Requested-With") == "fetch" {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 	id := c.Params("id")
@@ -218,13 +270,16 @@ func AdminReplyTicket(c *fiber.Ctx) error {
 		})
 		if ticket.User.Email != "" && reply != "" {
 			services.DispatchEmail(ticket.User.Email, fmt.Sprintf("টিকিট আপডেট (#%d): %s — Elevate Vault", ticket.ID, ticket.Subject), fmt.Sprintf(`
-				<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
-					<h2 style="color:#009b4d;">সাপোর্ট টিকিটের উত্তর এসেছে</h2>
-					<p><strong>বিষয়:</strong> %s</p>
-					<div style="background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;">%s</div>
-				</div>
-			`, esc(ticket.Subject), esc(reply)))
+				<h2 style="color:#009b4d;margin-top:0;">সাপোর্ট টিকিটের উত্তর এসেছে</h2>
+				<p><strong>টিকিট:</strong> #%d &mdash; %s</p>
+				<div style="background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #e2e8f0;">%s</div>
+			`, ticket.ID, esc(ticket.Subject), esc(reply)))
 		}
+		if strings.Contains(c.Get("Accept"), "application/json") || c.Get("X-Requested-With") == "fetch" {
+			return c.JSON(fiber.Map{"ok": true, "status": status, "admin_reply": reply})
+		}
+	} else if strings.Contains(c.Get("Accept"), "application/json") || c.Get("X-Requested-With") == "fetch" {
+		return c.Status(404).JSON(fiber.Map{"ok": false, "message": "Ticket not found"})
 	}
 	return c.Redirect("/admin/tickets?success=" + url.QueryEscape("টিকিটের উত্তর পাঠানো হয়েছে"))
 }

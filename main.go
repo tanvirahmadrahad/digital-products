@@ -234,6 +234,7 @@ func main() {
 	app.Post("/wallet/create-gift", authLimiter, handlers.WalletCreateGift)
 	app.Get("/tickets", handlers.TicketsPage)
 	app.Post("/tickets/create", authLimiter, handlers.CreateTicketSubmit)
+	app.Post("/tickets/close/:id", actionLimiter, handlers.CloseTicketSubmit)
 	app.Post("/api/redeem/claim", authLimiter, handlers.ClaimRedeemCodeAPI)
 	app.Get("/referral", handlers.ReferralPage)
 	app.Get("/settings", handlers.SettingsPage)
@@ -305,6 +306,7 @@ func main() {
 
 	// Admin Live Chat, Security Alerts & Promo Banners
 	app.Get("/admin/live-chat", handlers.AdminLiveChat)
+	app.Get("/admin/live-chat/poll", handlers.AdminLiveChatPoll)
 	app.Post("/admin/live-chat/reply", handlers.AdminLiveChatReply)
 	app.Get("/admin/security-alerts", handlers.AdminSecurityAlerts)
 	app.Get("/admin/banners", handlers.AdminBanners)

@@ -1,46 +1,178 @@
-<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-    <div class="flex items-center justify-between">
+<style>
+  .tk-wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 64px; }
+  .tk-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .tk-grid { display: grid; grid-template-columns: 1fr; gap: 24px; align-items: start; }
+  @media (min-width: 768px) {
+    .tk-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (min-width: 960px) {
+    .tk-wrap { padding: 36px 24px 72px; }
+    .tk-grid { grid-template-columns: 400px minmax(0, 1fr); }
+  }
+</style>
+
+<div class="tk-wrap space-y-6" x-data="{ filter: 'all', subjectVal: '', orderVal: '' }">
+
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-black text-slate-900">সাপোর্ট টিকিট সিস্টেম</h1>
-            <p class="text-xs text-slate-500 mt-0.5">আপনার যেকোনো অর্ডার বা অ্যাকাউন্ট সমস্যায় টিকিট খুলুন</p>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#009b4d] text-[11px] font-black mb-2">
+                <i class="fa-solid fa-headset"></i>
+                <span>২৪/৭ সাপোর্ট ডেস্ক</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900">সাপোর্ট টিকিট সেন্টার</h1>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">অর্ডার ডেলিভারি, ওয়ারেন্টি বা ওয়ালেট সমস্যায় সরাসরি টিকিট খুলুন—ইমেইলে আপডেট পাবেন।</p>
         </div>
-        <a href="/dashboard" class="text-xs font-bold text-[#009b4d] hover:underline">ড্যাশবোর্ডে ফিরুন →</a>
+        <a href="/dashboard" class="inline-flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-bold transition">
+            <i class="fa-solid fa-arrow-left"></i>
+            <span>ড্যাশবোর্ডে ফিরুন</span>
+        </a>
     </div>
 
     {{ if .Success }}
-        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold">{{ .Success }}</div>
+        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+            <span>{{ .Success }}</span>
+        </div>
     {{ end }}
     {{ if .Error }}
-        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs font-bold">{{ .Error }}</div>
+        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
+            <i class="fa-solid fa-circle-exclamation text-red-600"></i>
+            <span>{{ .Error }}</span>
+        </div>
     {{ end }}
 
-    <form action="/tickets/create" method="POST" class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-3">
-        <h2 class="text-sm font-black text-slate-900">নতুন টিকিট খুলুন</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input type="text" name="subject" required placeholder="সমস্যার বিষয় (যেমন: লগইন হচ্ছে না)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold outline-none focus:border-[#009b4d]">
-            <input type="text" name="order_number" placeholder="অর্ডার নম্বর (ঐচ্ছিক, যেমন: EDV-...)" class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold outline-none focus:border-[#009b4d]">
+    <!-- Stats Summary -->
+    <div class="tk-stats">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <span class="text-[11px] font-bold text-slate-400 block">মোট টিকিট</span>
+            <span class="text-2xl font-black text-slate-900">{{ .TotalCount }}</span>
         </div>
-        <textarea name="message" required rows="3" placeholder="বিস্তারিত লিখুন..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs outline-none focus:border-[#009b4d]"></textarea>
-        <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-6 py-2.5 rounded-xl text-xs font-black cursor-pointer">টিকিট সাবমিট করুন</button>
-    </form>
+        <div class="bg-white rounded-2xl border border-amber-200 p-4">
+            <span class="text-[11px] font-bold text-amber-600 block">Open (অপেক্ষমাণ)</span>
+            <span class="text-2xl font-black text-amber-700">{{ .OpenCount }}</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-emerald-200 p-4">
+            <span class="text-[11px] font-bold text-emerald-600 block">Replied (উত্তর এসেছে)</span>
+            <span class="text-2xl font-black text-emerald-700">{{ .RepliedCount }}</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <span class="text-[11px] font-bold text-slate-400 block">Closed (সমাধান)</span>
+            <span class="text-2xl font-black text-slate-600">{{ .ClosedCount }}</span>
+        </div>
+    </div>
 
-    <div class="space-y-3">
-        {{ range .Tickets }}
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-sm font-black text-slate-900">#{{ .ID }} — {{ .Subject }}</h3>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase {{ if eq .Status "open" }}bg-amber-100 text-amber-800{{ else if eq .Status "replied" }}bg-emerald-100 text-emerald-800{{ else }}bg-slate-100 text-slate-600{{ end }}">{{ .Status }}</span>
+    <div class="tk-grid">
+        <!-- Create New Ticket Card -->
+        <form action="/tickets/create" method="POST" class="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-[#009b4d] flex items-center justify-center text-sm">
+                    <i class="fa-solid fa-plus"></i>
                 </div>
-                <p class="text-xs text-slate-600">{{ .Message }}</p>
-                {{ if .AdminReply }}
-                    <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900">
-                        <strong class="block text-[11px] mb-0.5">অ্যাডমিন রিপ্লাই:</strong>
-                        {{ .AdminReply }}
+                <div>
+                    <h2 class="text-sm font-black text-slate-900">নতুন টিকিট খুলুন</h2>
+                    <p class="text-[11px] text-slate-400">সাধারণত ১৫–৩০ মিনিটের মধ্যে উত্তর দেওয়া হয়</p>
+                </div>
+            </div>
+
+            <!-- Quick Subject Chips -->
+            <div>
+                <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1.5">দ্রুত বিষয় বাছুন:</span>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" @click="subjectVal = 'অ্যাকাউন্ট লগইন হচ্ছে না'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-[#009b4d] text-[11px] font-bold text-slate-600 transition cursor-pointer">লগইন সমস্যা</button>
+                    <button type="button" @click="subjectVal = 'ওয়ারেন্টি রিপ্লেসমেন্ট প্রয়োজন'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-[#009b4d] text-[11px] font-bold text-slate-600 transition cursor-pointer">রিপ্লেসমেন্ট</button>
+                    <button type="button" @click="subjectVal = 'ওয়ালেট ডিপোজিট / পেমেন্ট আপডেট'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-[#009b4d] text-[11px] font-bold text-slate-600 transition cursor-pointer">পেমেন্ট / ওয়ালেট</button>
+                    <button type="button" @click="subjectVal = 'প্রি-অর্ডার ডেলিভারি আপডেট'" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-[#009b4d] text-[11px] font-bold text-slate-600 transition cursor-pointer">প্রি-অর্ডার</button>
+                </div>
+            </div>
+
+            <div class="space-y-1">
+                <label class="block text-xs font-bold text-slate-700">সমস্যার বিষয় *</label>
+                <input type="text" name="subject" x-model="subjectVal" required placeholder="সংক্ষেপে সমস্যাটি লিখুন..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold outline-none focus:border-[#009b4d]">
+            </div>
+
+            <div class="space-y-1">
+                <label class="block text-xs font-bold text-slate-700">সংশ্লিষ্ট অর্ডার (ঐচ্ছিক)</label>
+                {{ if .RecentOrders }}
+                    <select x-model="orderVal" @change="if(orderVal) $refs.orderInput.value = orderVal" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold outline-none focus:border-[#009b4d] mb-2">
+                        <option value="">— অর্ডার তালিকা থেকে বেছে নিন (ঐচ্ছিক) —</option>
+                        {{ range .RecentOrders }}
+                            <option value="{{ .OrderNumber }}">{{ .OrderNumber }} — {{ .ProductName }} (৳{{ printf "%.0f" .TotalAmount }})</option>
+                        {{ end }}
+                    </select>
+                {{ end }}
+                <input type="text" name="order_number" x-ref="orderInput" placeholder="অর্ডার নম্বর (যেমন: EDV-...)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-mono outline-none focus:border-[#009b4d]">
+            </div>
+
+            <div class="space-y-1">
+                <label class="block text-xs font-bold text-slate-700">বিস্তারিত বিবরণ *</label>
+                <textarea name="message" required rows="4" placeholder="কী সমস্যা হচ্ছে বিস্তারিত লিখুন (স্ক্রিনশট বা এরর মেসেজ থাকলে উল্লেখ করুন)..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs outline-none focus:border-[#009b4d]"></textarea>
+            </div>
+
+            <button type="submit" class="w-full bg-[#009b4d] hover:bg-[#00753a] text-white py-3 rounded-xl text-xs font-black shadow-md shadow-emerald-700/20 transition cursor-pointer flex items-center justify-center gap-2">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>টিকিট সাবমিট করুন</span>
+            </button>
+        </form>
+
+        <!-- Ticket History -->
+        <div class="space-y-4">
+            <!-- Filter Tabs -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-2 flex flex-wrap gap-1.5">
+                <button type="button" @click="filter = 'all'" :class="filter === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">সব ({{ .TotalCount }})</button>
+                <button type="button" @click="filter = 'open'" :class="filter === 'open' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100'" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">Open ({{ .OpenCount }})</button>
+                <button type="button" @click="filter = 'replied'" :class="filter === 'replied' ? 'bg-[#009b4d] text-white' : 'text-slate-600 hover:bg-slate-100'" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">Replied ({{ .RepliedCount }})</button>
+                <button type="button" @click="filter = 'closed'" :class="filter === 'closed' ? 'bg-slate-700 text-white' : 'text-slate-600 hover:bg-slate-100'" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">Closed ({{ .ClosedCount }})</button>
+            </div>
+
+            <div class="space-y-3">
+                {{ range .Tickets }}
+                    <div x-show="filter === 'all' || filter === '{{ .Status }}'" class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-3">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-mono text-xs font-black text-slate-400">#{{ .ID }}</span>
+                                    <h3 class="text-sm sm:text-base font-black text-slate-900">{{ .Subject }}</h3>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                                    <span><i class="fa-regular fa-clock mr-1"></i>{{ .CreatedAt.Format "02 Jan 2006, 03:04 PM" }}</span>
+                                    {{ if .OrderNumber }}
+                                        <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono font-bold">Order: {{ .OrderNumber }}</span>
+                                    {{ end }}
+                                </div>
+                            </div>
+                            <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase {{ if eq .Status "open" }}bg-amber-100 text-amber-800{{ else if eq .Status "replied" }}bg-emerald-100 text-emerald-800{{ else }}bg-slate-100 text-slate-600{{ end }}">{{ .Status }}</span>
+                        </div>
+
+                        <div class="bg-slate-50 border border-slate-100 rounded-2xl p-3.5 text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">{{ .Message }}</div>
+
+                        {{ if .AdminReply }}
+                            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-xs text-emerald-950 space-y-1">
+                                <div class="flex items-center justify-between text-[11px] font-black text-emerald-800">
+                                    <span><i class="fa-solid fa-shield-check mr-1"></i>অ্যাডমিন রিপ্লাই</span>
+                                    <span class="font-mono font-normal text-emerald-700">{{ .UpdatedAt.Format "02 Jan, 03:04 PM" }}</span>
+                                </div>
+                                <p class="leading-relaxed whitespace-pre-wrap">{{ .AdminReply }}</p>
+                            </div>
+                        {{ end }}
+
+                        {{ if ne .Status "closed" }}
+                            <div class="flex justify-end pt-1">
+                                <form action="/tickets/close/{{ .ID }}" method="POST">
+                                    <button type="submit" class="text-[11px] font-bold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition cursor-pointer">
+                                        <i class="fa-solid fa-check mr-1"></i>সমাধান হয়েছে (Close)
+                                    </button>
+                                </form>
+                            </div>
+                        {{ end }}
+                    </div>
+                {{ else }}
+                    <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-2">
+                        <i class="fa-solid fa-ticket text-3xl text-slate-300"></i>
+                        <p class="text-xs font-bold text-slate-500">এখনো কোনো সাপোর্ট টিকিট খোলা হয়নি।</p>
                     </div>
                 {{ end }}
             </div>
-        {{ else }}
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-400">এখনো কোনো সাপোর্ট টিকিট নেই।</div>
-        {{ end }}
+        </div>
     </div>
 </div>

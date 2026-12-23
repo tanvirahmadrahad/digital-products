@@ -2187,6 +2187,55 @@ func AdminExportUsersCSV(c *fiber.Ctx) error {
 	return c.Send(buf.Bytes())
 }
 
+type LiveChatSessionGroup struct {
+	SessionID   string                   `json:"session_id"`
+	SenderName  string                   `json:"sender_name"`
+	SenderPhone string                   `json:"sender_phone"`
+	LastMessage string                   `json:"last_message"`
+	LastTime    string                   `json:"last_time"`
+	UnreadCount int                      `json:"unread_count"`
+	Messages    []models.LiveChatMessage `json:"messages"`
+}
+
+func buildLiveChatSessions() ([]LiveChatSessionGroup, []models.LiveChatMessage) {
+	var messages []models.LiveChatMessage
+	database.DB.Order("created_at asc").Limit(400).Find(&messages)
+
+	bySession := make(map[string]*LiveChatSessionGroup)
+	var order []string
+	for _, m := range messages {
+		g, ok := bySession[m.SessionID]
+		if !ok {
+			g = &LiveChatSessionGroup{
+				SessionID:  m.SessionID,
+				SenderName: m.SenderName,
+			}
+			bySession[m.SessionID] = g
+			order = append(order, m.SessionID)
+		}
+		if m.SenderType == "customer" {
+			if m.SenderName != "" {
+				g.SenderName = m.SenderName
+			}
+			if m.SenderPhone != "" {
+				g.SenderPhone = m.SenderPhone
+			}
+			if !m.IsRead {
+				g.UnreadCount++
+			}
+		}
+		g.LastMessage = m.Message
+		g.LastTime = m.CreatedAt.Format("02 Jan, 03:04 PM")
+		g.Messages = append(g.Messages, m)
+	}
+	// Reverse order so newest active session appears first
+	sessions := make([]LiveChatSessionGroup, 0, len(order))
+	for i := len(order) - 1; i >= 0; i-- {
+		sessions = append(sessions, *bySession[order[i]])
+	}
+	return sessions, messages
+}
+
 // AdminLiveChat displays all live chat sessions and messages
 func AdminLiveChat(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
@@ -2194,38 +2243,60 @@ func AdminLiveChat(c *fiber.Ctx) error {
 		return c.Redirect("/admin/login")
 	}
 
-	var messages []models.LiveChatMessage
-	database.DB.Order("created_at desc").Limit(100).Find(&messages)
+	sessions, messages := buildLiveChatSessions()
 
 	// Mark unread as read
 	database.DB.Model(&models.LiveChatMessage{}).Where("is_read = ?", false).Update("is_read", true)
 
+	sessionsJSON, _ := json.Marshal(sessions)
 	return c.Render("admin/live_chat", fiber.Map{
-		"Title":    "Live Chat Inbox — Elevate Admin",
-		"Admin":    admin,
-		"Messages": messages,
-		"Success":  c.Query("success"),
+		"Title":        "Live Chat Inbox — Elevate Admin",
+		"Admin":        admin,
+		"Messages":     messages,
+		"Sessions":     sessions,
+		"SessionsJSON": string(sessionsJSON),
+		"Success":      c.Query("success"),
 	}, "layouts/admin")
+}
+
+// AdminLiveChatPoll returns grouped live chat sessions as JSON for real-time admin polling
+func AdminLiveChatPoll(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+	}
+	sessions, _ := buildLiveChatSessions()
+	database.DB.Model(&models.LiveChatMessage{}).Where("is_read = ?", false).Update("is_read", true)
+	return c.JSON(fiber.Map{"ok": true, "sessions": sessions})
 }
 
 // AdminLiveChatReply sends an admin reply to a session
 func AdminLiveChatReply(c *fiber.Ctx) error {
 	admin := GetAdminUser(c)
 	if admin == nil {
+		if strings.Contains(c.Get("Accept"), "application/json") {
+			return c.Status(401).JSON(fiber.Map{"ok": false, "message": "Unauthorized"})
+		}
 		return c.Redirect("/admin/login")
 	}
 
 	sessionID := strings.TrimSpace(c.FormValue("session_id"))
 	reply := strings.TrimSpace(c.FormValue("message"))
 	if sessionID != "" && reply != "" {
-		database.DB.Create(&models.LiveChatMessage{
+		msg := models.LiveChatMessage{
 			SessionID:  sessionID,
 			SenderType: "admin",
 			SenderName: admin.Name,
 			Message:    reply,
 			IsRead:     true,
 			CreatedAt:  time.Now(),
-		})
+		}
+		database.DB.Create(&msg)
+		if strings.Contains(c.Get("Accept"), "application/json") || c.Get("X-Requested-With") == "fetch" {
+			return c.JSON(fiber.Map{"ok": true, "message": msg})
+		}
+	} else if strings.Contains(c.Get("Accept"), "application/json") || c.Get("X-Requested-With") == "fetch" {
+		return c.Status(400).JSON(fiber.Map{"ok": false, "message": "Session ID and message required"})
 	}
 	return c.Redirect("/admin/live-chat?success=রিপ্লাই+পাঠানো+হয়েছে")
 }

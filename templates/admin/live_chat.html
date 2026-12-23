@@ -1,66 +1,173 @@
-<div class="space-y-6">
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+<style>
+  .lc-shell { display: grid; grid-template-columns: 1fr; height: calc(100vh - 180px); min-height: 520px; background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; overflow: hidden; box-shadow: 0 1px 3px rgba(15,23,42,0.05); }
+  .lc-sidebar { border-bottom: 1px solid #e2e8f0; display: flex; flex-direction: column; min-height: 0; max-height: 240px; }
+  .lc-main { display: flex; flex-direction: column; min-height: 0; background: #f8fafc; }
+  @media (min-width: 900px) {
+    .lc-shell { grid-template-columns: 320px minmax(0, 1fr); }
+    .lc-sidebar { border-bottom: 0; border-right: 1px solid #e2e8f0; max-height: none; }
+  }
+</style>
+
+<div class="space-y-4"
+     x-data="{
+        sessions: {{ if .SessionsJSON }}{{ .SessionsJSON }}{{ else }}[]{{ end }},
+        activeId: '',
+        search: '',
+        replyText: '',
+        sending: false,
+        init() {
+            if (this.sessions.length > 0) this.activeId = this.sessions[0].session_id;
+            setInterval(() => this.poll(), 5000);
+        },
+        get filteredSessions() {
+            const q = this.search.trim().toLowerCase();
+            if (!q) return this.sessions;
+            return this.sessions.filter(s =>
+                (s.sender_name || '').toLowerCase().includes(q) ||
+                (s.sender_phone || '').toLowerCase().includes(q) ||
+                (s.session_id || '').toLowerCase().includes(q) ||
+                (s.last_message || '').toLowerCase().includes(q)
+            );
+        },
+        get activeSession() {
+            return this.sessions.find(s => s.session_id === this.activeId) || null;
+        },
+        async poll() {
+            try {
+                const res = await fetch('/admin/live-chat/poll');
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data && data.ok && Array.isArray(data.sessions)) {
+                    this.sessions = data.sessions;
+                    if (!this.activeId && this.sessions.length > 0) {
+                        this.activeId = this.sessions[0].session_id;
+                    }
+                }
+            } catch (e) {}
+        },
+        async sendReply() {
+            if (!this.activeId || !this.replyText.trim() || this.sending) return;
+            const txt = this.replyText.trim();
+            this.sending = true;
+            try {
+                const fd = new FormData();
+                fd.append('session_id', this.activeId);
+                fd.append('message', txt);
+                const res = await fetch('/admin/live-chat/reply', {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'fetch' },
+                    body: fd
+                });
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                    this.replyText = '';
+                    await this.poll();
+                    if (window.showAdminToast) window.showAdminToast('রিপ্লাই পাঠানো হয়েছে');
+                    this.$nextTick(() => {
+                        const box = this.$refs.msgBox;
+                        if (box) box.scrollTop = box.scrollHeight;
+                    });
+                } else {
+                    if (window.showAdminToast) window.showAdminToast(data.message || 'পাঠানো যায়নি', true);
+                }
+            } catch (e) {
+                if (window.showAdminToast) window.showAdminToast('নেটওয়ার্ক সমস্যা', true);
+            } finally {
+                this.sending = false;
+            }
+        }
+     }">
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h1 class="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2.5">
                 <i class="fa-solid fa-comments text-emerald-600"></i>
-                <span>লাইভ চ্যাট ইনবক্স (Live Chat Support)</span>
+                <span>লাইভ চ্যাট ইনবক্স</span>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800" x-text="sessions.length + ' সেশন'"></span>
             </h1>
-            <p class="text-xs text-slate-500 mt-0.5">কাস্টমারদের পাঠানো লাইভ চ্যাট মেসেজ দেখুন ও সরাসরি রিপ্লাই দিন</p>
+            <p class="text-xs text-slate-500 mt-0.5">প্রতি ৫ সেকেন্ডে অটো-আপডেট হয় — রিলোড ছাড়াই রিপ্লাই দিন</p>
         </div>
+        <button type="button" @click="poll()" class="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-rotate text-emerald-600"></i>
+            <span>রিফ্রেশ</span>
+        </button>
     </div>
 
-    {{ if .Success }}
-        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs font-bold flex items-center gap-2">
-            <i class="fa-solid fa-circle-check text-emerald-600"></i>
-            <span>{{ .Success }}</span>
+    <div class="lc-shell">
+        <!-- Left: Conversation List -->
+        <div class="lc-sidebar bg-white">
+            <div class="p-3 border-b border-slate-100">
+                <input type="text" x-model="search" placeholder="নাম, ফোন বা মেসেজ খুঁজুন..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs outline-none focus:border-emerald-500">
+            </div>
+            <div class="flex-1 overflow-y-auto divide-y divide-slate-100">
+                <template x-for="s in filteredSessions" :key="s.session_id">
+                    <button type="button" @click="activeId = s.session_id; $nextTick(() => { if ($refs.msgBox) $refs.msgBox.scrollTop = $refs.msgBox.scrollHeight; })"
+                        :class="activeId === s.session_id ? 'bg-emerald-50/80 border-l-4 border-l-[#009b4d]' : 'hover:bg-slate-50'"
+                        class="w-full text-left p-3.5 transition cursor-pointer flex items-start justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-bold text-xs text-slate-900 truncate" x-text="s.sender_name || 'Guest Visitor'"></span>
+                                <template x-if="s.unread_count > 0">
+                                    <span class="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[9px] font-black" x-text="s.unread_count"></span>
+                                </template>
+                            </div>
+                            <p class="text-[11px] text-slate-500 truncate mt-0.5" x-text="s.last_message"></p>
+                            <span class="text-[10px] text-slate-400 font-mono block mt-1" x-text="s.last_time"></span>
+                        </div>
+                    </button>
+                </template>
+                <div x-show="filteredSessions.length === 0" class="p-6 text-center text-xs text-slate-400 font-bold">
+                    কোনো চ্যাট সেশন পাওয়া যায়নি।
+                </div>
+            </div>
         </div>
-    {{ end }}
 
-    <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-200">
-                    <tr>
-                        <th class="p-4">সেশন / সময়</th>
-                        <th class="p-4">প্রেরক</th>
-                        <th class="p-4">বার্তা (Message)</th>
-                        <th class="p-4">রিপ্লাই দিন</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    {{ range .Messages }}
-                        <tr class="hover:bg-slate-50/70">
-                            <td class="p-4 font-mono text-[11px] text-slate-500">
-                                <span class="font-bold text-slate-800 block">{{ .SessionID }}</span>
-                                <span>{{ .CreatedAt.Format "02 Jan, 03:04 PM" }}</span>
-                            </td>
-                            <td class="p-4">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase {{ if eq .SenderType "admin" }}bg-emerald-100 text-emerald-800{{ else }}bg-blue-100 text-blue-800{{ end }}">
-                                    {{ .SenderType }}
-                                </span>
-                                <span class="font-bold text-slate-900 block mt-1">{{ .SenderName }}</span>
-                                {{ if .SenderPhone }}<span class="text-[11px] text-slate-500 font-mono">{{ .SenderPhone }}</span>{{ end }}
-                            </td>
-                            <td class="p-4 text-slate-800 font-medium max-w-md">{{ .Message }}</td>
-                            <td class="p-4">
-                                {{ if ne .SenderType "admin" }}
-                                    <form action="/admin/live-chat/reply" method="POST" class="flex items-center gap-2">
-                                        <input type="hidden" name="session_id" value="{{ .SessionID }}">
-                                        <input type="text" name="message" required placeholder="রিপ্লাই লিখুন..." class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs outline-none focus:border-emerald-500 w-48">
-                                        <button type="submit" class="bg-[#009b4d] hover:bg-[#00753a] text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">পাঠান</button>
-                                    </form>
-                                {{ else }}
-                                    <span class="text-[11px] text-emerald-600 font-bold"><i class="fa-solid fa-check-double mr-1"></i>রিপ্লাই দেওয়া হয়েছে</span>
-                                {{ end }}
-                            </td>
-                        </tr>
-                    {{ else }}
-                        <tr>
-                            <td colspan="4" class="p-8 text-center text-slate-400 font-bold">এখনো কোনো লাইভ চ্যাট মেসেজ আসেনি।</td>
-                        </tr>
-                    {{ end }}
-                </tbody>
-            </table>
+        <!-- Right: Active Thread -->
+        <div class="lc-main">
+            <template x-if="activeSession">
+                <div class="flex flex-col h-full min-h-0">
+                    <!-- Thread Header -->
+                    <div class="bg-white border-b border-slate-200 px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
+                        <div>
+                            <h2 class="text-sm font-black text-slate-900" x-text="activeSession.sender_name || 'Guest Visitor'"></h2>
+                            <div class="flex items-center gap-2 text-[11px] text-slate-500 font-mono">
+                                <span x-text="activeSession.session_id"></span>
+                                <template x-if="activeSession.sender_phone">
+                                    <span>• <span x-text="activeSession.sender_phone"></span></span>
+                                </template>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800" x-text="activeSession.messages.length + ' মেসেজ'"></span>
+                    </div>
+
+                    <!-- Messages -->
+                    <div x-ref="msgBox" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+                        <template x-for="m in activeSession.messages" :key="m.id">
+                            <div :class="m.sender_type === 'admin' ? 'flex justify-end' : 'flex justify-start'">
+                                <div :class="m.sender_type === 'admin' ? 'bg-[#009b4d] text-white rounded-2xl rounded-tr-sm' : 'bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-sm'"
+                                     class="max-w-[78%] px-4 py-2.5 shadow-xs space-y-1">
+                                    <p class="text-xs leading-relaxed whitespace-pre-wrap" x-text="m.message"></p>
+                                    <span :class="m.sender_type === 'admin' ? 'text-emerald-100' : 'text-slate-400'" class="block text-[9px] font-mono" x-text="m.sender_name"></span>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- Reply Bar -->
+                    <form @submit.prevent="sendReply()" class="bg-white border-t border-slate-200 p-3.5 flex items-center gap-2.5 shrink-0">
+                        <input type="text" x-model="replyText" required placeholder="রিপ্লাই লিখুন এবং Enter চাপুন..." class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs outline-none focus:border-[#009b4d]">
+                        <button type="submit" :disabled="sending" class="bg-[#009b4d] hover:bg-[#00753a] disabled:opacity-60 text-white px-5 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span x-text="sending ? 'পাঠাচ্ছে...' : 'পাঠান'"></span>
+                        </button>
+                    </form>
+                </div>
+            </template>
+
+            <div x-show="!activeSession" class="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 space-y-2">
+                <i class="fa-solid fa-comments text-3xl text-slate-300"></i>
+                <p class="text-xs font-bold">বাম পাশ থেকে একটি চ্যাট সেশন সিলেক্ট করুন</p>
+            </div>
         </div>
     </div>
 </div>
