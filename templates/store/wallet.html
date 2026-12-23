@@ -86,7 +86,7 @@
                     this.amountError = 'USDT-তে সর্বনিম্ন রিচার্জ 0.1$!';
                     return;
                 }
-                this.step = 2;
+                window.location.href = '/wallet/checkout?amount=' + encodeURIComponent(val) + '&currency=' + encodeURIComponent(this.currency);
             },
             selectMethod(m) {
                 this.method = m;

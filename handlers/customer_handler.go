@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -96,6 +97,84 @@ func WalletPage(c *fiber.Ctx) error {
 	}, "layouts/main")
 }
 
+// WalletCheckoutPage renders the dedicated payment gateway checkout page
+func WalletCheckoutPage(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+	if user == nil {
+		return c.Redirect("/login")
+	}
+
+	currency := strings.ToLower(strings.TrimSpace(c.Query("currency", "bdt")))
+	if currency != "usdt" {
+		currency = "bdt"
+	}
+	amountStr := strings.TrimSpace(c.Query("amount"))
+	amount, err := strconv.ParseFloat(amountStr, 64)
+	if err != nil || amount != amount || amount <= 0 || amount > 500000 {
+		return c.Redirect("/wallet?error=" + url.QueryEscape("সঠিক রিচার্জ পরিমাণ লিখুন"))
+	}
+	if currency == "bdt" && amount < 20 {
+		return c.Redirect("/wallet?error=" + url.QueryEscape("সর্বনিম্ন ডিপোজিট ২০ টাকা"))
+	}
+	if currency == "usdt" && amount < 0.1 {
+		return c.Redirect("/wallet?error=" + url.QueryEscape("সর্বনিম্ন ডিপোজিট 0.1 USDT"))
+	}
+
+	bdtTotal := amount
+	if currency == "usdt" {
+		bdtTotal = amount * 125.0
+	}
+
+	paymentID := strings.TrimSpace(c.Query("payment_id"))
+	if paymentID == "" {
+		paymentID = fmt.Sprintf("PAY-%s", strings.ToUpper(randomToken(4)))
+	}
+
+	return c.Render("store/wallet_checkout", fiber.Map{
+		"Title":        fmt.Sprintf("Payment %s — Elevate Digital Vault", paymentID),
+		"User":         user,
+		"Mode":         "checkout",
+		"PaymentID":    paymentID,
+		"Currency":     currency,
+		"Amount":       amount,
+		"BDTTotal":     bdtTotal,
+		"Method":       strings.TrimSpace(c.Query("method")),
+		"Error":        c.Query("error"),
+		"BkashNumber":  database.GetSetting("bkash_number", "01700-000000 (Personal)"),
+		"NagadNumber":  database.GetSetting("nagad_number", "01700-000000 (Personal)"),
+		"RocketNumber": database.GetSetting("rocket_number", "01700-000000-8 (Personal)"),
+		"BanglaQR":     database.GetSetting("bangla_qr_url", ""),
+		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
+		"SiteTagline":  database.GetSetting("site_tagline", "১০০% পার্সোনাল রেডি অ্যাকাউন্ট"),
+		"SupportPhone": database.GetSetting("support_phone", "+880 1700-000000"),
+		"SupportEmail": database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
+		"WhatsApp":     database.GetSetting("whatsapp_number", "8801700000000"),
+	}, "layouts/main")
+}
+
+// WalletCheckoutResultPage renders the auto-approved or manual-review payment status page
+func WalletCheckoutResultPage(c *fiber.Ctx) error {
+	user := GetCurrentUser(c)
+	if user == nil {
+		return c.Redirect("/login")
+	}
+	return c.Render("store/wallet_checkout", fiber.Map{
+		"Title":        "Payment Status — Elevate Digital Vault",
+		"User":         user,
+		"Mode":         "result",
+		"Status":       c.Query("status", "manual_review"),
+		"PaymentID":    c.Query("payment_id"),
+		"TrxID":        c.Query("trx_id"),
+		"Method":       c.Query("method"),
+		"Amount":       c.Query("amount"),
+		"SiteName":     database.GetSetting("site_name", "Elevate Digital Vault"),
+		"SiteTagline":  database.GetSetting("site_tagline", "১০০% পার্সোনাল রেডি অ্যাকাউন্ট"),
+		"SupportPhone": database.GetSetting("support_phone", "+880 1700-000000"),
+		"SupportEmail": database.GetSetting("support_email", "elevatedigitalvault@gmail.com"),
+		"WhatsApp":     database.GetSetting("whatsapp_number", "8801700000000"),
+	}, "layouts/main")
+}
+
 func WalletDepositSubmit(c *fiber.Ctx) error {
 	user := GetCurrentUser(c)
 	if user == nil {
@@ -131,7 +210,9 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 		senderPhone = "USDT"
 	}
 	if trxID == "" || senderPhone == "" {
-		return c.Redirect("/wallet?error=ট্রানজেকশন+আইডি+ও+প্রেরকের+নম্বর+দিন")
+		return c.Redirect(fmt.Sprintf("/wallet/checkout?payment_id=%s&amount=%s&currency=%s&method=%s&error=%s",
+			url.QueryEscape(paymentRef), url.QueryEscape(amountStr), url.QueryEscape(currency), url.QueryEscape(method),
+			url.QueryEscape("ট্রানজেকশন আইডি ও প্রেরকের নম্বর দিন")))
 	}
 
 	// Anti-Fraud check: ensure TrxID hasn't been approved previously (case-insensitive)
@@ -147,7 +228,57 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 			ActionType: "duplicate_trx",
 			Details:    fmt.Sprintf("Attempted to reuse already approved deposit TrxID %s", trxID),
 		})
-		return c.Redirect("/wallet?error=এই+ট্রানজেকশন+আইডি+(TrxID)+ইতিপূর্বে+অনুমোদিত+হয়েছে!")
+		return c.Redirect(fmt.Sprintf("/wallet/checkout?payment_id=%s&amount=%s&currency=%s&method=%s&error=%s",
+			url.QueryEscape(paymentRef), url.QueryEscape(amountStr), url.QueryEscape(currency), url.QueryEscape(method),
+			url.QueryEscape("এই ট্রানজেকশন আইডি (TrxID) ইতিপূর্বে অনুমোদিত হয়েছে!")))
+	}
+
+	// Try instant auto-match against unmatched SMSWebhookLog
+	autoApproved := false
+	txDB := database.DB.Begin()
+	var smsLog models.SMSWebhookLog
+	if err := withRowLock(txDB).Where("UPPER(parsed_trx) = ? AND matched = ?", upperTrx, false).First(&smsLog).Error; err == nil && amount <= smsLog.ParsedAmt+1.0 {
+		updSMS := txDB.Model(&models.SMSWebhookLog{}).
+			Where("id = ? AND matched = ?", smsLog.ID, false).
+			Updates(map[string]interface{}{
+				"matched":    true,
+				"match_note": fmt.Sprintf("Auto-matched Wallet %s (%s)", paymentRef, user.Email),
+			})
+		if updSMS.Error == nil && updSMS.RowsAffected == 1 {
+			wTx := models.WalletTransaction{
+				UserID: user.ID,
+				Type:   "deposit",
+				Amount: amount,
+				Status: "approved",
+				TrxID:  trxID,
+				Note:   fmt.Sprintf("[%s] %s ডিপোজিট (প্রেরক: %s) — Auto-approved", paymentRef, strings.ToUpper(method), senderPhone),
+			}
+			if err := txDB.Create(&wTx).Error; err == nil {
+				txDB.Model(&models.User{}).Where("id = ?", user.ID).Update("wallet_balance", gorm.Expr("wallet_balance + ?", amount))
+				txDB.Commit()
+				autoApproved = true
+			} else {
+				txDB.Rollback()
+			}
+		} else {
+			txDB.Rollback()
+		}
+	} else {
+		txDB.Rollback()
+	}
+
+	if autoApproved {
+		InvalidateUserCache(user.ID)
+		if user.Email != "" {
+			services.DispatchEmail(user.Email, "ওয়ালেট ব্যালেন্স যুক্ত হয়েছে — Elevate Vault", fmt.Sprintf(`
+				<h2 style="color:#009b4d;margin-top:0;">ডিপোজিট অটো-অ্যাপ্রুভড হয়েছে!</h2>
+				<p><strong>Payment ID:</strong> %s<br><strong>TrxID:</strong> %s<br><strong>পরিমাণ:</strong> ৳%.2f</p>
+			`, esc(paymentRef), esc(trxID), amount))
+		}
+		services.SendTelegramAlert(fmt.Sprintf("✅ <b>অটো-অ্যাপ্রুভড ডিপোজিট!</b>\n🆔 <code>%s</code>\n👤 %s (%s)\n💰 ৳%.2f | TrxID: <code>%s</code>",
+			esc(paymentRef), esc(user.Name), esc(user.Email), amount, esc(trxID)))
+		return c.Redirect(fmt.Sprintf("/wallet/checkout/result?status=approved&payment_id=%s&trx_id=%s&method=%s&amount=%.2f",
+			url.QueryEscape(paymentRef), url.QueryEscape(trxID), url.QueryEscape(method), amount))
 	}
 
 	tx := models.WalletTransaction{
@@ -160,26 +291,27 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 	}
 	database.DB.Create(&tx)
 
-	services.SendTelegramAlert(fmt.Sprintf(`💳 <b>নতুন ওয়ালেট ডিপোজিট রিকোয়েস্ট!</b>
+	services.SendTelegramAlert(fmt.Sprintf(`💳 <b>নতুন ওয়ালেট ডিপোজিট (ম্যানুয়াল রিভিউ)!</b>
 ━━━━━━━━━━━━━━━━━━━━
+🆔 <b>Payment ID:</b> <code>%s</code>
 👤 <b>ইউজার:</b> %s (%s)
 💰 <b>টাকার পরিমাণ:</b> ৳%.2f
 📱 <b>মেথড ও প্রেরক:</b> %s (%s)
 🆔 <b>TrxID:</b> <code>%s</code>
 দয়া করে এডমিন প্যানেল থেকে ট্রানজেকশন ভেরিফাই করে অনুমোদন করুন।`,
-		esc(user.Name), esc(user.Email), amount, esc(strings.ToUpper(method)), esc(senderPhone), esc(trxID)))
+		esc(paymentRef), esc(user.Name), esc(user.Email), amount, esc(strings.ToUpper(method)), esc(senderPhone), esc(trxID)))
 
 	if user.Email != "" {
-		services.DispatchEmail(user.Email, "ওয়ালেট ডিপোজিট রিকোয়েস্ট গৃহীত হয়েছে — Elevate Vault", fmt.Sprintf(`
-			<div style="font-family:sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">
-				<h2 style="color:#009b4d;">ওয়ালেট ডিপোজিট রিকোয়েস্ট!</h2>
-				<p>হ্যালো %s, আপনার <strong>৳%.2f</strong> টাকার (%s) ডিপোজিট অনুরোধ জমা হয়েছে। TrxID: <strong>%s</strong></p>
-				<p>ভেরিফিকেশন সম্পন্ন হলেই আপনার ওয়ালেটে ব্যালেন্স যুক্ত হয়ে যাবে।</p>
-			</div>
-		`, esc(user.Name), amount, esc(strings.ToUpper(method)), esc(trxID)))
+		services.DispatchEmail(user.Email, "ওয়ালেট ডিপোজিট ম্যানুয়াল রিভিউয়ে আছে — Elevate Vault", fmt.Sprintf(`
+			<h2 style="color:#009b4d;margin-top:0;">ওয়ালেট ডিপোজিট ম্যানুয়াল রিভিউয়ে আছে</h2>
+			<p>হ্যালো %s, আপনার <strong>৳%.2f</strong> টাকার (%s) ডিপোজিট অনুরোধ জমা হয়েছে।</p>
+			<p><strong>Payment ID:</strong> %s<br><strong>TrxID:</strong> %s</p>
+			<p>ভেরিফিকেশন সম্পন্ন হলেই আপনার ওয়ালেটে ব্যালেন্স যুক্ত হয়ে যাবে।</p>
+		`, esc(user.Name), amount, esc(strings.ToUpper(method)), esc(paymentRef), esc(trxID)))
 	}
 
-	return c.Redirect("/wallet?success=ডিপোজিট+অনুরোধ+জমা+হয়েছে!+কিছুক্ষণের+মধ্যে+ব্যালেন্স+যুক্ত+হবে।")
+	return c.Redirect(fmt.Sprintf("/wallet/checkout/result?status=manual_review&payment_id=%s&trx_id=%s&method=%s&amount=%.2f",
+		url.QueryEscape(paymentRef), url.QueryEscape(trxID), url.QueryEscape(method), amount))
 }
 
 // SubmitWarrantyClaim allows a customer to submit a replacement / warranty claim

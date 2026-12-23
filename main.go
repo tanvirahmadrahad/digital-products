@@ -228,6 +228,8 @@ func main() {
 	app.Post("/order/cancel-preorder/:id", actionLimiter, handlers.CancelPreorder)
 	app.Post("/api/payment/webhook", handlers.PaymentWebhook)
 	app.Get("/wallet", handlers.WalletPage)
+	app.Get("/wallet/checkout", handlers.WalletCheckoutPage)
+	app.Get("/wallet/checkout/result", handlers.WalletCheckoutResultPage)
 	app.Get("/redeem", handlers.RedeemPage)
 	app.Post("/wallet/deposit", actionLimiter, handlers.WalletDepositSubmit)
 	app.Post("/wallet/redeem", authLimiter, handlers.WalletRedeemSubmit)

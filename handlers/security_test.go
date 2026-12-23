@@ -244,7 +244,7 @@ func TestCaseInsensitiveTrxIDBlocking(t *testing.T) {
 		t.Fatal(err)
 	}
 	loc := resp.Header.Get("Location")
-	if !strings.Contains(loc, "/wallet?error=") {
+	if !strings.Contains(loc, "error=") || (!strings.HasPrefix(loc, "/wallet?") && !strings.HasPrefix(loc, "/wallet/checkout?")) {
 		t.Fatalf("expected redirect with error for duplicate lowercase TrxID, got %q", loc)
 	}
 }
