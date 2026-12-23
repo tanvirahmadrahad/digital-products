@@ -1,11 +1,29 @@
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10" x-data="{ lang: 'curl', copiedId: '', copyText(text, id) { navigator.clipboard.writeText(text); this.copiedId = id; setTimeout(() => { if (this.copiedId === id) this.copiedId = ''; }, 1800); } }">
+<style>
+  .api-docs-wrap { max-width: 1200px; margin: 0 auto; padding: 28px 16px 64px; }
+  .api-docs-hero-inner { display: flex; flex-direction: column; gap: 24px; position: relative; z-index: 10; }
+  .api-docs-base-box { width: 100%; background: rgba(2, 6, 23, 0.72); border: 1px solid rgba(51, 65, 85, 0.85); border-radius: 16px; padding: 18px; flex-shrink: 0; }
+  .api-docs-grid { display: grid; grid-template-columns: 1fr; gap: 24px; align-items: start; }
+  .api-docs-sidebar { background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 18px; box-shadow: 0 1px 3px rgba(15,23,42,0.04); }
+  .api-docs-main { min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+  .api-docs-auth-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 900px) {
+    .api-docs-wrap { padding: 36px 24px 72px; }
+    .api-docs-hero-inner { flex-direction: row; align-items: center; justify-content: space-between; }
+    .api-docs-base-box { width: 390px; }
+    .api-docs-grid { grid-template-columns: 260px minmax(0, 1fr); gap: 28px; }
+    .api-docs-sidebar { position: sticky; top: 92px; }
+    .api-docs-auth-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+
+<div class="api-docs-wrap" x-data="{ lang: 'curl', copiedId: '', copyText(text, id) { navigator.clipboard.writeText(text); this.copiedId = id; setTimeout(() => { if (this.copiedId === id) this.copiedId = ''; }, 1800); } }">
 
     <!-- Hero Header -->
     <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-3xl p-6 sm:p-10 text-white shadow-xl border border-slate-800 mb-8">
         <div class="absolute -top-24 -right-24 w-72 h-72 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
         <div class="absolute -bottom-24 -left-24 w-72 h-72 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
-        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="api-docs-hero-inner">
             <div class="space-y-3 max-w-2xl">
                 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-black uppercase tracking-wider">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -30,7 +48,7 @@
             </div>
 
             <!-- Base URL Box -->
-            <div class="bg-slate-950/70 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 sm:p-5 w-full lg:w-[390px] space-y-3 shrink-0">
+            <div class="api-docs-base-box space-y-3">
                 <div class="flex items-center justify-between">
                     <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Production Base URL</span>
                     <button type="button" @click="copyText('https://vpnstore.top/api/v1', 'base')" class="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer">
@@ -56,10 +74,10 @@
     </div>
 
     <!-- Main Layout: Sidebar + Content -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+    <div class="api-docs-grid">
 
         <!-- Sticky Sidebar -->
-        <aside class="lg:col-span-3 lg:sticky lg:top-24 bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <aside class="api-docs-sidebar space-y-4">
             <div>
                 <p class="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 mb-2">Getting Started</p>
                 <nav class="space-y-1 text-xs font-bold">
@@ -109,7 +127,7 @@
         </aside>
 
         <!-- Main Docs Content -->
-        <div id="endpoints" class="lg:col-span-9 space-y-6">
+        <div id="endpoints" class="api-docs-main">
 
             <!-- Authentication -->
             <section id="authentication" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-4">
@@ -123,7 +141,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="api-docs-auth-grid">
                     <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1.5">
                         <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">Recommended</span>
                         <p class="font-mono text-xs font-bold text-slate-900 pt-1">X-API-KEY: YOUR_API_KEY</p>
