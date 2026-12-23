@@ -107,6 +107,10 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 	method := strings.TrimSpace(c.FormValue("payment_method"))
 	trxID := strings.TrimSpace(c.FormValue("transaction_id"))
 	senderPhone := strings.TrimSpace(c.FormValue("sender_phone"))
+	paymentRef := strings.TrimSpace(c.FormValue("payment_ref"))
+	if paymentRef == "" {
+		paymentRef = fmt.Sprintf("PAY-%s", strings.ToUpper(randomToken(4)))
+	}
 
 	amount, err := strconv.ParseFloat(amountStr, 64)
 	if err != nil || amount != amount || amount > 500000 {
@@ -123,6 +127,9 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 		}
 	}
 
+	if currency == "usdt" && senderPhone == "" {
+		senderPhone = "USDT"
+	}
 	if trxID == "" || senderPhone == "" {
 		return c.Redirect("/wallet?error=ট্রানজেকশন+আইডি+ও+প্রেরকের+নম্বর+দিন")
 	}
@@ -149,7 +156,7 @@ func WalletDepositSubmit(c *fiber.Ctx) error {
 		Amount: amount,
 		Status: "pending",
 		TrxID:  trxID,
-		Note:   fmt.Sprintf("%s ডিপোজিট (প্রেরক: %s)", strings.ToUpper(method), senderPhone),
+		Note:   fmt.Sprintf("[%s] %s ডিপোজিট (প্রেরক: %s)", paymentRef, strings.ToUpper(method), senderPhone),
 	}
 	database.DB.Create(&tx)
 
