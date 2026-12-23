@@ -26,37 +26,48 @@ type telegramPayload struct {
 	ParseMode string `json:"parse_mode"`
 }
 
-// SendTelegramAlert sends an HTML-formatted message to the configured Telegram bot & chat
+// SendTelegramAlert sends an HTML-formatted message to the configured Telegram bot, admin chat, and optional channel/group
 func SendTelegramAlert(text string) {
 	sendFn := func() {
 		botToken := database.GetSetting("telegram_bot_token", "")
+		if botToken == "" {
+			botToken = os.Getenv("TELEGRAM_BOT_TOKEN")
+		}
 		chatID := database.GetSetting("telegram_chat_id", "")
+		channelID := database.GetSetting("telegram_channel_id", "")
 		enabled := database.GetSetting("telegram_alerts_enabled", "true")
 
-		if enabled != "true" || botToken == "" || chatID == "" {
+		if enabled != "true" || botToken == "" || (chatID == "" && channelID == "") {
 			return
 		}
 
 		apiURL := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", botToken)
-
-		payload := telegramPayload{
-			ChatID:    chatID,
-			Text:      text,
-			ParseMode: "HTML",
+		targets := []string{}
+		if chatID != "" {
+			targets = append(targets, chatID)
+		}
+		if channelID != "" && channelID != chatID {
+			targets = append(targets, channelID)
 		}
 
-		bodyBytes, err := json.Marshal(payload)
-		if err != nil {
-			log.Printf("[Telegram Error] marshal failed: %v", err)
-			return
+		for _, targetID := range targets {
+			payload := telegramPayload{
+				ChatID:    targetID,
+				Text:      text,
+				ParseMode: "HTML",
+			}
+			bodyBytes, err := json.Marshal(payload)
+			if err != nil {
+				log.Printf("[Telegram Error] marshal failed: %v", err)
+				continue
+			}
+			resp, err := telegramHTTPClient.Post(apiURL, "application/json", bytes.NewBuffer(bodyBytes))
+			if err != nil {
+				log.Printf("[Telegram Error] request failed (%s): %v", targetID, err)
+				continue
+			}
+			resp.Body.Close()
 		}
-
-		resp, err := telegramHTTPClient.Post(apiURL, "application/json", bytes.NewBuffer(bodyBytes))
-		if err != nil {
-			log.Printf("[Telegram Error] request failed: %v", err)
-			return
-		}
-		defer resp.Body.Close()
 	}
 
 	if os.Getenv("VERCEL") == "1" {
@@ -66,30 +77,41 @@ func SendTelegramAlert(text string) {
 	}
 }
 
-// TestTelegramConnection tests bot credentials and sends a test ping
-func TestTelegramConnection(botToken, chatID string) (bool, string) {
-	if botToken == "" || chatID == "" {
-		return false, "বট টোকেন এবং চ্যাট আইডি উভয়ই প্রয়োজন"
+// TestTelegramConnection tests bot credentials and sends a test ping to chatID and optional channelID
+func TestTelegramConnection(botToken, chatID, channelID string) (bool, string) {
+	if botToken == "" {
+		botToken = os.Getenv("TELEGRAM_BOT_TOKEN")
+	}
+	if botToken == "" || (chatID == "" && channelID == "") {
+		return false, "বট টোকেন এবং অন্তত একটি চ্যাট/চ্যানেল আইডি প্রয়োজন"
 	}
 
 	apiURL := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", botToken)
-	testMsg := "🚀 <b>Elevate Vault — টেলিগ্রাম নোটিফিকেশন সফলভাবে কানেক্ট হয়েছে!</b>\n\nএখন থেকে যেকোনো নতুন অর্ডার বা লো-স্টক অ্যালার্ট সরাসরি আপনার এই টেলিগ্রামে চলে আসবে。"
+	testMsg := "🚀 <b>Elevate Vault — টেলিগ্রাম নোটিফিকেশন সফলভাবে কানেক্ট হয়েছে!</b>\n\nএখন থেকে যেকোনো নতুন অর্ডার বা লো-স্টক অ্যালার্ট সরাসরি এখানে চলে আসবে।"
 
-	payload := telegramPayload{
-		ChatID:    chatID,
-		Text:      testMsg,
-		ParseMode: "HTML",
+	targets := []string{}
+	if chatID != "" {
+		targets = append(targets, chatID)
+	}
+	if channelID != "" && channelID != chatID {
+		targets = append(targets, channelID)
 	}
 
-	bodyBytes, _ := json.Marshal(payload)
-	resp, err := telegramLongClient.Post(apiURL, "application/json", bytes.NewBuffer(bodyBytes))
-	if err != nil {
-		return false, fmt.Sprintf("কানেকশন ব্যর্থ: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != 200 {
-		return false, fmt.Sprintf("টেলিগ্রাম এপিআই রিজেক্ট করেছে (Status: %d)", resp.StatusCode)
+	for _, targetID := range targets {
+		payload := telegramPayload{
+			ChatID:    targetID,
+			Text:      testMsg,
+			ParseMode: "HTML",
+		}
+		bodyBytes, _ := json.Marshal(payload)
+		resp, err := telegramLongClient.Post(apiURL, "application/json", bytes.NewBuffer(bodyBytes))
+		if err != nil {
+			return false, fmt.Sprintf("কানেকশন ব্যর্থ (%s): %v", targetID, err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			return false, fmt.Sprintf("টেলিগ্রাম এপিআই রিজেক্ট করেছে (%s, Status: %d)", targetID, resp.StatusCode)
+		}
 	}
 
 	return true, "সফলভাবে টেস্ট মেসেজ পাঠানো হয়েছে!"

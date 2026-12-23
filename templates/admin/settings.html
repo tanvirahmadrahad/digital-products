@@ -120,7 +120,7 @@
                     </label>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">টেলিগ্রাম বট টোকেন (Bot Token):</label>
                         <input type="text" id="tg_token" name="telegram_bot_token" value="{{ index .Settings "telegram_bot_token" }}" placeholder="123456789:ABCdefGHIjklMNOpqrSTUvwxYZ" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-800 outline-none focus:border-blue-500">
@@ -128,6 +128,10 @@
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">অ্যাডমিন চ্যাট আইডি (Chat ID):</label>
                         <input type="text" id="tg_chat" name="telegram_chat_id" value="{{ index .Settings "telegram_chat_id" }}" placeholder="যেমন: 582390124" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-800 outline-none focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">চ্যানেল / গ্রুপ আইডি (ঐচ্ছিক):</label>
+                        <input type="text" id="tg_channel" name="telegram_channel_id" value="{{ index .Settings "telegram_channel_id" }}" placeholder="যেমন: -1001234567890" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono text-slate-800 outline-none focus:border-blue-500">
                     </div>
                 </div>
 
@@ -140,6 +144,7 @@
                             const fd = new FormData(); 
                             fd.append('telegram_bot_token', document.getElementById('tg_token').value); 
                             fd.append('telegram_chat_id', document.getElementById('tg_chat').value); 
+                            fd.append('telegram_channel_id', document.getElementById('tg_channel').value); 
                             fetch('/admin/settings/test-telegram', { method: 'POST', body: fd })
                                 .then(r => r.json())
                                 .then(d => { testing = false; testResult = d.message; })

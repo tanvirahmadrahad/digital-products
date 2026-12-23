@@ -1400,6 +1400,7 @@ func AdminSettings(c *fiber.Ctx) error {
 		// Telegram Bot Settings
 		database.SetSetting("telegram_bot_token", strings.TrimSpace(c.FormValue("telegram_bot_token")))
 		database.SetSetting("telegram_chat_id", strings.TrimSpace(c.FormValue("telegram_chat_id")))
+		database.SetSetting("telegram_channel_id", strings.TrimSpace(c.FormValue("telegram_channel_id")))
 		database.SetSetting("telegram_alerts_enabled", c.FormValue("telegram_alerts_enabled"))
 
 		// Automated Payment Gateway Settings
@@ -2073,6 +2074,7 @@ func AdminTestTelegram(c *fiber.Ctx) error {
 
 	token := strings.TrimSpace(c.FormValue("telegram_bot_token"))
 	chatID := strings.TrimSpace(c.FormValue("telegram_chat_id"))
+	channelID := strings.TrimSpace(c.FormValue("telegram_channel_id"))
 
 	if token == "" {
 		token = database.GetSetting("telegram_bot_token", "")
@@ -2080,8 +2082,11 @@ func AdminTestTelegram(c *fiber.Ctx) error {
 	if chatID == "" {
 		chatID = database.GetSetting("telegram_chat_id", "")
 	}
+	if channelID == "" {
+		channelID = database.GetSetting("telegram_channel_id", "")
+	}
 
-	ok, msg := services.TestTelegramConnection(token, chatID)
+	ok, msg := services.TestTelegramConnection(token, chatID, channelID)
 	return c.JSON(fiber.Map{
 		"success": ok,
 		"message": msg,
