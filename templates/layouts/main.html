@@ -342,11 +342,38 @@
             init() {
                 this.sessionID = localStorage.getItem('vault_chat_sid') || ('sid_' + Math.random().toString(36).substring(2, 10));
                 localStorage.setItem('vault_chat_sid', this.sessionID);
+                this.$watch('chatOpen', (val) => {
+                    if (val) {
+                        this.loadMessages();
+                        if (!this._pollTimer) {
+                            this._pollTimer = setInterval(() => {
+                                if (this.chatOpen) this.loadMessages();
+                            }, 5000);
+                        }
+                    }
+                });
+            },
+            async loadMessages() {
+                try {
+                    const res = await fetch('/api/support/chat/messages?session_id=' + encodeURIComponent(this.sessionID));
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (data && data.ok && Array.isArray(data.messages) && data.messages.length > 0) {
+                        this.messages = [
+                            {
+                                sender_type: 'system',
+                                message: 'আসসালামু আলাইকুম! Elevate Vault লাইভ সাপোর্টে আপনাকে স্বাগতম।'
+                            },
+                            ...data.messages
+                        ];
+                    }
+                } catch(e) {
+                    console.error(e);
+                }
             },
             async sendMessage() {
                 if (!this.chatMessage.trim() || this.sending) return;
                 const txt = this.chatMessage.trim();
-                this.messages.push({ sender_type: 'customer', message: txt });
                 this.chatMessage = '';
                 this.sending = true;
 
@@ -357,15 +384,22 @@
                     fd.append('sender_name', this.senderName);
                     fd.append('sender_phone', this.senderPhone);
 
-                    await fetch('/api/support/chat/send', { method: 'POST', body: fd });
-                    setTimeout(() => {
+                    const res = await fetch('/api/support/chat/send', { method: 'POST', body: fd });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok && data.ok) {
+                        await this.loadMessages();
+                    } else {
                         this.messages.push({
                             sender_type: 'system',
-                            message: 'আপনার মেসেজটি সাপোর্ট টিমের কাছে পৌঁছেছে। আমাদের প্রতিনিধি দ্রুততম সময়ে রিপ্লাই দিচ্ছেন বা প্রয়োজন হলে হোয়াটসঅ্যাপে সরাসরি যোগাযোগ করতে পারেন।'
+                            message: data.message || 'মেসেজ পাঠাতে সমস্যা হয়েছে, অনুগ্রহ করে আবার চেষ্টা করুন।'
                         });
-                    }, 800);
+                    }
                 } catch(e) {
                     console.error(e);
+                    this.messages.push({
+                        sender_type: 'system',
+                        message: 'নেটওয়ার্ক সমস্যার কারণে মেসেজ পাঠানো যায়নি।'
+                    });
                 } finally {
                     this.sending = false;
                 }
