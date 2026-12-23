@@ -107,6 +107,10 @@
                         <span class="font-mono text-[11px] truncate">/orders</span>
                         <span class="text-[9px] font-black px-2 py-0.5 rounded bg-blue-100 text-blue-800">POST</span>
                     </a>
+                    <a href="#ep-list-orders" class="flex items-center justify-between px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-50 transition">
+                        <span class="font-mono text-[11px] truncate">/orders</span>
+                        <span class="text-[9px] font-black px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">GET</span>
+                    </a>
                     <a href="#ep-get-order" class="flex items-center justify-between px-3 py-2 rounded-xl text-slate-600 hover:bg-slate-50 transition">
                         <span class="font-mono text-[11px] truncate">/orders/:id</span>
                         <span class="text-[9px] font-black px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">GET</span>
@@ -322,6 +326,18 @@ curl_close($ch);</pre>
                                 <td class="px-4 py-2.5"><code>GET /products</code> থেকে পাওয়া প্ল্যানের আইডি।</td>
                             </tr>
                             <tr>
+                                <td class="px-4 py-2.5 font-mono font-bold text-slate-900">quantity</td>
+                                <td class="px-4 py-2.5 font-mono text-slate-500">integer</td>
+                                <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">Optional</span></td>
+                                <td class="px-4 py-2.5">১ থেকে ৫০টি পর্যন্ত (ডিফল্ট: <code>1</code>)।</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono font-bold text-slate-900">Idempotency-Key <span class="text-[10px] text-slate-400">(Header)</span></td>
+                                <td class="px-4 py-2.5 font-mono text-slate-500">string</td>
+                                <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">Optional</span></td>
+                                <td class="px-4 py-2.5">নেটওয়ার্ক রিট্রাইতে ডাবল-চার্জ রোধ করতে ইউনিক কী দিন।</td>
+                            </tr>
+                            <tr>
                                 <td class="px-4 py-2.5 font-mono font-bold text-slate-900">customer_name</td>
                                 <td class="px-4 py-2.5 font-mono text-slate-500">string</td>
                                 <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">Optional</span></td>
@@ -405,9 +421,52 @@ curl_close($ch);</pre>
   "order_number": "API-824193-AB",
   "product_name": "Nord VPN Premium",
   "plan_name": "30 Days",
+  "quantity": 1,
+  "unit_cost": 120,
   "cost": 120,
+  "order_status": "completed",
   "remaining_balance": 1420,
   "credentials": "account@example.com:SecretPass123"
+}</pre>
+                </div>
+            </section>
+
+            <!-- Endpoint 3B: GET /orders (List Orders) -->
+            <section id="ep-list-orders" class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="bg-emerald-100 text-emerald-800 font-black px-3 py-1 rounded-lg text-xs font-mono">GET</span>
+                    <h2 class="font-mono text-sm sm:text-base font-black text-slate-900">/api/v1/orders</h2>
+                    <span class="text-xs text-slate-400 sm:ml-auto">অর্ডার হিস্ট্রি (Paginated)</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    আপনার অ্যাকাউন্ট থেকে তৈরি করা সব অর্ডারের তালিকা পেজিনেশনসহ (<code>?page=1&amp;limit=20</code>, সর্বোচ্চ ১০০) রিটার্ন করে।
+                </p>
+                <div class="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+                    <pre class="p-4 text-xs font-mono text-emerald-300 overflow-x-auto">curl -X GET "https://vpnstore.top/api/v1/orders?page=1&amp;limit=20" \
+  -H "X-API-KEY: YOUR_API_KEY"</pre>
+                </div>
+                <div class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                    <div class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-slate-600">Response</span>
+                        <span class="text-[10px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded font-mono">200 OK</span>
+                    </div>
+                    <pre class="p-4 text-xs font-mono text-slate-800 overflow-x-auto">{
+  "status": "success",
+  "page": 1,
+  "limit": 20,
+  "total": 1,
+  "orders": [
+    {
+      "order_number": "API-824193-AB",
+      "product_name": "Nord VPN Premium",
+      "plan_name": "30 Days",
+      "quantity": 1,
+      "amount": 120,
+      "payment_status": "paid",
+      "order_status": "completed",
+      "created_at": "2026-12-23T09:42:00Z"
+    }
+  ]
 }</pre>
                 </div>
             </section>

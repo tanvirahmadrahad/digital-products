@@ -283,3 +283,218 @@ func AdminReplyTicket(c *fiber.Ctx) error {
 	}
 	return c.Redirect("/admin/tickets?success=" + url.QueryEscape("টিকিটের উত্তর পাঠানো হয়েছে"))
 }
+
+// AdminSMSLogsPage displays incoming SMS gateway logs and lets admin 1-click match unmatched entries
+func AdminSMSLogsPage(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	var logs []models.SMSWebhookLog
+	database.DB.Order("id desc").Limit(150).Find(&logs)
+
+	var matchedCount, unmatchedCount int
+	for _, l := range logs {
+		if l.Matched {
+			matchedCount++
+		} else {
+			unmatchedCount++
+		}
+	}
+
+	var pendingDeposits []models.WalletTransaction
+	database.DB.Where("type = ? AND status = ?", "deposit", "pending").Order("id desc").Limit(50).Find(&pendingDeposits)
+
+	var pendingOrders []models.Order
+	database.DB.Where("payment_status = ?", "pending").Order("id desc").Limit(50).Find(&pendingOrders)
+
+	return c.Render("admin/sms_logs", fiber.Map{
+		"Title":           "SMS Gateway Logs — Elevate Admin",
+		"Admin":           admin,
+		"Logs":            logs,
+		"TotalCount":      len(logs),
+		"MatchedCount":    matchedCount,
+		"UnmatchedCount":  unmatchedCount,
+		"PendingDeposits": pendingDeposits,
+		"PendingOrders":   pendingOrders,
+		"Success":         c.Query("success"),
+		"Error":           c.Query("error"),
+	}, "layouts/admin")
+}
+
+// AdminMatchSMSLog manually matches an unmatched SMS log against a pending wallet deposit or pending order
+func AdminMatchSMSLog(c *fiber.Ctx) error {
+	admin := GetAdminUser(c)
+	if admin == nil {
+		return c.Redirect("/admin/login")
+	}
+
+	smsID := strings.TrimSpace(c.FormValue("sms_id"))
+	target := strings.TrimSpace(c.FormValue("target"))
+	parts := strings.SplitN(target, ":", 2)
+	if smsID == "" || len(parts) != 2 {
+		return c.Redirect("/admin/sms-logs?error=" + url.QueryEscape("সঠিক ডিপোজিট বা অর্ডার সিলেক্ট করুন"))
+	}
+
+	var sms models.SMSWebhookLog
+	if err := database.DB.First(&sms, smsID).Error; err != nil {
+		return c.Redirect("/admin/sms-logs?error=" + url.QueryEscape("SMS লগ পাওয়া যায়নি"))
+	}
+
+	kind, targetID := parts[0], parts[1]
+	switch kind {
+	case "wallet":
+		tx := database.DB.Begin()
+		var wTx models.WalletTransaction
+		if err := withRowLock(tx).Where("id = ? AND status = ?", targetID, "pending").First(&wTx).Error; err != nil {
+			tx.Rollback()
+			return c.Redirect("/admin/sms-logs?error=" + url.QueryEscape("পেন্ডিং ওয়ালেট ডিপোজিট পাওয়া যায়নি"))
+		}
+		upd := tx.Model(&models.WalletTransaction{}).Where("id = ? AND status = ?", wTx.ID, "pending").Updates(map[string]interface{}{
+			"status": "approved",
+			"note":   fmt.Sprintf("%s (Manual SMS Match #%d)", wTx.Note, sms.ID),
+		})
+		if upd.Error != nil || upd.RowsAffected != 1 {
+			tx.Rollback()
+			return c.Redirect("/admin/sms-logs?error=" + url.QueryEscape("অ্যাপ্রুভ করতে সমস্যা হয়েছে"))
+		}
+		tx.Model(&models.User{}).Where("id = ?", wTx.UserID).Update("wallet_balance", gorm.Expr("wallet_balance + ?", wTx.Amount))
+		tx.Model(&models.SMSWebhookLog{}).Where("id = ?", sms.ID).Updates(map[string]interface{}{
+			"matched":    true,
+			"match_note": fmt.Sprintf("Admin matched Wallet #%d (৳%.2f)", wTx.ID, wTx.Amount),
+		})
+		tx.Commit()
+		InvalidateUserCache(wTx.UserID)
+
+		var u models.User
+		if database.DB.First(&u, wTx.UserID).Error == nil && u.Email != "" {
+			services.DispatchEmail(u.Email, "ওয়ালেট ব্যালেন্স যুক্ত হয়েছে — Elevate Vault", fmt.Sprintf(`
+				<h2 style="color:#009b4d;margin-top:0;">ডিপোজিট অ্যাপ্রুভড হয়েছে!</h2>
+				<p>হ্যালো %s, আপনার <strong>৳%.2f</strong> টাকার ডিপোজিট যাচাই করে ওয়ালেটে যোগ করা হয়েছে।</p>
+			`, esc(u.Name), wTx.Amount))
+		}
+		return c.Redirect("/admin/sms-logs?success=" + url.QueryEscape("ওয়ালেট ডিপোজিট ম্যাচ ও অ্যাপ্রুভ হয়েছে"))
+
+	case "order":
+		tx := database.DB.Begin()
+		var order models.Order
+		if err := withRowLock(tx).Preload("ProductPlan.Product").Where("id = ? AND payment_status = ?", targetID, "pending").First(&order).Error; err != nil {
+			tx.Rollback()
+			return c.Redirect("/admin/sms-logs?error=" + url.QueryEscape("পেন্ডিং অর্ডার পাওয়া যায়নি"))
+		}
+		order.PaymentStatus = "paid"
+		if order.ProductPlan.Product.DeliveryType == "auto" && order.DeliveredPayload == "" {
+			reqQty := order.Quantity
+			if reqQty <= 0 {
+				reqQty = 1
+			}
+			var stocks []models.Stock
+			withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", order.ProductPlanID, false).Order("id asc").Limit(reqQty).Find(&stocks)
+			if len(stocks) >= reqQty {
+				now := time.Now()
+				var payloads []string
+				stockIDs := make([]uint, 0, len(stocks))
+				for i := range stocks {
+					stockIDs = append(stockIDs, stocks[i].ID)
+					if reqQty > 1 {
+						payloads = append(payloads, fmt.Sprintf("আইটেম #%d:\n%s", i+1, stocks[i].ItemContent))
+					} else {
+						payloads = append(payloads, stocks[i].ItemContent)
+					}
+				}
+				tx.Model(&models.Stock{}).Where("id IN ?", stockIDs).Updates(map[string]interface{}{
+					"is_sold":      true,
+					"sold_at":      &now,
+					"order_number": order.OrderNumber,
+				})
+				order.DeliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
+				order.OrderStatus = "completed"
+			}
+		} else if order.OrderStatus == "pending" {
+			order.OrderStatus = "processing"
+		}
+		tx.Save(&order)
+		tx.Model(&models.SMSWebhookLog{}).Where("id = ?", sms.ID).Updates(map[string]interface{}{
+			"matched":    true,
+			"match_note": fmt.Sprintf("Admin matched Order #%s", order.OrderNumber),
+		})
+		tx.Commit()
+		InvalidateStoreCache()
+		sendOrderEmailIfPossible(order)
+		return c.Redirect("/admin/sms-logs?success=" + url.QueryEscape("অর্ডার ম্যাচ ও অ্যাপ্রুভ হয়েছে"))
+	}
+
+	return c.Redirect("/admin/sms-logs?error=" + url.QueryEscape("অবৈধ টার্গেট"))
+}
+
+func parsePlanDays(duration, category string) int {
+	d := strings.ToLower(duration + " " + category)
+	switch {
+	case strings.Contains(d, "365") || strings.Contains(d, "year") || strings.Contains(d, "12 month"):
+		return 365
+	case strings.Contains(d, "180") || strings.Contains(d, "6 month"):
+		return 180
+	case strings.Contains(d, "90") || strings.Contains(d, "3 month"):
+		return 90
+	case strings.Contains(d, "30") || strings.Contains(d, "month") || strings.Contains(d, "1m"):
+		return 30
+	case strings.Contains(d, "14") || strings.Contains(d, "2 week"):
+		return 14
+	case strings.Contains(d, "7") || strings.Contains(d, "week"):
+		return 7
+	case strings.Contains(d, "3"):
+		return 3
+	}
+	return 0
+}
+
+// runRenewalReminderPass checks completed orders expiring within ~24h and sends email reminders once.
+func runRenewalReminderPass() int {
+	now := time.Now()
+	var orders []models.Order
+	database.DB.Preload("ProductPlan.Product").
+		Where("order_status = ? AND payment_status = ? AND expiry_reminder_sent = ? AND customer_email != ''", "completed", "paid", false).
+		Order("id desc").Limit(200).Find(&orders)
+
+	sent := 0
+	for _, o := range orders {
+		days := parsePlanDays(o.ProductPlan.Duration, o.ProductPlan.DurationCategory)
+		if days < 3 {
+			continue
+		}
+		expiresAt := o.CreatedAt.Add(time.Duration(days) * 24 * time.Hour)
+		remaining := expiresAt.Sub(now)
+		if remaining > 0 && remaining <= 24*time.Hour {
+			slug := o.ProductPlan.Product.Slug
+			renewURL := "https://vpnstore.top/"
+			if slug != "" {
+				renewURL = "https://vpnstore.top/product/" + slug
+			}
+			res := database.DB.Model(&models.Order{}).
+				Where("id = ? AND expiry_reminder_sent = ?", o.ID, false).
+				Update("expiry_reminder_sent", true)
+			if res.Error == nil && res.RowsAffected == 1 {
+				services.DispatchEmail(o.CustomerEmail, fmt.Sprintf("রিনিউ রিমাইন্ডার: %s — Elevate Digital Vault", o.ProductName), fmt.Sprintf(`
+					<h2 style="color:#009b4d;margin-top:0;">আপনার সাবস্ক্রিপশনের মেয়াদ শেষ হতে যাচ্ছে!</h2>
+					<p>হ্যালো <strong>%s</strong>,</p>
+					<p>আপনার অর্ডার <strong>#%s</strong> (<strong>%s — %s</strong>) আগামী ২৪ ঘণ্টার মধ্যে মেয়াদোত্তীর্ণ হবে।</p>
+					<p style="margin:20px 0;"><a href="%s" style="display:inline-block;background:#009b4d;color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold;">১ ক্লিকে রিনিউ করুন →</a></p>
+					<p style="font-size:12px;color:#64748b;">নতুন করে অর্ডার করলে ১ সেকেন্ডেই নতুন অ্যাক্সেস ডেলিভারি পাবেন।</p>
+				`, esc(o.CustomerName), esc(o.OrderNumber), esc(o.ProductName), esc(o.PlanName), esc(renewURL)))
+				sent++
+			}
+		}
+	}
+	return sent
+}
+
+// StartRenewalReminderScheduler runs hourly to notify customers 24h before plan expiry.
+func StartRenewalReminderScheduler() {
+	time.Sleep(30 * time.Second)
+	runRenewalReminderPass()
+	ticker := time.NewTicker(1 * time.Hour)
+	for range ticker.C {
+		runRenewalReminderPass()
+	}
+}

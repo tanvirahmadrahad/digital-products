@@ -131,6 +131,7 @@ type Order struct {
 	IsPreorder       bool      `gorm:"default:false;index" json:"is_preorder"`
 	PreorderNote     string    `gorm:"size:255" json:"preorder_note"`
 	SecretToken        string    `gorm:"size:80;uniqueIndex" json:"secret_token"`
+	IdempotencyKey     string    `gorm:"size:120;index" json:"idempotency_key,omitempty"`
 	ExpiryReminderSent bool      `gorm:"default:false;index" json:"expiry_reminder_sent"`
 	CreatedAt          time.Time `json:"created_at"`
 	UpdatedAt          time.Time `json:"updated_at"`

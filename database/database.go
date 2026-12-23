@@ -135,6 +135,8 @@ func EnsureIndexes() {
 		"CREATE INDEX IF NOT EXISTS idx_chat_session_created ON live_chat_messages (session_id, created_at)",
 		"CREATE INDEX IF NOT EXISTS idx_warranty_status ON warranty_claims (status)",
 		"CREATE INDEX IF NOT EXISTS idx_tickets_user_status ON support_tickets (user_id, status)",
+		"ALTER TABLE orders ADD COLUMN IF NOT EXISTS idempotency_key varchar(120)",
+		"CREATE INDEX IF NOT EXISTS idx_orders_idempotency ON orders (user_id, idempotency_key)",
 	}
 	for _, s := range stmts {
 		DB.Exec(s)

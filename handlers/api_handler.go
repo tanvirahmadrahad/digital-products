@@ -128,6 +128,7 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 
 	type OrderReq struct {
 		PlanID        uint   `json:"plan_id"`
+		Quantity      int    `json:"quantity"`
 		CustomerName  string `json:"customer_name"`
 		CustomerPhone string `json:"customer_phone"`
 	}
@@ -139,6 +140,39 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 			"message": "Invalid request payload. 'plan_id' is required.",
 		})
 	}
+	qty := req.Quantity
+	if qty <= 0 {
+		qty = 1
+	}
+	if qty > 50 {
+		return c.Status(400).JSON(fiber.Map{
+			"status":  "error",
+			"message": "Maximum quantity per API request is 50.",
+		})
+	}
+
+	idemKey := strings.TrimSpace(c.Get("Idempotency-Key"))
+	if len(idemKey) > 120 {
+		idemKey = idemKey[:120]
+	}
+	if idemKey != "" {
+		var existing models.Order
+		if err := database.DB.Where("user_id = ? AND idempotency_key = ?", user.ID, idemKey).First(&existing).Error; err == nil {
+			return c.JSON(fiber.Map{
+				"status":            "success",
+				"idempotent_replay": true,
+				"message":           "Order retrieved from Idempotency-Key.",
+				"order_number":      existing.OrderNumber,
+				"product_name":      existing.ProductName,
+				"plan_name":         existing.PlanName,
+				"quantity":          existing.Quantity,
+				"cost":              existing.TotalAmount,
+				"order_status":      existing.OrderStatus,
+				"remaining_balance": user.WalletBalance,
+				"credentials":       existing.DeliveredPayload,
+			})
+		}
+	}
 
 	var plan models.ProductPlan
 	if err := database.DB.Preload("Product").Where("id = ? AND is_active = ?", req.PlanID, true).First(&plan).Error; err != nil || !plan.Product.IsActive {
@@ -148,16 +182,17 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 		})
 	}
 
-	// Cost is reseller price if available, else sale price
-	cost := plan.SalePrice
+	// Unit cost is reseller price if available, else sale price
+	unitCost := plan.SalePrice
 	if plan.ResellerPrice > 0 {
-		cost = plan.ResellerPrice
+		unitCost = plan.ResellerPrice
 	}
+	totalCost := unitCost * float64(qty)
 
-	if user.WalletBalance < cost {
+	if user.WalletBalance < totalCost {
 		return c.Status(400).JSON(fiber.Map{
 			"status":  "error",
-			"message": fmt.Sprintf("Insufficient wallet balance. Required: ৳%.2f, Current: ৳%.2f", cost, user.WalletBalance),
+			"message": fmt.Sprintf("Insufficient wallet balance. Required: ৳%.2f, Current: ৳%.2f", totalCost, user.WalletBalance),
 		})
 	}
 
@@ -165,21 +200,22 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 	tx := database.DB.Begin()
 
 	// Check Stock (atomic FOR UPDATE SKIP LOCKED on PostgreSQL)
-	var stock models.Stock
+	var stocks []models.Stock
 	if plan.Product.DeliveryType == "auto" {
-		if err := withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).
-			Order("id asc").First(&stock).Error; err != nil {
+		withStockLock(tx).Where("product_plan_id = ? AND is_sold = ?", plan.ID, false).
+			Order("id asc").Limit(qty).Find(&stocks)
+		if len(stocks) < qty {
 			tx.Rollback()
 			return c.Status(400).JSON(fiber.Map{
 				"status":  "error",
-				"message": "Out of stock for this plan. Please contact admin.",
+				"message": fmt.Sprintf("Insufficient stock. Requested: %d, Available: %d", qty, len(stocks)),
 			})
 		}
 	}
 
-	// Deduct balance atomically with wallet_balance >= cost guard
-	deductRes := tx.Model(&models.User{}).Where("id = ? AND wallet_balance >= ?", user.ID, cost).
-		Update("wallet_balance", gorm.Expr("wallet_balance - ?", cost))
+	// Deduct balance atomically with wallet_balance >= totalCost guard
+	deductRes := tx.Model(&models.User{}).Where("id = ? AND wallet_balance >= ?", user.ID, totalCost).
+		Update("wallet_balance", gorm.Expr("wallet_balance - ?", totalCost))
 	if deductRes.Error != nil || deductRes.RowsAffected == 0 {
 		tx.Rollback()
 		return c.Status(400).JSON(fiber.Map{"status": "error", "message": "Insufficient wallet balance."})
@@ -195,6 +231,29 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 		custPhone = user.Phone
 	}
 
+	var deliveredPayload string
+	orderStatus := "processing"
+	if plan.Product.DeliveryType == "auto" {
+		now := time.Now()
+		var payloads []string
+		stockIDs := make([]uint, 0, len(stocks))
+		for i := range stocks {
+			stockIDs = append(stockIDs, stocks[i].ID)
+			if qty > 1 {
+				payloads = append(payloads, fmt.Sprintf("আইটেম #%d:\n%s", i+1, stocks[i].ItemContent))
+			} else {
+				payloads = append(payloads, stocks[i].ItemContent)
+			}
+		}
+		tx.Model(&models.Stock{}).Where("id IN ?", stockIDs).Updates(map[string]interface{}{
+			"is_sold":      true,
+			"sold_at":      &now,
+			"order_number": orderNumber,
+		})
+		deliveredPayload = strings.Join(payloads, "\n\n-------------------------\n\n")
+		orderStatus = "completed"
+	}
+
 	order := models.Order{
 		OrderNumber:      orderNumber,
 		UserID:           &user.ID,
@@ -204,22 +263,14 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 		ProductPlanID:    plan.ID,
 		ProductName:      plan.Product.Name,
 		PlanName:         plan.Name,
-		TotalAmount:      cost,
+		Quantity:         qty,
+		TotalAmount:      totalCost,
 		PaymentMethod:    "wallet",
 		PaymentStatus:    "paid",
-		OrderStatus:      "completed",
-		DeliveredPayload: stock.ItemContent,
+		OrderStatus:      orderStatus,
+		DeliveredPayload: deliveredPayload,
 		SecretToken:      randomToken(16),
-	}
-
-	if plan.Product.DeliveryType == "auto" {
-		now := time.Now()
-		stock.IsSold = true
-		stock.SoldAt = &now
-		stock.OrderNumber = orderNumber
-		tx.Save(&stock)
-	} else {
-		order.OrderStatus = "processing"
+		IdempotencyKey:   idemKey,
 	}
 
 	if err := tx.Create(&order).Error; err != nil {
@@ -231,10 +282,10 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 	tx.Create(&models.WalletTransaction{
 		UserID: user.ID,
 		Type:   "purchase",
-		Amount: cost,
+		Amount: totalCost,
 		Status: "approved",
 		TrxID:  orderNumber,
-		Note:   fmt.Sprintf("API Order %s for %s (%s)", orderNumber, plan.Product.Name, plan.Name),
+		Note:   fmt.Sprintf("API Order %s (%dx %s - %s)", orderNumber, qty, plan.Product.Name, plan.Name),
 	})
 
 	tx.Commit()
@@ -242,8 +293,7 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 	// Invalidate user & store cache after API purchase
 	InvalidateUserCache(user.ID)
 	InvalidateStoreCache()
-	// Update local user copy
-	user.WalletBalance -= cost
+	user.WalletBalance -= totalCost
 
 	return c.JSON(fiber.Map{
 		"status":            "success",
@@ -251,9 +301,67 @@ func ApiCreateOrder(c *fiber.Ctx) error {
 		"order_number":      orderNumber,
 		"product_name":      plan.Product.Name,
 		"plan_name":         plan.Name,
-		"cost":              cost,
+		"quantity":          qty,
+		"unit_cost":         unitCost,
+		"cost":              totalCost,
+		"order_status":      orderStatus,
 		"remaining_balance": user.WalletBalance,
 		"credentials":       order.DeliveredPayload,
+	})
+}
+
+// ApiListOrders returns paginated orders for the authenticated API user
+func ApiListOrders(c *fiber.Ctx) error {
+	user := c.Locals("api_user").(*models.User)
+	page := c.QueryInt("page", 1)
+	if page < 1 {
+		page = 1
+	}
+	limit := c.QueryInt("limit", 20)
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	offset := (page - 1) * limit
+
+	var total int64
+	database.DB.Model(&models.Order{}).Where("user_id = ?", user.ID).Count(&total)
+
+	var orders []models.Order
+	database.DB.Where("user_id = ?", user.ID).Order("id desc").Limit(limit).Offset(offset).Find(&orders)
+
+	type OrderSummary struct {
+		OrderNumber   string  `json:"order_number"`
+		ProductName   string  `json:"product_name"`
+		PlanName      string  `json:"plan_name"`
+		Quantity      int     `json:"quantity"`
+		Amount        float64 `json:"amount"`
+		PaymentStatus string  `json:"payment_status"`
+		OrderStatus   string  `json:"order_status"`
+		CreatedAt     string  `json:"created_at"`
+	}
+	out := make([]OrderSummary, 0, len(orders))
+	for _, o := range orders {
+		out = append(out, OrderSummary{
+			OrderNumber:   o.OrderNumber,
+			ProductName:   o.ProductName,
+			PlanName:      o.PlanName,
+			Quantity:      o.Quantity,
+			Amount:        o.TotalAmount,
+			PaymentStatus: o.PaymentStatus,
+			OrderStatus:   o.OrderStatus,
+			CreatedAt:     o.CreatedAt.Format(time.RFC3339),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"status": "success",
+		"page":   page,
+		"limit":  limit,
+		"total":  total,
+		"orders": out,
 	})
 }
 

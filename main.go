@@ -252,6 +252,7 @@ func main() {
 	api := app.Group("/api/v1", handlers.ApiAuthMiddleware)
 	api.Get("/products", handlers.ApiGetProducts)
 	api.Get("/balance", handlers.ApiGetBalance)
+	api.Get("/orders", handlers.ApiListOrders)
 	api.Post("/orders", handlers.ApiCreateOrder)
 	api.Get("/orders/:order_number", handlers.ApiGetOrder)
 
@@ -324,9 +325,12 @@ func main() {
 	app.Post("/admin/broadcast-email", handlers.AdminBroadcastEmail)
 	app.Get("/admin/tickets", handlers.AdminTicketsPage)
 	app.Post("/admin/tickets/reply/:id", handlers.AdminReplyTicket)
+	app.Get("/admin/sms-logs", handlers.AdminSMSLogsPage)
+	app.Post("/admin/sms-logs/match", handlers.AdminMatchSMSLog)
 
 	if os.Getenv("VERCEL") != "1" {
 		go handlers.StartDailyBackupAndReportScheduler()
+		go handlers.StartRenewalReminderScheduler()
 	}
 
 	// Invoicing
