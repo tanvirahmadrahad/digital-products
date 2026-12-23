@@ -71,11 +71,6 @@
                                     {{ $b.Badge }}
                                 </span>
                             {{ end }}
-                            {{ if $b.DiscountText }}
-                                <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black uppercase tracking-wider">
-                                    <i class="fa-solid fa-bolt mr-1"></i>{{ $b.DiscountText }}
-                                </span>
-                            {{ end }}
                         </div>
 
                         <h1 class="text-xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
@@ -260,7 +255,7 @@
     </div>
 
     <!-- PRODUCTS & CATEGORY HUB -->
-    <section id="products-hub" class="space-y-6">
+    <section id="products-hub" style="scroll-margin-top: 96px;" class="space-y-6">
         
         <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
@@ -384,18 +379,21 @@
         <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-sm space-y-6">
             
             <!-- Section Header -->
-            <div class="border-b border-slate-100 pb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                 <div class="flex items-center gap-3">
-                    <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm shadow-xs">
+                    <span class="w-10 h-10 rounded-2xl bg-[#009b4d] text-white flex items-center justify-center font-bold text-sm shadow-md shadow-emerald-600/20">
                         <i class="fa-solid fa-cart-shopping"></i>
                     </span>
                     <div>
-                        <h2 class="text-base sm:text-lg font-black text-slate-900">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">3 Easy Steps</span>
+                        <h2 class="text-lg sm:text-xl font-black text-slate-900">
                             কিভাবে অর্ডার করবেন?
                         </h2>
-                        <p class="text-[11px] text-slate-500 mt-0.5">অর্ডার করার সহজ ও স্বয়ংক্রিয় প্রসেস</p>
                     </div>
                 </div>
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 rounded-full self-start sm:self-auto">
+                    <i class="fa-solid fa-bolt text-emerald-600"></i> সম্পূর্ণ অটোমেটিক ডেলিভারি প্রসেস
+                </span>
             </div>
 
             <!-- 3 Modern, Balanced Step Cards -->
@@ -467,111 +465,113 @@
         </div>
     </section>
 
-    <!-- TRUSTED SECURITY SECTION (Unified 6-Card Responsive Grid) -->
+    <!-- TRUSTED SECURITY SECTION (Dark Highlighted 6-Card Showcase) -->
     <section class="w-full pt-2">
-        <div class="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-sm space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-slate-100 pb-3">
+        <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-3xl p-6 sm:p-10 border border-slate-800 shadow-xl space-y-6 text-white">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-4">
                 <div>
-                    <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">Trusted Security</span>
-                    <h3 class="text-base sm:text-lg font-black text-slate-900 mt-0.5">কেন Elevate Vault নির্বাচন করবেন?</h3>
+                    <span class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-0.5 rounded-full">
+                        <i class="fa-solid fa-shield-halved"></i> Trusted Security
+                    </span>
+                    <h3 class="text-lg sm:text-2xl font-black text-white mt-2">কেন Elevate Vault নির্বাচন করবেন?</h3>
                 </div>
-                <p class="text-xs text-slate-500">ডিজিটাল লাইসেন্স ও অ্যাকাউন্টে শতভাগ স্বচ্ছতা ও স্বয়ংক্রিয় সেবা</p>
+                <p class="text-xs text-slate-300 max-w-xs">ডিজিটাল লাইসেন্স ও অ্যাকাউন্টে শতভাগ স্বচ্ছতা ও স্বয়ংক্রিয় সেবা</p>
             </div>
 
-            <!-- Balanced 6-Card Feature Grid (3 columns on Desktop, 2 on Tablet, 1 on Mobile) -->
+            <!-- Balanced 6-Card Feature Grid -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                 <!-- 01: Secure Vault -->
-                <div class="p-5 rounded-2xl bg-gradient-to-br from-white to-emerald-50/40 border border-slate-200/90 hover:border-emerald-300 hover:shadow-md transition-all duration-300 space-y-3 group">
+                <div class="p-5 rounded-2xl bg-white/5 border border-white/10 hover:border-emerald-400/50 hover:bg-white/10 transition-all duration-300 space-y-3 group">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-base shrink-0 group-hover:bg-[#009b4d] group-hover:text-white transition-colors shadow-xs">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-base shrink-0 group-hover:bg-[#009b4d] group-hover:text-white transition-colors">
                             <i class="fa-solid fa-shield-halved"></i>
                         </div>
                         <div>
-                            <h4 class="font-black text-slate-900 text-sm group-hover:text-emerald-800 transition-colors">১০০% সিকিউর ভল্ট</h4>
-                            <span class="text-[10px] font-bold text-emerald-700 uppercase">নিরাপদ এনক্রিপশন</span>
+                            <h4 class="font-black text-white text-sm">১০০% সিকিউর ভল্ট</h4>
+                            <span class="text-[10px] font-bold text-emerald-300 uppercase">নিরাপদ এনক্রিপশন</span>
                         </div>
                     </div>
-                    <p class="text-xs text-slate-500 leading-relaxed">
+                    <p class="text-xs text-slate-300 leading-relaxed">
                         ক্লাউড ডেটাবেজে সম্পূর্ণ এনক্রিপ্টেড পদ্ধতিতে প্রতিটি লাইসেন্স ও ক্রেডেনশিয়াল সংরক্ষিত থাকে।
                     </p>
                 </div>
 
                 <!-- 02: Auto Delivery -->
-                <div class="p-5 rounded-2xl bg-gradient-to-br from-white to-amber-50/40 border border-slate-200/90 hover:border-amber-300 hover:shadow-md transition-all duration-300 space-y-3 group">
+                <div class="p-5 rounded-2xl bg-white/5 border border-white/10 hover:border-amber-400/50 hover:bg-white/10 transition-all duration-300 space-y-3 group">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-base shrink-0 group-hover:bg-amber-500 group-hover:text-white transition-colors shadow-xs">
+                        <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center text-base shrink-0 group-hover:bg-amber-500 group-hover:text-slate-950 transition-colors">
                             <i class="fa-solid fa-bolt"></i>
                         </div>
                         <div>
-                            <h4 class="font-black text-slate-900 text-sm group-hover:text-amber-800 transition-colors">অটো ডেলিভারি</h4>
-                            <span class="text-[10px] font-bold text-amber-700 uppercase">১ সেকেন্ডে আইডি/পাস</span>
+                            <h4 class="font-black text-white text-sm">অটো ডেলিভারি</h4>
+                            <span class="text-[10px] font-bold text-amber-300 uppercase">১ সেকেন্ডে আইডি/পাস</span>
                         </div>
                     </div>
-                    <p class="text-xs text-slate-500 leading-relaxed">
+                    <p class="text-xs text-slate-300 leading-relaxed">
                         অর্ডার সফল হওয়ার পর কোনো মানুষের অনুমোদনের অপেক্ষা নেই—সার্ভার সরাসরি স্টক ভল্ট থেকে লাইসেন্স ডিসপ্লে করে।
                     </p>
                 </div>
 
                 <!-- 03: 24/7 Support -->
-                <div class="p-5 rounded-2xl bg-gradient-to-br from-white to-sky-50/40 border border-slate-200/90 hover:border-sky-300 hover:shadow-md transition-all duration-300 space-y-3 group">
+                <div class="p-5 rounded-2xl bg-white/5 border border-white/10 hover:border-sky-400/50 hover:bg-white/10 transition-all duration-300 space-y-3 group">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-base shrink-0 group-hover:bg-sky-600 group-hover:text-white transition-colors shadow-xs">
+                        <div class="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-300 flex items-center justify-center text-base shrink-0 group-hover:bg-sky-500 group-hover:text-white transition-colors">
                             <i class="fa-solid fa-headset"></i>
                         </div>
                         <div>
-                            <h4 class="font-black text-slate-900 text-sm group-hover:text-sky-800 transition-colors">২৪/৭ সাপোর্ট</h4>
-                            <span class="text-[10px] font-bold text-sky-700 uppercase">হোয়াটসঅ্যাপ ও চ্যাট</span>
+                            <h4 class="font-black text-white text-sm">২৪/৭ সাপোর্ট</h4>
+                            <span class="text-[10px] font-bold text-sky-300 uppercase">হোয়াটসঅ্যাপ ও চ্যাট</span>
                         </div>
                     </div>
-                    <p class="text-xs text-slate-500 leading-relaxed">
+                    <p class="text-xs text-slate-300 leading-relaxed">
                         যেকোনো জিজ্ঞাসা বা কারিগরি প্রয়োজনে আমাদের কাস্টমার সাপোর্ট টিম লাইভ চ্যাট ও হোয়াটসঅ্যাপে সর্বদা প্রস্তুত।
                     </p>
                 </div>
 
                 <!-- 04: Warranty Guarantee -->
-                <div class="p-5 rounded-2xl bg-gradient-to-br from-white to-teal-50/40 border border-slate-200/90 hover:border-teal-300 hover:shadow-md transition-all duration-300 space-y-3 group">
+                <div class="p-5 rounded-2xl bg-white/5 border border-white/10 hover:border-teal-400/50 hover:bg-white/10 transition-all duration-300 space-y-3 group">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-base shrink-0 group-hover:bg-teal-600 group-hover:text-white transition-colors shadow-xs">
+                        <div class="w-10 h-10 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center text-base shrink-0 group-hover:bg-teal-500 group-hover:text-white transition-colors">
                             <i class="fa-solid fa-rotate-left"></i>
                         </div>
                         <div>
-                            <h4 class="font-black text-slate-900 text-sm group-hover:text-teal-800 transition-colors">জিরো-ড্রপ গ্যারান্টি</h4>
-                            <span class="text-[10px] font-bold text-teal-700 uppercase">ওয়ারেন্টি রিপ্লেসমেন্ট</span>
+                            <h4 class="font-black text-white text-sm">জিরো-ড্রপ গ্যারান্টি</h4>
+                            <span class="text-[10px] font-bold text-teal-300 uppercase">ওয়ারেন্টি রিপ্লেসমেন্ট</span>
                         </div>
                     </div>
-                    <p class="text-xs text-slate-500 leading-relaxed">
+                    <p class="text-xs text-slate-300 leading-relaxed">
                         ভিপিএন বা সোশ্যাল গ্রোথ সার্ভিসে প্যাকেজ মেয়াদের ভেতরে কোনো ত্রুটি দেখা দিলে তাৎক্ষণিক রিপ্লেসমেন্ট সুবিধা।
                     </p>
                 </div>
 
                 <!-- 05: Reseller REST API -->
-                <div class="p-5 rounded-2xl bg-gradient-to-br from-white to-indigo-50/40 border border-slate-200/90 hover:border-indigo-300 hover:shadow-md transition-all duration-300 space-y-3 group">
+                <div class="p-5 rounded-2xl bg-white/5 border border-white/10 hover:border-indigo-400/50 hover:bg-white/10 transition-all duration-300 space-y-3 group">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-base shrink-0 group-hover:bg-indigo-600 group-hover:text-white transition-colors shadow-xs">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-base shrink-0 group-hover:bg-indigo-500 group-hover:text-white transition-colors">
                             <i class="fa-solid fa-code"></i>
                         </div>
                         <div>
-                            <h4 class="font-black text-slate-900 text-sm group-hover:text-indigo-800 transition-colors">রিসেলার REST API</h4>
-                            <span class="text-[10px] font-bold text-indigo-700 uppercase">অটোমেটেড ইন্টিগ্রেশন</span>
+                            <h4 class="font-black text-white text-sm">রিসেলার REST API</h4>
+                            <span class="text-[10px] font-bold text-indigo-300 uppercase">অটোমেটেড ইন্টিগ্রেশন</span>
                         </div>
                     </div>
-                    <p class="text-xs text-slate-500 leading-relaxed">
+                    <p class="text-xs text-slate-300 leading-relaxed">
                         টেলিগ্রাম বট বা আপনার ইকমার্স প্ল্যাটফর্মের সাথে আমাদের পাওয়ারফুল REST API কানেক্ট করে ব্যবসা বড় করুন।
                     </p>
                 </div>
 
                 <!-- 06: Instant Wallet -->
-                <div class="p-5 rounded-2xl bg-gradient-to-br from-white to-purple-50/40 border border-slate-200/90 hover:border-purple-300 hover:shadow-md transition-all duration-300 space-y-3 group">
+                <div class="p-5 rounded-2xl bg-white/5 border border-white/10 hover:border-purple-400/50 hover:bg-white/10 transition-all duration-300 space-y-3 group">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-base shrink-0 group-hover:bg-purple-600 group-hover:text-white transition-colors shadow-xs">
+                        <div class="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center text-base shrink-0 group-hover:bg-purple-500 group-hover:text-white transition-colors">
                             <i class="fa-solid fa-wallet"></i>
                         </div>
                         <div>
-                            <h4 class="font-black text-slate-900 text-sm group-hover:text-purple-800 transition-colors">সহজ ওয়ালেট পেমেন্ট</h4>
-                            <span class="text-[10px] font-bold text-purple-700 uppercase">বিকাশ • নগদ • রকেট</span>
+                            <h4 class="font-black text-white text-sm">সহজ ওয়ালেট পেমেন্ট</h4>
+                            <span class="text-[10px] font-bold text-purple-300 uppercase">বিকাশ • নগদ • রকেট</span>
                         </div>
                     </div>
-                    <p class="text-xs text-slate-500 leading-relaxed">
+                    <p class="text-xs text-slate-300 leading-relaxed">
                         যেকোনো মোবাইল ব্যাংকিংয়ের মাধ্যমে ওয়ালেট রিচার্জ করে ১-ক্লিকে যেকোনো ডিজিটাল সার্ভিস ক্রয় করুন।
                     </p>
                 </div>
